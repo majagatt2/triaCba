@@ -219,9 +219,9 @@ class UtilTests(TestCase):
 class EjercicioTests(Base):
     def test_rango_y_anio(self):
         from . import ejercicio as ej
-        self.assertEqual(ej.rango(2026), (date(2026, 4, 1), date(2027, 2, 28)))
-        self.assertEqual(ej.rango(2027)[1], date(2028, 2, 29))   # bisiesto
-        self.assertEqual((ej.anio_de(date(2026, 4, 1)), ej.anio_de(date(2027, 2, 28))), (2026, 2026))
+        self.assertEqual(ej.rango(2026), (date(2026, 4, 1), date(2027, 3, 31)))
+        self.assertEqual((ej.anio_de(date(2026, 4, 1)), ej.anio_de(date(2027, 3, 31))), (2026, 2026))
+        self.assertEqual(ej.anio_de(date(2026, 3, 31)), 2025)
         self.assertEqual(ej.nombre(2026), '2026/27')
 
     def test_movimientos_filtra_por_ejercicio_actual(self):
