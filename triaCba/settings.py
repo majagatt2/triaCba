@@ -92,6 +92,7 @@ INSTALLED_APPS = [
     'apps.emails',
     'apps.tesoreria',
     'crispy_forms',
+    'crispy_bootstrap4',
     'import_export',
     'ckeditor',
     'ckeditor_uploader',
@@ -101,6 +102,7 @@ INSTALLED_APPS = [
 
 CKEDITOR_UPLOAD_PATH = "uploads/"
 
+CRISPY_ALLOWED_TEMPLATE_PACKS = 'bootstrap4'
 CRISPY_TEMPLATE_PACK = 'bootstrap4'
 #X_FRAME_OPTIONS ='SAMEORIGIN'
 X_FRAME_OPTIONS = 'DENY'
@@ -194,7 +196,8 @@ TIME_ZONE = 'UTC'
 
 USE_I18N = True
 
-USE_L10N = False
+# USE_L10N ya no existe en Django 5: los formatos de siempre estan en triaCba/formatos/es/formats.py
+FORMAT_MODULE_PATH = ['triaCba.formatos']
 
 USE_TZ = True
 

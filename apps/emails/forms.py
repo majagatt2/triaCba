@@ -10,10 +10,19 @@ class VariosArchivos(forms.ClearableFileInput):
     allow_multiple_selected = True
 
 
+class VariosArchivosField(forms.FileField):
+    """Campo para subir varios archivos juntos (en Django 5 el FileField comun valida uno solo)."""
+
+    def clean(self, data, initial=None):
+        if isinstance(data, (list, tuple)):
+            return [super(VariosArchivosField, self).clean(d, initial) for d in data]
+        return super().clean(data, initial)
+
+
 class NewsletterCreationForm(forms.ModelForm):
-    adjuntos = forms.FileField(
+    adjuntos = VariosArchivosField(
         required=False, label='Adjuntos (imágenes o PDF)',
-        widget=VariosArchivos(attrs={'multiple': True, 'accept': 'image/*,.pdf', 'class': 'form-control'}),
+        widget=VariosArchivos(attrs={'accept': 'image/*,.pdf', 'class': 'form-control'}),
         help_text=f'Opcional. Van adjuntos a cada mail (máximo {TAMANO_MAX_ADJUNTOS_MB} MB en total). '
                   'Para que una imagen se vea DENTRO del texto, usá el botón de imagen del editor.')
 
