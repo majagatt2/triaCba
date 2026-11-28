@@ -60,3 +60,31 @@ class EnvioEmail(models.Model):
 
     def __str__(self):
         return f'{self.email} ({self.estado})'
+
+
+TEXTO_RECORDATORIO = (
+    '<p>Te recordamos que tu año asociativo está por terminar.</p>'
+    '<p>Renovar es simple: entrás al portal, revisás tus datos y subís el comprobante de pago.</p>'
+    '<p>¡Gracias por ser parte del triatlón de Córdoba!</p>'
+)
+
+
+class RecordatorioRenovacion(models.Model):
+    """Texto del mail automatico que avisa que la asociacion esta por vencer (uno solo, lo edita
+    la Asociacion desde Emails > Recordatorio de vencimiento). En el asunto y el texto se pueden
+    usar {nombre} y {vence}."""
+    activo = models.BooleanField('Enviar automáticamente', default=True)
+    asunto = models.CharField(max_length=200, default='{nombre}, tu asociación vence el {vence}')
+    texto = RichTextUploadingField('Texto', default=TEXTO_RECORDATORIO)
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Recordatorio de vencimiento'
+        verbose_name_plural = 'Recordatorio de vencimiento'
+
+    def __str__(self):
+        return 'Recordatorio de vencimiento'
+
+    @classmethod
+    def actual(cls):
+        return cls.objects.order_by('pk').first() or cls.objects.create()

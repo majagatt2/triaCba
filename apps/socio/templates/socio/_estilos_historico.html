@@ -1,0 +1,30 @@
+{# estilos compartidos: Historico de pagos y Mis inscripciones #}
+<style>
+  .historico { max-width: 1000px; margin: 0 auto 30px; }
+  .historico-cabecera { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; margin-bottom: 14px;
+                        background: #fff; border: 1px solid var(--linea, #DDE3EA); border-radius: 12px; padding: 16px 18px; }
+  .historico-cabecera h2 { margin: 0 0 4px; color: var(--lago, #0E2A47); }
+  .historico-cabecera p { margin: 0; color: var(--gris, #5B6776); }
+  .historico-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+  .historico-resumen { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 10px 14px; margin-bottom: 10px;
+                       background: #fff; border: 1px solid var(--linea, #DDE3EA); border-radius: 10px; }
+  .historico-tabla { background: #fff; border: 1px solid var(--linea, #DDE3EA); border-radius: 12px; overflow: hidden; }
+  .historico-tabla table { margin: 0; }
+  .historico-tabla thead th { background: #F3F6F9; color: var(--gris, #5B6776); font-size: .85rem; text-transform: uppercase; letter-spacing: .03em; }
+  .historico-concepto { font-weight: 700; }
+  .historico-asociado { color: #17466A; }
+  .historico-escuela { color: #1F6E9C; }
+  .historico-falta { color: #B8242D; font-weight: 600; }
+  .historico-ver { display: none; }
+  .historico-nota { display: inline-block; margin-top: 12px; padding: 6px 12px; border-radius: 8px; background: rgba(255,255,255,.92);
+                    color: var(--gris, #5B6776); font-size: .92rem; }
+  @media (max-width: 700px) {   /* en el celular cada pago es una tarjeta */
+    .historico-tabla { border: 0; background: transparent; }
+    .historico-tabla thead { display: none; }
+    .historico-tabla tr { display: block; background: #fff; border: 1px solid var(--linea, #DDE3EA); border-radius: 12px; margin-bottom: 10px; padding: 6px 12px; }
+    .historico-tabla td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 6px 0; text-align: right !important; }
+    .historico-tabla td::before { content: attr(data-titulo); color: var(--gris, #5B6776); font-size: .85rem; text-align: left; }
+    .historico-tabla td small { text-align: right; }
+    .historico-ver { display: inline; margin-left: 4px; }
+  }
+</style>

@@ -1,0 +1,67 @@
+{% extends "base/index2.html" %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-xl-9">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+      <h3 style="margin:0">Recordatorio de vencimiento</h3>
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'desk_email' %}">← Volver al módulo de emails</a>
+    </div>
+    <p class="text-muted">Mail automático que le llega a cada socio <b>15 días antes</b> de que venza su año asociativo (una sola vez por período),
+      con un botón para renovar. El saludo, la fecha de vencimiento, desde cuándo empezaría el nuevo año y el botón se agregan solos:
+      acá escribís el mensaje.</p>
+
+    <div class="card shadow-sm"><div class="card-body pt-3">
+      <form method="POST" id="form-email">
+        {% csrf_token %}
+        {{ form.media }}
+        <div class="form-check form-switch mb-3">
+          {{ form.activo }}
+          <label class="form-check-label fw-bold" for="{{ form.activo.id_for_label }}">{{ form.activo.label }}</label>
+        </div>
+        <label class="form-label fw-bold" for="{{ form.asunto.id_for_label }}">Asunto</label>
+        {{ form.asunto }}
+        <div class="form-text mb-3">{{ form.asunto.help_text }}</div>
+        {{ form.asunto.errors }}
+        <label class="form-label fw-bold">Mensaje</label>
+        <div class="form-text mb-1">{{ form.texto.help_text }}</div>
+        {{ form.texto }}
+        {{ form.texto.errors }}
+
+        <div class="row g-3 mt-2"><div class="col-md-7">
+          <div class="prueba-a">
+            <label class="form-label fw-bold mb-1" for="prueba_a">Mandar la prueba a</label>
+            <input type="text" class="form-control" id="prueba_a" name="prueba_a" value="{{ request.user.email }}" autocomplete="email">
+            <div class="form-text">Hasta 5 direcciones separadas por coma. La prueba usa tus datos de socio (o los del último socio cargado).</div>
+          </div>
+        </div></div>
+        <div class="d-flex gap-2 flex-wrap mt-3">
+          <button type="submit" name="accion" value="prueba" class="btn btn-outline-primary"><i class="bi bi-eye"></i> Guardar y mandar prueba</button>
+          <button type="submit" name="accion" value="guardar" class="btn btn-success"><i class="bi bi-check2"></i> Guardar</button>
+        </div>
+      </form>
+    </div></div>
+
+    <div class="row g-3 mt-1">
+      <div class="col-lg-6">
+        <div class="card shadow-sm h-100"><div class="card-body pt-3">
+          <h5 class="card-title p-0 mb-2">Próximos a recibirlo ({{ proximos|length }})</h5>
+          <div class="form-text mb-2">Vencen en los próximos 15 días y todavía no renovaron. Salen en la tarea de cada hora.</div>
+          {% for a in proximos|slice:":15" %}
+            <div class="d-flex justify-content-between border-bottom py-1"><span>{{ a.persona.last_name|title }}, {{ a.persona.first_name|title }}</span><small class="text-muted">vence {{ a.get_vencimiento|date:"d/m/Y" }}</small></div>
+          {% empty %}<p class="text-muted mb-0">Nadie por ahora.</p>{% endfor %}
+          {% if proximos|length > 15 %}<p class="text-muted mt-1 mb-0">y {{ proximos|length|add:"-15" }} más…</p>{% endif %}
+        </div></div>
+      </div>
+      <div class="col-lg-6">
+        <div class="card shadow-sm h-100"><div class="card-body pt-3">
+          <h5 class="card-title p-0 mb-2">Últimos enviados</h5>
+          {% for a in enviados %}
+            <div class="d-flex justify-content-between border-bottom py-1"><span>{{ a.persona.last_name|title }}, {{ a.persona.first_name|title }}</span><small class="text-muted">{{ a.recordatorio_enviado|date:"d/m/Y H:i" }}</small></div>
+          {% empty %}<p class="text-muted mb-0">Todavía no se envió ninguno.</p>{% endfor %}
+          <a class="btn btn-sm btn-outline-primary mt-2" href="{% url 'asociados_a_vencer' %}">Ver asociados a vencer</a>
+        </div></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -6,12 +6,16 @@ from apps.registro.views import PersonasList,SociosList,SociosListAsamblea,Asoci
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.auth.decorators import login_required
+from django.views.generic import TemplateView
+from apps.registro.views_vencimientos import AsociadosAVencer
 
 
 
 urlpatterns = [
 
     path('index',login_required(bienvenida), name='index'),
+    path('ayuda/', login_required(TemplateView.as_view(template_name='registro/ayuda.html')), name='ayuda'),
+    path('asociados_a_vencer/', login_required(AsociadosAVencer.as_view()), name='asociados_a_vencer'),
 
     path('adminWeb', login_required(adminWeb), name='adminWeb'),
 

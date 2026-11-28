@@ -52,3 +52,18 @@ class NewsletterCreationForm(forms.ModelForm):
             raise forms.ValidationError(f'Los adjuntos suman {total / 1024 / 1024:.1f} MB; el máximo es '
                                         f'{TAMANO_MAX_ADJUNTOS_MB} MB.')
         return datos
+
+
+class RecordatorioForm(forms.ModelForm):
+    class Meta:
+        from .models import RecordatorioRenovacion
+        model = RecordatorioRenovacion
+        fields = ['activo', 'asunto', 'texto']
+        widgets = {
+            'asunto': forms.TextInput(attrs={'class': 'form-control'}),
+            'activo': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
+        help_texts = {
+            'asunto': 'Podés usar {nombre} y {vence}: se reemplazan por el nombre del socio y la fecha de vencimiento.',
+            'texto': 'También acá podés usar {nombre} y {vence}.',
+        }

@@ -1,5 +1,5 @@
 """
-Envia la proxima tanda de emails masivos pendientes.
+Envia la proxima tanda de emails masivos pendientes y los recordatorios de vencimiento de la asociacion.
 
 Una tanda:            python manage.py enviar_newsletters
 Siempre encendido:    python manage.py enviar_newsletters --cada-minutos 60
@@ -12,6 +12,7 @@ from django.core.management.base import BaseCommand
 from django.db import close_old_connections
 
 from apps.emails.envios import enviar_tanda
+from apps.socio.recordatorios import enviar_recordatorios
 
 
 class Command(BaseCommand):
@@ -24,6 +25,12 @@ class Command(BaseCommand):
 
     def tanda(self, cantidad):
         close_old_connections()   # en un proceso que dura dias, la conexion a la base se renueva cada vez
+        try:
+            recordatorios = enviar_recordatorios()
+            if recordatorios:
+                self.stdout.write(f"{time.strftime('%d/%m %H:%M')} Recordatorios de vencimiento enviados: {recordatorios}")
+        except Exception as e:
+            self.stderr.write(f'Error en los recordatorios: {e}')
         try:
             r = enviar_tanda(limite=cantidad)
         except Exception as e:     # un error (base caida, etc.) no termina el proceso siempre encendido

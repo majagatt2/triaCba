@@ -1,0 +1,67 @@
+{% extends "base/index2.html" %}
+{% block content %}
+<div class="lista-acciones" style="margin-top:0">
+  <h3 style="margin:0">Asociados a vencer</h3>
+  <div class="lista-botones">
+    <a class="btn btn-sm btn-success" href="?mes={{ mes }}{% if ver %}&amp;ver={{ ver }}{% endif %}&amp;exportar=xlsx"><i class="bi bi-file-earmark-excel"></i> Exportar a Excel</a>
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'recordatorio_renovacion' %}"><i class="bi bi-envelope"></i> Mail de recordatorio</a>
+  </div>
+</div>
+
+<div class="vencer-mes">
+  <a class="btn btn-sm btn-light" href="?mes={{ mes_anterior }}{% if ver %}&amp;ver={{ ver }}{% endif %}" aria-label="Mes anterior"><i class="bi bi-chevron-left"></i></a>
+  <form method="get" class="d-inline-flex gap-2 align-items-center">
+    <select name="mes" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Mes">
+      {% for m in proximos_meses %}<option value="{{ m.valor }}"{% if m.valor == mes %} selected{% endif %}>{{ m.nombre }}</option>{% endfor %}
+    </select>
+    {% if ver %}<input type="hidden" name="ver" value="{{ ver }}">{% endif %}
+  </form>
+  <a class="btn btn-sm btn-light" href="?mes={{ mes_siguiente }}{% if ver %}&amp;ver={{ ver }}{% endif %}" aria-label="Mes siguiente"><i class="bi bi-chevron-right"></i></a>
+  <h4 class="vencer-titulo">Vencen en {{ mes_nombre }}</h4>
+</div>
+
+<div class="lista-filtros mb-3">
+  <a href="?mes={{ mes }}" class="lista-filtro{% if not ver %} activo{% endif %}">Todos <b>{{ total }}</b></a>
+  <a href="?mes={{ mes }}&amp;ver=pendientes" class="lista-filtro lista-filtro-pendientes{% if ver == 'pendientes' %} activo{% endif %}">Sin renovar <b>{{ pendientes }}</b></a>
+  <a href="?mes={{ mes }}&amp;ver=renovaron" class="lista-filtro lista-filtro-acreditados{% if ver == 'renovaron' %} activo{% endif %}">Ya renovaron <b>{{ renovaron }}</b></a>
+</div>
+
+{% if filas %}
+<div style="overflow-x:auto;">
+<table class="table datatable">
+  <thead>
+    <tr class="table-info">
+      <th></th><th>Apellido y nombre</th><th>Vence</th><th>Renovación</th><th>Recordatorio</th>
+      <th>Email</th><th>Teléfono</th><th>Tipo de socio</th><th>Entrenador</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for f in filas %}
+    <tr>
+      <td><a href="{% url 'admin:socio_asociado_change' f.asociado.pk %}" target="_blank" rel="noopener" title="Editar en el Admin"><i class="bi bi-pencil-square" style="font-size:1.1rem"></i></a></td>
+      <td data-content="{{ f.persona.last_name|lower }}"><b>{{ f.persona.last_name|title }}</b>, {{ f.persona.first_name|title }}</td>
+      <td data-content="{{ f.vence|date:'Y-m-d' }}">{{ f.vence|date:"d/m/Y" }}{% if f.vence < hoy %} <small class="text-muted">(vencido)</small>{% endif %}</td>
+      <td>
+        {% if f.renovo %}<span class="estado-tag estado-acreditado">Renovó{% if not f.renovo.estado %} · a aprobar{% endif %}</span>
+        {% else %}<span class="estado-tag estado-pendiente">Sin renovar</span>{% endif %}
+      </td>
+      <td data-content="{{ f.asociado.recordatorio_enviado|date:'Y-m-d' }}">{% if f.asociado.recordatorio_enviado %}{{ f.asociado.recordatorio_enviado|date:"d/m/Y" }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+      <td><a href="mailto:{{ f.persona.email }}">{{ f.persona.email }}</a></td>
+      <td>{{ f.persona.telefono }}</td>
+      <td>{{ f.asociado.tipoAsociado }}</td>
+      <td>{{ f.asociado.entrenador }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="alert alert-light">No hay asociados que venzan en {{ mes_nombre }}{% if ver == 'pendientes' %} sin renovar{% elif ver == 'renovaron' %} que ya hayan renovado{% endif %}.</div>
+{% endif %}
+
+<style>
+  .vencer-mes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 12px; }
+  .vencer-mes .form-select { width: auto; min-width: 200px; }
+  .vencer-titulo { margin: 0 0 0 8px; color: var(--lago, #0E2A47); }
+</style>
+{% endblock %}

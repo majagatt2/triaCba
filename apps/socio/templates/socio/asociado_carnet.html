@@ -4,6 +4,19 @@
 
 {% if carnet and estado != 'vencido' %}
 <div class="carnet-pagina">
+    {% if renovacion %}
+    <div class="carnet-aviso carnet-aviso-ok">
+        <i class="bi bi-check-circle-fill"></i>
+        <div><b>Ya renovaste.</b> Tu nuevo período va del {{ renovacion.inicio_periodo|date:"d/m/Y" }} al {{ renovacion.get_vencimiento|date:"d/m/Y" }}{% if not renovacion.estado %} (pendiente de aprobación){% endif %}.</div>
+    </div>
+    {% elif sit.estado == 'por_vencer' %}
+    <div class="carnet-aviso">
+        <i class="bi bi-exclamation-circle-fill"></i>
+        <div><b>Tu carnet vence {% if sit.dias == 0 %}hoy{% elif sit.dias == 1 %}mañana{% else %}en {{ sit.dias }} días{% endif %}.</b>
+        Si renovás ahora, el nuevo año empieza el día siguiente al vencimiento.</div>
+        <a class="btn btn-sm btn-danger" href="{% url 'asociarse' %}">Renovar</a>
+    </div>
+    {% endif %}
     <article class="carnet carnet-{{ estado }}" aria-label="Carnet de deportista federado">
         <header class="carnet-encabezado">
             <img src="{% static 'registro/logo_triatloncba_relieve.png' %}" alt="Triatlón Córdoba" class="carnet-logo">
@@ -31,7 +44,7 @@
             <div>
                 <strong>{{ estado_texto }}</strong>
                 {% if estado == 'vigente' %}<span>hasta el {{ vencimiento|date:"d/m/Y" }}</span>
-                {% else %}<span>Tu pago todavía no fue aprobado por la asociación</span>{% endif %}
+                {% else %}<span>Tu activación está en proceso</span>{% endif %}
             </div>
         </section>
 
@@ -69,6 +82,7 @@
 
     <div class="carnet-acciones">
         <a class="btn btn-secondary" href="{% url 'editar_socio' carnet.id %}">Actualizar mis datos</a>
+        <a class="btn btn-secondary" href="{% url 'historico_pagos' %}">Histórico de pagos</a>
         {% if carnet.emmac_file %}<a class="btn btn-secondary" href="{{ carnet.emmac_file.url }}">Ver mi Emmac</a>{% endif %}
     </div>
 </div>
@@ -79,7 +93,7 @@
         <h2 class="carnet-titulo-aviso">Tu período de federado venció</h2>
         <p>Hola {{ request.user.first_name|title }}. Tu último período venció el <b>{{ vencimiento|date:"d/m/Y" }}</b>, por eso no podemos mostrarte el carnet.</p>
         <div class="mb-3">{% for n in requisitos %}{{ n|safe }}{% endfor %}</div>
-        <a class="btn btn-primary" href="{% url 'asociarse' %}">Volver a asociarme</a>
+        <a class="btn btn-primary" href="{% url 'asociarse' %}">Renovar</a>
     </div>
 </div>
 
@@ -96,6 +110,12 @@
 
 <style>
   .carnet-pagina { max-width: 440px; margin: 8px auto 32px; }
+  .carnet-aviso { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; padding: 12px 14px; border-radius: 12px;
+                  background: #FDE8E9; color: #7A1D23; border: 1px solid #F5B8BC; line-height: 1.35; }
+  .carnet-aviso > i { font-size: 1.4rem; color: #EA3B45; }
+  .carnet-aviso .btn { margin-left: auto; white-space: nowrap; }
+  .carnet-aviso-ok { background: #E7F3EA; color: #1F5F2A; border-color: #B7DDBF; }
+  .carnet-aviso-ok > i { color: #2E7D32; }
   .carnet {
     position: relative; overflow: hidden; background: #fff; border-radius: 18px;
     border: 1px solid var(--linea, #DDE3EA); box-shadow: 0 14px 34px rgba(14, 42, 71, .18);

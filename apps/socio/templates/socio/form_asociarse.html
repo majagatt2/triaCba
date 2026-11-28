@@ -17,8 +17,20 @@
             {% csrf_token %}
             {%  if user.is_authenticated%}
                 <br>
-                <h3 class="text-center">Registro para Asociarse de:</h3>
+                <h3 class="text-center">{% if anterior %}Renovación de asociado/a{% else %}Registro para asociarse{% endif %}</h3>
                 <h4 class="text-center" style="color:white">{{request.user.first_name}} {{request.user.last_name}}</h4>
+                {% if anterior %}
+                <div class="aviso-renovacion">
+                  {% if sit.renovacion %}
+                    <b>Ya renovaste.</b> Tu nuevo período empieza el {{ sit.renovacion.inicio_periodo|date:"d/m/Y" }}. Si necesitás corregir algo, escribinos.
+                  {% elif sit.estado == 'vencido' %}
+                    Tu período anterior venció el <b>{{ sit.vencimiento|date:"d/m/Y" }}</b>. El nuevo año asociativo empieza el día de tu pago.
+                  {% else %}
+                    Tu período actual vence el <b>{{ sit.vencimiento|date:"d/m/Y" }}</b>. Si renovás ahora, el nuevo año empieza el <b>{{ inicio_si_paga_hoy|date:"d/m/Y" }}</b>: no perdés ningún día.
+                  {% endif %}
+                  <br><small>Cargamos los datos de tu ficha anterior: revisalos y cambiá lo que haga falta. Si no subís un EMMAC nuevo, queda el que ya tenías.</small>
+                </div>
+                {% endif %}
 
 
                 <br>
@@ -215,6 +227,11 @@
     </script>
 
 
+<style>
+  .aviso-renovacion { margin: 14px auto 6px; max-width: 720px; padding: 12px 16px; border-radius: 10px;
+                      background: #FFF6E0; color: #5C4300; border: 1px solid #F0D48A; line-height: 1.45; }
+  .aviso-renovacion small { color: #6B5A2E; }
+</style>
 {% endblock  %}
 
 

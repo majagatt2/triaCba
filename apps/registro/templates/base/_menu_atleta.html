@@ -12,25 +12,49 @@
     <div class="menu-saludo-franja"></div>
     <div class="menu-saludo-pie">
     <img src="{% if request.user.fotoPerfil %}{{ request.user.fotoPerfil.url }}{% else %}{% static 'registro/sin-foto.png' %}{% endif %}" alt="" class="menu-saludo-foto" onerror="this.onerror=null;this.src='{% static 'registro/sin-foto.png' %}'">
-    <div>
+    <div class="menu-saludo-texto">
       <div class="menu-saludo-hola">Hola, {{ request.user.first_name|default:request.user.username|title }}</div>
-      <div class="menu-saludo-sub">Temporada {% now "Y" %}</div>
+      {% with s=sit_socio %}
+      <div class="menu-estado menu-estado-{{ s.estado }}{% if s.estado == 'vigente' and not s.aprobado %} menu-estado-pendiente{% endif %}">
+        <span class="menu-estado-punto"></span>
+        {% if s.estado == 'nunca' %}Todavía no sos socio/a
+        {% elif s.renovacion %}Renovado · hasta {{ s.renovacion.get_vencimiento|date:"d/m/y" }}
+        {% elif s.estado == 'vencido' %}Asociación vencida
+        {% elif s.estado == 'por_vencer' %}Vence {% if s.dias == 0 %}hoy{% elif s.dias == 1 %}mañana{% else %}en {{ s.dias }} días{% endif %}
+        {% elif not s.aprobado %}Pendiente de aprobación
+        {% else %}Socio/a activo/a · vence {{ s.vencimiento|date:"d/m/y" }}{% endif %}
+      </div>
+      {% endwith %}
     </div>
     </div>
+    {% if sit_socio.mostrar_renovar or sit_socio.mostrar_asociarme %}
+    <a class="menu-saludo-boton" href="{% url 'asociarse' %}">
+      <i class="bi bi-arrow-repeat"></i> {% if sit_socio.mostrar_asociarme %}Asociarme{% else %}Renovar mi asociación{% endif %}
+    </a>
+    {% endif %}
   </div>
 
   <ul class="sidebar-nav" id="sidebar-nav">
     <li class="nav-heading">Mi cuenta</li>
-    <li class="nav-item m-azul"><a class="nav-link collapsed" href="{% url 'datos_usuarios' %}"><i class="bi bi-person-fill"></i><span>Mis Datos</span></a></li>
-    <li class="nav-item m-azul"><a class="nav-link collapsed" href="{% url 'carnet' %}"><i class="bi bi-postcard-fill"></i><span>Certificado Federado</span></a></li>
+    <li class="nav-item m-azul"><a class="nav-link collapsed" href="{% url 'datos_usuarios' %}"><i class="bi bi-person-fill"></i><span>Mis datos</span></a></li>
+    <li class="nav-item m-azul"><a class="nav-link collapsed" href="{% url 'historico_pagos' %}"><i class="bi bi-wallet-fill"></i><span>Histórico de pagos</span></a></li>
 
-    <li class="nav-heading">Pagos</li>
-    <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'lista_pagos_socio' %}"><i class="bi bi-wallet-fill"></i><span>Mi Pago Anual Asociación</span></a></li>
-    <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'lista_pagos_escuela' %}"><i class="bi bi-cash-coin"></i><span>Mi Pago Mensual Escuela</span></a></li>
+    <li class="nav-heading">Asociado</li>
+    <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'carnet' %}"><i class="bi bi-postcard-fill"></i><span>Mi carnet federado</span>{% if sit_socio.emmac_vencido %}<span class="menu-aviso">EMMAC vencido</span>{% endif %}</a></li>
+    {% if sit_socio.mostrar_asociarme %}
+    <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'asociarse' %}"><i class="bi bi-person-plus-fill"></i><span>Asociarme</span></a></li>
+    {% elif sit_socio.mostrar_renovar %}
+    <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'asociarse' %}"><i class="bi bi-arrow-repeat"></i><span>Renovar</span><span class="menu-aviso">{% if sit_socio.estado == 'vencido' %}Vencido{% elif sit_socio.dias == 0 %}Vence hoy{% else %}{{ sit_socio.dias }} día{{ sit_socio.dias|pluralize }}{% endif %}</span></a></li>
+    {% endif %}
 
-    <li class="nav-heading">Competencias</li>
-    <li class="nav-item m-naranja"><a class="nav-link collapsed" href="{% url 'eventos' %}"><i class="bi bi-calendar2-plus-fill"></i><span>Inscripción a Eventos</span></a></li>
-    <li class="nav-item m-naranja"><a class="nav-link collapsed" href="{% url 'mis_inscripciones' %}"><i class="bi bi-trophy-fill"></i><span>Mis Inscripciones</span></a></li>
+    <li class="nav-heading">Eventos</li>
+    <li class="nav-item m-naranja"><a class="nav-link collapsed" href="{% url 'eventos' %}"><i class="bi bi-calendar2-plus-fill"></i><span>Inscripción a eventos</span>{% if eventos_abiertos %}<span class="menu-aviso menu-aviso-info">{{ eventos_abiertos }} abierto{{ eventos_abiertos|pluralize }}</span>{% endif %}</a></li>
+    <li class="nav-item m-naranja"><a class="nav-link collapsed" href="{% url 'mis_inscripciones' %}"><i class="bi bi-trophy-fill"></i><span>Mis inscripciones</span></a></li>
+
+    {% if sit_socio.alumno_escuela %}
+    <li class="nav-heading">Escuela</li>
+    <li class="nav-item m-celeste"><a class="nav-link collapsed" href="{% url 'pagos_escuela' %}"><i class="bi bi-cash-coin"></i><span>Pagar cuota mensual</span></a></li>
+    {% endif %}
 
     {% if request.user.is_staff or request.user.groups.all.0.name == 'Inscripciones' or request.user|puede_acreditar %}
     <li class="nav-heading">Staff</li>
@@ -43,11 +67,12 @@
     {% endif %}
 
     {% if request.user.username == 'cmonasterolo' or request.user.username == 'mpolo' %}
-    <li class="nav-heading">Escuela</li>
-    <li class="nav-item m-celeste"><a class="nav-link collapsed" href="{% url 'lista_escuela' %}"><i class="bi bi-people-fill"></i><span>Escuela</span></a></li>
+    <li class="nav-heading">Profes de la Escuela</li>
+    <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'lista_escuela' %}"><i class="bi bi-people-fill"></i><span>Alumnos de la Escuela</span></a></li>
     {% endif %}
 
     <li class="menu-separador"></li>
+    <li class="nav-item m-gris"><a class="nav-link collapsed" href="{% url 'ayuda' %}"><i class="bi bi-question-circle-fill"></i><span>Ayuda y contacto</span></a></li>
     <li class="nav-item m-gris"><a class="nav-link collapsed" href="{% url 'index' %}"><i class="bi bi-house-door-fill"></i><span>Inicio</span></a></li>
     <li class="nav-item m-rojo"><a class="nav-link collapsed" href="{% url 'logout' %}"><i class="bi bi-box-arrow-right"></i><span>Salir</span></a></li>
   </ul>

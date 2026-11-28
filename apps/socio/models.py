@@ -101,6 +101,11 @@ class Asociado(models.Model):
         blank=True, null=True, help_text="campo obligatorios en caso de ser menor de 18 años")
     estado = models.BooleanField(default=False)
     asiste = models.BooleanField(default=False)
+    # Inicio del periodo asociativo. Si se renueva antes de vencer, arranca el dia siguiente al
+    # vencimiento anterior; si no, el dia del pago. Vacio en los registros viejos: se usa "fecha".
+    inicio = models.DateField('Inicio del período', null=True, blank=True,
+                              help_text='Desde cuándo cuenta el año asociativo. Vacío = fecha de alta.')
+    recordatorio_enviado = models.DateTimeField('Recordatorio de vencimiento enviado', null=True, blank=True)
 
 
 
@@ -136,8 +141,12 @@ class Asociado(models.Model):
             return True
 
     @property
+    def inicio_periodo(self):
+        return self.inicio or self.fecha
+
+    @property
     def get_vencimiento(self):
-        vencimiento = self.fecha + timedelta(days=self.tipoAsociado.duracion)
+        vencimiento = self.inicio_periodo + timedelta(days=self.tipoAsociado.duracion)
         return vencimiento
 
 

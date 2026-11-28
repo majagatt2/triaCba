@@ -1,88 +1,51 @@
 {% extends "base/index3.html" %}
 {% block content %}
-{% load static %}
+<div class="historico">
+  <div class="historico-cabecera">
+    <div>
+      <h2>Mis inscripciones</h2>
+      <p>Tus inscripciones a eventos y su estado. Cuando la aprobamos (pago, certificado y datos), queda firme.</p>
+    </div>
+    <div class="historico-botones">
+      <a class="btn btn-primary" href="{% url 'eventos' %}"><i class="bi bi-calendar2-plus"></i> Inscribirme a un evento</a>
+    </div>
+  </div>
 
-
-<form method='POST' class=" form-control bg-opacity-25">
-    {% csrf_token %}
-    {%  if user.is_authenticated %}
-
-        <h2 class="text-white p-2 bg-black bg-opacity-50"><strong>Mis Inscripciones</strong></h2>
-
-
-        {% if object_list %}
-
-            <div style="overflow-x:auto;">
-                <table class ="table" id="mis_tablas">
-                    <thead >
-                        <tr class="table-info">
-                            {% comment %} <th scope="col">Nº</th> {% endcomment %}
-                            <th>Estado</th>
-                            {% comment %} <th scope="col">Nombre</th> {% endcomment %}
-                            <th>Evento</th>
-                            <th>Distancia</th>
-                            <th>Categoria</th>
-                            <th>Modalidad</th>
-                            <th>Equipo</th>
-                            <th>Fecha Pago</th>
-
-                            <th>Monto Abonado</th>
-                            <th>Comprob Pago</th>
-
-                        </tr>
-                    </thead>
-
-                        {% for c in inscripcion_list %}
-
-                            <tbody>
-                                {% if c.persona == request.user %}
-
-                                    {% comment %} <td>{{c.id}}</td> {% endcomment %}
-
-                                    {% if c.confirm_pago == False %}
-                                        <th style="color:red">Pendiente</td>
-                                    {% else %}
-                                        <td><img src={% static 'registro/tilde2.png' %}  width="30" height="30"></td>
-                                    {% endif %}
-
-                                    {% comment %} <td>{{c.persona.first_name|title}} {{c.persona.last_name|title}}</td> {% endcomment %}
-
-
-                                    <td><p><b>{{c.eventoRelacionado}}</p></td>
-                                    <td>{{c.distancia}}</td>
-                                    <td>{{c.categoria}}</td>
-                                    <td>{{c.modalidad}}</td>
-
-                                    {% if c.nombreEquipoPosta == None %}
-                                        <td>---</td>
-                                    {% else %}
-                                        <td>{{c.nombreEquipoPosta}}</td>
-                                    {% endif %}
-
-                                    <td>{{c.fechaPago|date:"d/m/Y"}}</td>
-
-                                    <th>$ {{c.montoAbonado|floatformat:"-3g"}}</td>
-                                    <td><a href="{{c.comprobPago.url}}" target="_blank" rel="noopener">
-                                            <i class="bi bi-file-earmark-image" style="font-size:1.25rem" title="Ver archivo" aria-label="Ver archivo"></i>
-                                        </a>
-                                    </td>
-
-                                {% endif %}
-
-                            </tbody>
-                        {% endfor %}
-
-                </table>
-            </div>
-
-        {% else %}
-            <div class="alert alert-light text-center my-3">
-                <p class="mb-2">Todavía no tenés inscripciones.</p>
-                <a class="btn btn-primary" href="{% url 'eventos' %}">Ver próximos eventos</a>
-            </div>
-        {% endif %}
-    {% endif %}
-
-</form>
-
-{% endblock  %}
+  {% if object_list %}
+  <div class="historico-tabla">
+    <table class="table align-middle">
+      <thead>
+        <tr><th>Evento</th><th>Estado</th><th>Modalidad / distancia</th><th>Categoría</th><th>Pago</th><th class="text-center">Comprobante</th></tr>
+      </thead>
+      <tbody>
+      {% for c in object_list %}
+        <tr>
+          <td data-titulo="Evento"><div>
+            <b>{{ c.eventoRelacionado.nombreEvento }}</b>
+            <small class="d-block text-muted">{{ c.eventoRelacionado.fechaEvento|date:"d/m/Y" }}</small>
+          </div></td>
+          <td data-titulo="Estado">
+            {% if c.acreditacion %}<span class="estado-tag estado-acreditado">Acreditado{% if c.numero %} · Nº {{ c.numero }}{% endif %}</span>
+            {% elif c.confirm_pago %}<span class="estado-tag estado-aprobado">Aprobada</span>
+            {% else %}<span class="estado-tag estado-pendiente">Pendiente de aprobación</span>{% endif %}
+          </td>
+          <td data-titulo="Modalidad"><div>{{ c.modalidad }}<small class="d-block text-muted">{{ c.distancia }}{% if c.nombreEquipoPosta %} · Equipo {{ c.nombreEquipoPosta }}{% endif %}</small></div></td>
+          <td data-titulo="Categoría">{{ c.categoria }}</td>
+          <td data-titulo="Pago"><div><b>${{ c.montoAbonado|default:0|floatformat:"-3g" }}</b><small class="d-block text-muted">{{ c.fechaPago|date:"d/m/Y" }}</small></div></td>
+          <td data-titulo="Comprobante" class="text-center">
+            {% if c.comprobPago %}<a href="{{ c.comprobPago.url }}" target="_blank" rel="noopener" title="Ver comprobante"><i class="bi bi-file-earmark-text" style="font-size:1.3rem"></i><span class="historico-ver">Ver</span></a>{% else %}—{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="alert alert-light text-center my-4">
+    <p class="mb-2">Todavía no tenés inscripciones.</p>
+    <a class="btn btn-primary" href="{% url 'eventos' %}">Ver próximos eventos</a>
+  </div>
+  {% endif %}
+</div>
+{% include "socio/_estilos_historico.html" %}
+{% endblock %}

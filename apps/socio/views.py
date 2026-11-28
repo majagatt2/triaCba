@@ -10,6 +10,7 @@ from django.conf import settings
 from django.template.loader import render_to_string
 from datetime import date
 from apps.registro.correo import enviar_html
+from apps.socio.situacion import situacion_de, inicio_nuevo_periodo, hoy_cordoba
 
 DESTINATARIOS_ADMIN = ['triatloncba@gmail.com', 'triatloncba.infantojuvenil@gmail.com', 'admtriacba@gmail.com']
 
@@ -39,23 +40,37 @@ class AsociadoCertifList(ListView):
 
     def get_context_data(self, **kwargs):
         context = super(AsociadoCertifList, self).get_context_data(**kwargs)
-        asociados = Asociado.objects.filter(persona=self.request.user).order_by('id')
-        lista = []
-        for asociado in asociados:
-            lista.append(asociado)
-
-        context['asociado'] = lista
-        context['requisitos']= AsociadoRequisitos.objects.all()
-        if lista:
-            ultimo = lista[-1]
+        sit = situacion_de(self.request.user)
+        context['sit'] = sit
+        context['asociado'] = sit.carnets
+        context['requisitos'] = AsociadoRequisitos.objects.all()
+        if sit.actual:
+            ultimo = sit.actual
             context.update(datos_carnet(ultimo))
-            context['asociado'] = lista
+            context['asociado'] = sit.carnets
             context['carnet'] = ultimo
+            context['renovacion'] = sit.renovacion
             context['ahora'] = ahora_cordoba()
             context['ahora_ms'] = int(timezone.now().timestamp() * 1000)
             token = signing.dumps(ultimo.pk, salt=SALT_CARNET)
             context['url_verificacion'] = self.request.build_absolute_uri(reverse('verificar_carnet', args=[token]))
         return context
+
+
+CAMPOS_RENOVACION = ('fecha_emision_emmac', 'numero_emmac', 'obra_social', 'con_entrenador', 'entrenador',
+                     'responsable_tutor', 'relacion_legal', 'dni_responsable', 'mail_responsable',
+                     'telefono_responsable')
+
+
+def datos_para_renovar(anterior):
+    """Datos del carnet anterior para precargar el formulario de renovacion."""
+    if not anterior:
+        return {}
+    datos = {c: getattr(anterior, c) for c in CAMPOS_RENOVACION}
+    datos['entrenador'] = anterior.entrenador_id
+    if anterior.fecha_emision_emmac and anterior.fecha_emision_emmac.year == 2000:
+        datos['fecha_emision_emmac'] = None     # "no presentado"
+    return {k: v for k, v in datos.items() if v not in (None, '')}
 
 
 class AsociadoCreate(LoginRequiredMixin, SuccessMessageMixin, CreateView):
@@ -64,14 +79,19 @@ class AsociadoCreate(LoginRequiredMixin, SuccessMessageMixin, CreateView):
     form_class = SocioForm
     second_form = PagosSocioForm
     success_url = reverse_lazy('index')
-    success_message = "Gracias por Asociarte! Verifica tu estado en tu Carnet"
+    success_message = "¡Gracias por asociarte! Verificá tu estado en tu carnet"
 
     def get_context_data(self, **kwargs):
         context = super(AsociadoCreate, self).get_context_data(**kwargs)
-        if 'form' not in context:
-            context['form'] = self.form_class(self.request.GET)
-        if 'form2' not in context:
-            context['form2'] = self.second_form(self.request.GET)
+        sit = situacion_de(self.request.user)
+        anterior = sit.carnets[-1] if sit.carnets else None
+        # Renovacion: el formulario viene con los datos del año anterior (antes habia que cargar todo de nuevo)
+        context['form'] = self.form_class(initial=datos_para_renovar(anterior))
+        context['form2'] = self.second_form()
+        context['sit'] = sit
+        context['anterior'] = anterior
+        if anterior:
+            context['inicio_si_paga_hoy'] = inicio_nuevo_periodo(self.request.user, hoy_cordoba())
         context['entrenadores'] = EntrenadoresKempe.objects.all().order_by('nombre')
         context['tipos'] = AsociadoTipo.objects.all()
 
@@ -140,6 +160,11 @@ class AsociadoCreate(LoginRequiredMixin, SuccessMessageMixin, CreateView):
             pago = form2.save(commit=False)
             pago.personaAsociada = persona
             nuevo.tipoAsociado = pago.opcionElegida.tipoSocio
+            anterior = Asociado.objects.filter(persona=persona).order_by('id').last()
+            if anterior and not request.FILES.get('emmac_file') and anterior.emmac_file:
+                nuevo.emmac_file = anterior.emmac_file      # renovacion: si no sube otro, queda el EMMAC que ya tenia
+            # renueva antes de vencer: el periodo nuevo empieza el dia siguiente al vencimiento; si no, el dia del pago
+            nuevo.inicio = inicio_nuevo_periodo(persona, pago.fechaPago)
             nuevo.save()
             pago.save()
 
@@ -163,7 +188,9 @@ class AsociadoCreate(LoginRequiredMixin, SuccessMessageMixin, CreateView):
             enviar_html(f"Bienvenido/a {persona}", 'email/bienvenida_asociado.html', datos, [persona.email])
 
         else:
-            return render(request, 'socio/form_asociarse.html', {'form': form,'form2': form2})
+            contexto = self.get_context_data()
+            contexto.update({'form': form, 'form2': form2})
+            return render(request, 'socio/form_asociarse.html', contexto)
             #return super(AsociadoCreate, self).post(request, *args, **kwargs)
 
         return redirect(self.get_success_url())
@@ -187,7 +214,7 @@ class AsociadoPagoCreate(LoginRequiredMixin, SuccessMessageMixin, CreateView):
     model = AsociadoPagos
     template_name = 'socio/form_pago_socios.html'
     form_class = PagosSocioForm
-    success_url = reverse_lazy('lista_pagos_socio')
+    success_url = reverse_lazy('historico_pagos')
     success_message = "Hemos registrado tu pago! Lo estamos procesando"
 
     def form_valid(self, form):
@@ -309,10 +336,40 @@ def verificar_carnet(request, token):
         return render(request, 'socio/verificar_carnet.html', {'invalido': True, 'ahora': ahora_cordoba()}, status=404)
     asociado = get_object_or_404(Asociado.objects.select_related('persona', 'tipoAsociado', 'entrenador'), pk=asociado_id)
     # si la persona se volvio a asociar, vale el registro mas nuevo
-    ultimo = Asociado.objects.filter(persona=asociado.persona).select_related('persona', 'tipoAsociado', 'entrenador').order_by('id').last()
-    contexto = datos_carnet(ultimo or asociado)
+    actual = situacion_de(asociado.persona).actual if asociado.persona else None
+    contexto = datos_carnet(actual or asociado)
     contexto['ahora'] = ahora_cordoba()
     respuesta = render(request, 'socio/verificar_carnet.html', contexto)
     respuesta['X-Robots-Tag'] = 'noindex, nofollow'
     respuesta['Cache-Control'] = 'no-store'
     return respuesta
+
+
+# ---------- Historico de pagos del atleta ----------
+
+def historico_pagos(request):
+    """Pagos de la cuota asociativa y de la Escuela de la persona, juntos y los mas recientes primero.
+    Antes eran dos listas que traian los pagos de TODOS los socios y filtraban en la pagina
+    (lentas y con riesgo de mostrar datos ajenos)."""
+    from apps.escuela.models import EscuelaPagos
+    persona = request.user
+    filas = []
+    for p in AsociadoPagos.objects.filter(personaAsociada=persona).select_related('opcionElegida__tipoSocio'):
+        tipo = (p.opcionElegida.tipoSocio if p.opcionElegida else None) or p.tipoAsociadoPago or ''
+        filas.append({'pago': p, 'clase': 'asociado', 'concepto': 'Cuota asociativa',
+                      'detalle': ' · '.join(str(x) for x in (tipo, p.formaPago) if x)})
+    for p in EscuelaPagos.objects.filter(asociado__persona=persona).select_related('opcionElegida'):
+        filas.append({'pago': p, 'clase': 'escuela', 'concepto': 'Escuela',
+                      'detalle': ' · '.join(str(x) for x in (p.formaPago, p.opcionElegida) if x)})
+    filas.sort(key=lambda f: (f['pago'].fechaPago, f['pago'].pk), reverse=True)
+    for f in filas:
+        p = f['pago']
+        f['diferencia'] = (p.montoDebeAbonar or 0) - (p.montoAbonado or 0) if p.montoDebeAbonar else 0
+        nombre = getattr(p.comprobPago, 'name', '') or ''
+        f['comprobante'] = p.comprobPago.url if nombre and nombre != 'comprobante de Pago' else ''
+    sit = situacion_de(persona)
+    return render(request, 'socio/historico_pagos.html', {
+        'filas': filas, 'sit': sit,
+        'total_aprobado': sum(f['pago'].montoAbonado or 0 for f in filas if f['pago'].confirm_pago),
+        'pendientes': sum(1 for f in filas if not f['pago'].confirm_pago),
+    })

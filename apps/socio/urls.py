@@ -5,6 +5,7 @@ from apps.socio.views import *
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.auth.decorators import login_required
+from django.views.generic import RedirectView
 
 
 urlpatterns = [
@@ -16,7 +17,9 @@ urlpatterns = [
     path('pagos/', login_required(AsociadoPagoCreate.as_view()), name='pagos'),
     path('mensaje/', login_required(views.mensaje), name='mensaje'),
     
-    path('lista_pagos_socio/', login_required(AsociadoPagosList.as_view()), name='lista_pagos_socio'),
+    # la lista vieja ahora es el historico (cuota asociativa + escuela, solo los pagos propios)
+    path('lista_pagos_socio/', RedirectView.as_view(pattern_name='historico_pagos'), name='lista_pagos_socio'),
+    path('historico_pagos/', login_required(views.historico_pagos), name='historico_pagos'),
     
     path('verificar/<str:token>/', views.verificar_carnet, name='verificar_carnet'),
     path('carnet/', login_required(AsociadoCertifList.as_view()), name='carnet'),

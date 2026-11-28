@@ -129,6 +129,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'apps.socio.context_processors.menu_atleta',  # estado de socio y eventos abiertos para el menu
             ],
         },
     },

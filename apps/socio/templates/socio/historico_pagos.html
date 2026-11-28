@@ -1,0 +1,64 @@
+{% extends "base/index3.html" %}
+{% block content %}
+<div class="historico">
+  <div class="historico-cabecera">
+    <div>
+      <h2>Histórico de pagos</h2>
+      <p>Tus pagos de la cuota asociativa{% if sit.alumno_escuela or filas %} y de la Escuela{% endif %}, los más recientes primero.</p>
+    </div>
+    <div class="historico-botones">
+      <a class="btn btn-primary" href="{% url 'pagos' %}"><i class="bi bi-upload"></i> Informar pago de cuota</a>
+      {% if sit.alumno_escuela %}
+      <a class="btn btn-outline-primary" href="{% url 'pagos_escuela' %}"><i class="bi bi-upload"></i> Informar pago de Escuela</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if filas %}
+  <div class="historico-resumen">
+    <span><b>{{ filas|length }}</b> pago{{ filas|length|pluralize }}</span>
+    {% if pendientes %}<span class="estado-tag estado-pendiente">{{ pendientes }} a confirmar</span>{% endif %}
+    <span>Aprobado: <b>${{ total_aprobado|floatformat:"-3g" }}</b></span>
+  </div>
+
+  <div class="historico-tabla">
+    <table class="table align-middle">
+      <thead>
+        <tr><th>Fecha</th><th>Concepto</th><th class="text-end">Corresponde</th><th class="text-end">Pagado</th><th>Estado</th><th class="text-center">Comprobante</th></tr>
+      </thead>
+      <tbody>
+      {% for f in filas %}
+        <tr>
+          <td data-titulo="Fecha">{{ f.pago.fechaPago|date:"d/m/Y" }}</td>
+          <td data-titulo="Concepto"><div>
+            <span class="historico-concepto historico-{{ f.clase }}">{{ f.concepto }}</span>
+            {% if f.detalle %}<small class="d-block text-muted">{{ f.detalle }}</small>{% endif %}
+            {% if f.pago.comentario %}<small class="d-block text-muted fst-italic">“{{ f.pago.comentario }}”</small>{% endif %}
+          </div></td>
+          <td data-titulo="Corresponde" class="text-end">{% if f.pago.montoDebeAbonar %}${{ f.pago.montoDebeAbonar|floatformat:"-3g" }}{% else %}—{% endif %}</td>
+          <td data-titulo="Pagado" class="text-end"><div>
+            <b>${{ f.pago.montoAbonado|default:0|floatformat:"-3g" }}</b>
+            {% if f.diferencia > 0 %}<small class="d-block historico-falta">Faltan ${{ f.diferencia|floatformat:"-3g" }}</small>{% endif %}
+          </div></td>
+          <td data-titulo="Estado">
+            {% if f.pago.confirm_pago %}<span class="estado-tag estado-acreditado">Aprobado</span>
+            {% else %}<span class="estado-tag estado-pendiente">A confirmar</span>{% endif %}
+          </td>
+          <td data-titulo="Comprobante" class="text-center">
+            {% if f.comprobante %}
+            <a href="{{ f.comprobante }}" target="_blank" rel="noopener" title="Ver comprobante"><i class="bi bi-file-earmark-text" style="font-size:1.3rem"></i><span class="historico-ver">Ver</span></a>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="alert alert-light text-center my-4">Todavía no tenés pagos registrados.</div>
+  {% endif %}
+  <p class="historico-nota">Los pagos de inscripciones a eventos están en <a href="{% url 'mis_inscripciones' %}">Mis inscripciones</a>.</p>
+</div>
+
+{% include "socio/_estilos_historico.html" %}
+{% endblock %}

@@ -23,7 +23,7 @@ class EscuelaPagoCreate(LoginRequiredMixin, SuccessMessageMixin, CreateView):
     model = EscuelaPagos
     template_name = 'escuela/form_pago_escuela.html'
     form_class = EscuelaPagosForm
-    success_url = reverse_lazy('lista_pagos_escuela')
+    success_url = reverse_lazy('historico_pagos')
     success_message = "Hemos registrado tu pago! Lo estamos procesando"
 
 

@@ -151,3 +151,52 @@ class NewsletterDetailView(SoloStaff, View):
             n = newsletter.envios.filter(estado=EnvioEmail.ERROR).update(estado=EnvioEmail.PENDIENTE, error='')
             messages.success(request, f'{n} destinatarios con error vuelven a la cola.')
         return redirect('detail_email', pk=newsletter.pk)
+
+
+class RecordatorioView(SoloStaff, View):
+    """Texto del mail automatico de vencimiento de la asociacion (lo edita la Asociacion) + prueba."""
+    template_name = 'emails/recordatorio.html'
+
+    def contexto(self, form):
+        from apps.socio.recordatorios import candidatos
+        from apps.socio.models import Asociado
+        return {'form': form, 'proximos': candidatos(),
+                'enviados': (Asociado.objects.exclude(recordatorio_enviado=None).select_related('persona')
+                             .order_by('-recordatorio_enviado')[:15])}
+
+    def get(self, request):
+        from apps.emails.forms import RecordatorioForm
+        from apps.emails.models import RecordatorioRenovacion
+        return render(request, self.template_name, self.contexto(RecordatorioForm(instance=RecordatorioRenovacion.actual())))
+
+    def post(self, request):
+        from apps.emails.forms import RecordatorioForm
+        from apps.emails.models import RecordatorioRenovacion
+        form = RecordatorioForm(request.POST, instance=RecordatorioRenovacion.actual())
+        if not form.is_valid():
+            return render(request, self.template_name, self.contexto(form))
+        config = form.save()
+        if request.POST.get('accion') == 'prueba':
+            self.prueba(request, config)
+        else:
+            messages.success(request, 'Guardamos el texto del recordatorio.')
+        return redirect('recordatorio_renovacion')
+
+    def prueba(self, request, config):
+        """Manda el mail como le llegaria a un socio (con los datos del ultimo socio cargado, o los de quien prueba)."""
+        from apps.socio.models import Asociado
+        from apps.socio.recordatorios import enviar_a
+        destinos, error = _destinos_prueba(request)
+        if error:
+            messages.error(request, error)
+            return
+        ejemplo = (Asociado.objects.filter(persona=request.user).order_by('id').last()
+                   or Asociado.objects.select_related('persona', 'tipoAsociado').order_by('id').last())
+        if not ejemplo:
+            messages.error(request, 'Todavía no hay socios cargados para armar el ejemplo.')
+            return
+        enviados = [d for d in destinos if enviar_a(ejemplo, config, para=d)]
+        if enviados:
+            messages.success(request, f'Guardamos el texto y mandamos una prueba a {", ".join(enviados)}.')
+        else:
+            messages.error(request, 'No se pudo mandar la prueba (revisá el registro de errores).')

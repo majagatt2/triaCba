@@ -8,8 +8,8 @@ from apps.registro.miniaturas import miniatura_html
 
 
 class AsociadoAdmin(admin.ModelAdmin):
-    list_display = ('id','persona', 'fecha', 'tipoAsociado', 'entrenador', 'estado', 'asiste','fecha_emision_emmac', 'emmac_foto', 'get_vencimiento')
-    list_editable = ['entrenador', 'fecha_emision_emmac', 'estado','asiste']
+    list_display = ('id','persona', 'fecha', 'inicio', 'tipoAsociado', 'entrenador', 'estado', 'asiste','fecha_emision_emmac', 'emmac_foto', 'get_vencimiento')
+    list_editable = ['entrenador', 'fecha_emision_emmac', 'estado','asiste', 'inicio']
     list_filter = ('tipoAsociado',  'con_entrenador',  'entrenador', 'estado','asiste','persona',)
     list_display_links = ('persona',)
     #search_fields = ('persona',)

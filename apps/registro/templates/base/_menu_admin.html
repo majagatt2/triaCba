@@ -28,11 +28,12 @@
     <li class="nav-heading">Personas y socios</li>
     <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'lista_personas' %}"><i class="bi bi-people-fill"></i><span>Personas</span></a></li>
     <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'lista_asociados' %}"><i class="bi bi-person-badge-fill"></i><span>Asociados</span></a></li>
+    <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'asociados_a_vencer' %}"><i class="bi bi-hourglass-split"></i><span>Asociados a vencer</span></a></li>
     <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'lista_asociados_asamblea' %}"><i class="bi bi-people"></i><span>Asociados asamblea +18</span></a></li>
     <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'lista_entrenadores' %}"><i class="bi bi-stopwatch-fill"></i><span>Entrenadores</span></a></li>
     <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'lista_pagos_socios' %}"><i class="bi bi-wallet-fill"></i><span>Pagos Socios</span></a></li>
 
-    <li class="nav-heading">Competencias</li>
+    <li class="nav-heading">Eventos</li>
     <li class="nav-item m-naranja"><a class="nav-link collapsed" href="{% url 'lista_eventos' %}"><i class="bi bi-flag-fill"></i><span>Eventos</span></a></li>
     <li class="nav-item m-naranja"><a class="nav-link collapsed" href="{% url 'acreditacion' %}"><i class="bi bi-person-check-fill"></i><span>Acreditación</span></a></li>
 
@@ -60,7 +61,7 @@
     {% endif %}
 
     {% if request.user.groups.all.0.name == 'Inscripciones' %}
-    <li class="nav-heading">Competencias</li>
+    <li class="nav-heading">Eventos</li>
     <li class="nav-item m-naranja"><a class="nav-link collapsed" href="{% url 'lista_eventos' %}"><i class="bi bi-flag-fill"></i><span>Eventos</span></a></li>
     {% endif %}
 

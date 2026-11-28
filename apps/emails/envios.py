@@ -143,8 +143,11 @@ def enviar_prueba(newsletter, para):
 # ---------------------------------------------------------------- envio por tandas
 
 def cupo_disponible():
+    """Mails masivos que todavia se pueden mandar en estas 24 horas (newsletters + recordatorios de vencimiento)."""
+    from apps.socio.models import Asociado
     hace_24h = timezone.now() - timedelta(hours=24)
     usados = EnvioEmail.objects.filter(estado=EnvioEmail.ENVIADO, enviado_en__gte=hace_24h).count()
+    usados += Asociado.objects.filter(recordatorio_enviado__gte=hace_24h).count()
     return max(0, LIMITE_DIARIO - usados)
 
 

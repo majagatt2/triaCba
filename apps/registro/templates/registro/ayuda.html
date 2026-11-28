@@ -1,0 +1,52 @@
+{% extends "base/index3.html" %}
+{% block content %}
+<div class="ayuda">
+  <h2>Ayuda y contacto</h2>
+  <p class="ayuda-intro">Las preguntas más comunes. Si no encontrás lo que buscás, escribinos.</p>
+
+  <div class="ayuda-grilla">
+    <section class="ayuda-tarjeta">
+      <h3><i class="bi bi-arrow-repeat"></i> ¿Cómo renuevo mi asociación?</h3>
+      <p>La asociación dura un año. Desde 15 días antes de que venza te aparece el botón <b>Renovar</b> arriba en el menú (y te llega un mail de aviso).
+         Si renovás antes de que venza, el nuevo año empieza el día siguiente al vencimiento: no perdés ningún día.</p>
+      <a class="btn btn-sm btn-primary" href="{% url 'asociarse' %}">Renovar / asociarme</a>
+    </section>
+    <section class="ayuda-tarjeta">
+      <h3><i class="bi bi-upload"></i> ¿Cómo informo un pago?</h3>
+      <p>Pagás por transferencia y subís el comprobante. Para la cuota asociativa usá <b>Informar pago de cuota</b>; si sos alumno/a de la Escuela, <b>Pagar cuota mensual</b>.
+         En <b>Histórico de pagos</b> ves todos tus pagos y si ya los aprobamos.</p>
+      <a class="btn btn-sm btn-outline-primary" href="{% url 'historico_pagos' %}">Ver mis pagos</a>
+    </section>
+    <section class="ayuda-tarjeta">
+      <h3><i class="bi bi-postcard"></i> Mi carnet federado</h3>
+      <p>En <b>Mi carnet federado</b> está tu carnet digital con un código QR que muestra tu situación al momento de escanearlo.
+         Mantené tu EMMAC al día: si vence, el carnet lo avisa.</p>
+      <a class="btn btn-sm btn-outline-primary" href="{% url 'carnet' %}">Ver mi carnet</a>
+    </section>
+    <section class="ayuda-tarjeta">
+      <h3><i class="bi bi-calendar2-plus"></i> Inscripción a eventos</h3>
+      <p>En <b>Inscripción a eventos</b> están las competencias con inscripción abierta. Tu inscripción queda firme cuando aprobamos el pago,
+         el certificado y los datos; el estado lo ves en <b>Mis inscripciones</b>.</p>
+      <a class="btn btn-sm btn-outline-primary" href="{% url 'eventos' %}">Ver eventos</a>
+    </section>
+  </div>
+
+  <section class="ayuda-contacto">
+    <h3><i class="bi bi-envelope-fill"></i> Contacto</h3>
+    <p>Pagos y asociaciones: <a href="mailto:tesoreriatriatloncba@gmail.com">tesoreriatriatloncba@gmail.com</a><br>
+       Consultas generales: <a href="mailto:triatloncba@gmail.com">triatloncba@gmail.com</a><br>
+       Sitio de la Asociación: <a href="https://triatloncordoba.org" target="_blank" rel="noopener">triatloncordoba.org</a></p>
+  </section>
+</div>
+<style>
+  .ayuda { max-width: 980px; margin: 0 auto 30px; }
+  .ayuda h2 { color: var(--lago, #0E2A47); margin-bottom: 4px; }
+  .ayuda-intro { color: var(--gris, #5B6776); }
+  .ayuda-grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin: 16px 0; }
+  .ayuda-tarjeta, .ayuda-contacto { background: #fff; border: 1px solid var(--linea, #DDE3EA); border-radius: 14px; padding: 16px 18px; }
+  .ayuda h3 { font-size: 1.15rem; color: #17466A; display: flex; gap: 8px; align-items: center; }
+  .ayuda h3 i { color: #EA3B45; }
+  .ayuda-tarjeta p { color: var(--tinta, #1B2430); line-height: 1.5; }
+  .ayuda-contacto { border-left: 5px solid #EA3B45; }
+</style>
+{% endblock %}

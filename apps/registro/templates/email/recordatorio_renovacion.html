@@ -1,0 +1,12 @@
+{% extends 'email/base_email.html' %}
+{% block asunto %}Tu asociación está por vencer{% endblock %}
+{% block contenido %}
+<h1 style="font-size:22px; color:#0E2A47; margin:0 0 6px;">{% if nombre %}{{ nombre }}, tu{% else %}Tu{% endif %} asociación vence el {{ vence|date:"d/m/Y" }}</h1>
+<p style="margin:0 0 16px; color:#5B6776; font-size:14px;">Asociación Cordobesa de Triatlón y Duatlón</p>
+<div style="margin:0 0 16px;">{{ texto|safe }}</div>
+<p style="margin:0; padding:12px 14px; background:#E7F3EA; border:1px solid #B7DDBF; border-radius:8px; color:#1F5F2A; font-size:14px;">
+  Si renovás antes del {{ vence|date:"d/m/Y" }}, tu nuevo año asociativo empieza el <b>{{ inicio_nuevo|date:"d/m/Y" }}</b>.
+</p>
+{% endblock %}
+{% block boton_url %}{{ url_renovar }}{% endblock %}
+{% block boton_texto %}Renovar mi asociación{% endblock %}

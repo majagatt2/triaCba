@@ -135,7 +135,8 @@ class InscripcionEventoList(ListView):
     def get_queryset(self):
         # Antes traia TODAS las inscripciones y filtraba en el template (miles de consultas).
         return (Inscripcion.objects.filter(persona=self.request.user)
-                .select_related('persona', 'eventoRelacionado__tipo'))
+                .select_related('persona', 'eventoRelacionado__tipo')
+                .order_by('-eventoRelacionado__fechaEvento', '-id'))
 
     def form_valid(self, form):
         form.instance.persona = self.request.user

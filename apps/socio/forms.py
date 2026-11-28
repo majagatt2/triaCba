@@ -13,7 +13,7 @@ class SocioForm(forms.ModelForm):
     entrenador = forms.ModelChoiceField(widget=forms.Select(attrs={'class': 'form-control'}), required=True, queryset=EntrenadoresKempe.objects.filter(
         habilitado=True), label="Selecciona tu entrenador en Kempes*. Si no tienes, selecciona 'Sin Entrenador'", initial=12)
 
-    fecha_emision_emmac = DateField(widget=forms.widgets.DateInput(attrs={'type': 'date', 'class': 'form-control'}), required=False)
+    fecha_emision_emmac = DateField(widget=forms.widgets.DateInput(format='%Y-%m-%d', attrs={'type': 'date', 'class': 'form-control'}), required=False)
 
     #fechaPago = DateField(widget=forms.widgets.DateInput(attrs={'type': 'date', 'class': 'form-control'}), label='Fecha de Pago del Comprobante*:')
 
