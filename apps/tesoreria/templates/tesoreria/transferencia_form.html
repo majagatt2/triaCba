@@ -1,0 +1,25 @@
+{% extends "tesoreria/base.html" %}
+{% block teso %}
+<form method="post" class="teso-card teso-form">
+  {% csrf_token %}
+  <h3>Entrega de dinero entre cuentas</h3>
+  <p class="text-muted">Para cuando se saca plata de Mercado Pago o del banco y se le da a alguien en efectivo
+    (o al revés, cuando se deposita). Se cargan <b>las dos partes juntas</b>: lo que sale de una cuenta y lo que entra a la otra,
+    así la cuenta "Transferencia" siempre queda en cero.</p>
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="row g-3">
+    {% for campo in form %}
+    <div class="{% if campo.name == 'concepto' %}col-12{% else %}col-12 col-md-6{% endif %}">
+      <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }} *</label>
+      {{ campo }}
+      {% if campo.errors %}<div class="text-danger small">{{ campo.errors|join:" " }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <div class="d-flex gap-2 mt-4">
+    <button class="btn btn-primary"><i class="bi bi-arrow-left-right"></i> Registrar entrega</button>
+    <a class="btn btn-outline-secondary" href="{% url 'tesoreria_tablero' %}">Cancelar</a>
+  </div>
+</form>
+<style>.teso-form { max-width: 820px; }</style>
+{% endblock %}

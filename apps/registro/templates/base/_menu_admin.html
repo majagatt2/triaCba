@@ -1,6 +1,7 @@
 {% comment %}
   Menu lateral de Administracion (base/index2). Mismo estilo que el del atleta: grupos con color.
 {% endcomment %}
+{% load tesoreria_tags %}
 {% load static %}
 <aside id="sidebar" class="sidebar menu-vivo">
   <div class="menu-saludo">
@@ -50,6 +51,12 @@
     <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'lista_agencia' %}"><i class="bi bi-briefcase-fill"></i><span>Agencia</span></a></li>
     <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'lista_inscriptos_publico' %}"><i class="bi bi-globe2"></i><span>Inscriptos Andrés</span></a></li>
     <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'lista_asociados_publico' %}"><i class="bi bi-globe2"></i><span>Personas Asociadas Activas</span></a></li>
+    {% endif %}
+
+    {% if request.user|puede_tesoreria %}
+    <li class="nav-heading">Tesorería</li>
+    <li class="nav-item m-azul"><a class="nav-link collapsed" href="{% url 'tesoreria_tablero' %}"><i class="bi bi-cash-stack"></i><span>Tablero y saldos</span></a></li>
+    <li class="nav-item m-azul"><a class="nav-link collapsed" href="{% url 'tesoreria_movimientos' %}"><i class="bi bi-list-ul"></i><span>Movimientos</span></a></li>
     {% endif %}
 
     {% if request.user.username == 'cmonasterolo' or request.user.username == 'mpolo' or request.user.is_staff %}

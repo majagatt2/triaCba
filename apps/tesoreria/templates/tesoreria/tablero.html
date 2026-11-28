@@ -1,0 +1,54 @@
+{% extends "tesoreria/base.html" %}
+{% load tesoreria_tags %}
+{% block teso %}
+{% for a in avisos %}<div class="teso-aviso"><i class="bi bi-exclamation-triangle-fill"></i> {{ a }}</div>{% endfor %}
+
+<div class="teso-saldos">
+  {% for x in bancos %}
+  <a class="teso-saldo" href="{% url 'tesoreria_movimientos' %}?cuenta={{ x.cuenta.pk }}">
+    <span class="teso-saldo-nombre"><i class="bi {% if x.cuenta.tipo == 'billetera' %}bi-phone{% else %}bi-bank{% endif %}"></i> {{ x.cuenta }}</span>
+    <span class="teso-saldo-monto {% if x.saldo < 0 %}teso-egr{% endif %}">{{ x.saldo|pesos }}</span>
+    <span class="teso-saldo-pie">último movimiento {{ x.ultima|date:"d/m/Y"|default:"—" }}</span>
+  </a>
+  {% endfor %}
+  {% for x in cajas %}
+  <a class="teso-saldo teso-saldo-caja" href="{% url 'tesoreria_caja' x.cuenta.pk %}">
+    <span class="teso-saldo-nombre"><i class="bi bi-wallet2"></i> {{ x.cuenta }}</span>
+    <span class="teso-saldo-monto {% if x.saldo < 0 %}teso-egr{% endif %}">{{ x.saldo|pesos }}</span>
+    <span class="teso-saldo-pie">efectivo a rendir · ver rendición</span>
+  </a>
+  {% endfor %}
+</div>
+<p class="text-muted">Total de todas las cuentas: <b>{{ total|pesos }}</b></p>
+
+<div class="teso-card">
+  <h3>Últimos movimientos</h3>
+  <div style="overflow-x:auto">
+  <table class="table teso-tabla align-middle">
+    <thead><tr><th>Fecha</th><th>Cuenta</th><th>Concepto</th><th>Categoría</th><th class="teso-num">Importe</th></tr></thead>
+    <tbody>
+    {% for m in ultimos %}
+      <tr>
+        <td>{{ m.fecha|date:"d/m/Y" }}</td><td>{{ m.cuenta }}</td>
+        <td>{{ m.concepto|default:m.detalle_banco|truncatechars:60 }}<small class="d-block">{{ m.unidad|default:"" }}</small></td>
+        <td>{{ m.categoria|default:"—" }}</td>
+        <td class="teso-num {% if m.importe < 0 %}teso-egr{% else %}teso-ing{% endif %}">{{ m.importe|pesos }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <a class="btn btn-sm btn-outline-primary" href="{% url 'tesoreria_movimientos' %}">Ver todos los movimientos</a>
+  {% if request.user.is_staff %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'tesoreria_importar' %}">Importar planilla de AppSheet</a>{% endif %}
+</div>
+<style>
+  .teso-saldos { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-bottom: 8px; }
+  .teso-saldo { display: flex; flex-direction: column; gap: 2px; background: #fff; border: 1px solid var(--linea, #DDE3EA);
+                border-radius: 12px; padding: 14px 16px; text-decoration: none; color: inherit; border-top: 4px solid #17466A; }
+  .teso-saldo-caja { border-top-color: #EA3B45; }
+  .teso-saldo:hover { box-shadow: 0 6px 16px -10px rgba(14,42,71,.5); }
+  .teso-saldo-nombre { font-weight: 700; color: #17466A; }
+  .teso-saldo-monto { font-family: 'Barlow Condensed', sans-serif; font-size: 1.7rem; font-weight: 700; color: var(--tinta, #1B2430); font-variant-numeric: tabular-nums; }
+  .teso-saldo-pie { font-size: .8rem; color: var(--gris, #5B6776); }
+</style>
+{% endblock %}

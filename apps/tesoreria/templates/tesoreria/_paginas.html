@@ -1,0 +1,7 @@
+{% if pagina.paginator.num_pages > 1 %}
+<nav class="d-flex justify-content-center align-items-center gap-2 my-3">
+  {% if pagina.has_previous %}<a class="btn btn-sm btn-outline-primary" href="?{{ params }}{% if params %}&{% endif %}pagina={{ pagina.previous_page_number }}">‹ Anterior</a>{% endif %}
+  <span class="text-muted">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+  {% if pagina.has_next %}<a class="btn btn-sm btn-outline-primary" href="?{{ params }}{% if params %}&{% endif %}pagina={{ pagina.next_page_number }}">Siguiente ›</a>{% endif %}
+</nav>
+{% endif %}

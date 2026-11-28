@@ -1,0 +1,63 @@
+{% extends "tesoreria/base.html" %}
+{% load tesoreria_tags %}
+{% block teso %}
+<div class="teso-card">
+  <h3><i class="bi bi-wallet2"></i> {{ cuenta }}{% if cuenta.responsable %} <small class="text-muted">· a cargo de {{ cuenta.responsable }}</small>{% endif %}</h3>
+  <div class="teso-totales">
+    <div><span>Entregado</span><b class="teso-ing">{{ entregado|pesos }}</b></div>
+    <div><span>Rendido (gastos)</span><b class="teso-egr">{{ rendido|pesos }}</b></div>
+    <div><span>{% if saldo < 0 %}Falta registrar entregas por{% else %}Queda por rendir{% endif %}</span>
+         <b class="{% if saldo < 0 %}teso-egr{% endif %}">{{ saldo|pesos }}</b></div>
+  </div>
+  {% if saldo < 0 %}<div class="teso-aviso mb-0">La caja da negativo: se gastó más de lo que figura entregado. Seguramente falta cargar algún retiro de Mercado Pago o del banco como <b>Entrega a caja</b>.</div>{% endif %}
+  {% if puede_cargar %}
+  <div class="d-flex flex-wrap gap-2 mt-3">
+    <a class="btn btn-sm btn-primary" href="{% url 'tesoreria_movimiento_nuevo' %}?cuenta={{ cuenta.pk }}"><i class="bi bi-receipt"></i> Cargar gasto de esta caja</a>
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'tesoreria_transferencia_nueva' %}?destino={{ cuenta.pk }}"><i class="bi bi-arrow-down-circle"></i> Registrar entrega a esta caja</a>
+  </div>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-5">
+    <div class="teso-card p-0" style="overflow-x:auto">
+      <table class="table teso-tabla mb-0">
+        <thead><tr><th>Mes</th><th class="teso-num">Entregado</th><th class="teso-num">Rendido</th><th class="teso-num">Saldo</th></tr></thead>
+        <tbody>
+        {% for m in meses %}
+          <tr><td>{{ m.mes|date:"M Y" }}</td><td class="teso-num">{{ m.entregado|pesos0 }}</td>
+              <td class="teso-num">{{ m.rendido|pesos0 }}</td>
+              <td class="teso-num {% if m.saldo < 0 %}teso-egr{% endif %}">{{ m.saldo|pesos0 }}</td></tr>
+        {% empty %}<tr><td colspan="4" class="text-muted text-center">Sin movimientos.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col-12 col-lg-7">
+    <div class="teso-card p-0" style="overflow-x:auto">
+      <table class="table teso-tabla align-middle mb-0">
+        <thead><tr><th>Fecha</th><th>Concepto</th><th class="teso-num">Importe</th><th></th></tr></thead>
+        <tbody>
+        {% for m in pagina %}
+          <tr>
+            <td>{{ m.fecha|date:"d/m/Y" }}</td>
+            <td>{{ m.concepto|truncatechars:60 }}<small class="d-block">{% if m.transferencia_id %}desde {{ m.transferencia.origen }}{% else %}{{ m.categoria|default:"" }}{% if m.proveedor %} · {{ m.proveedor }}{% endif %}{% endif %}</small></td>
+            <td class="teso-num {% if m.importe < 0 %}teso-egr{% else %}teso-ing{% endif %}">{{ m.importe|pesos }}</td>
+            <td>{% if puede_cargar %}{% if m.transferencia_id %}
+              <form method="post" action="{% url 'tesoreria_transferencia_anular' m.transferencia_id %}" onsubmit="return confirm('¿Anular esta entrega? Se borran las dos partes.')">{% csrf_token %}<button class="btn btn-link p-0 text-danger" title="Anular entrega"><i class="bi bi-x-circle"></i></button></form>
+            {% else %}<a href="{% url 'tesoreria_movimiento_editar' m.pk %}" title="Editar"><i class="bi bi-pencil"></i></a>{% endif %}{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "tesoreria/_paginas.html" %}
+  </div>
+</div>
+<style>
+  .teso-totales { display: flex; flex-wrap: wrap; gap: 10px 26px; margin: 4px 0 10px; }
+  .teso-totales div { display: flex; flex-direction: column; }
+  .teso-totales span { font-size: .75rem; text-transform: uppercase; color: var(--gris, #5B6776); }
+  .teso-totales b { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+</style>
+{% endblock %}

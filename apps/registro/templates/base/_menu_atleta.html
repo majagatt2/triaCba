@@ -3,6 +3,7 @@
   Cada grupo tiene su color (clase m-...): el icono va en un "chip" de ese color y el item de la
   pagina actual queda marcado (lo marca ajustes.js comparando la direccion).
 {% endcomment %}
+{% load tesoreria_tags %}
 {% load static acreditacion_tags %}
 <aside id="sidebar" class="sidebar menu-vivo">
   <div class="menu-saludo">
@@ -56,13 +57,16 @@
     <li class="nav-item m-celeste"><a class="nav-link collapsed" href="{% url 'pagos_escuela' %}"><i class="bi bi-cash-coin"></i><span>Pagar cuota mensual</span></a></li>
     {% endif %}
 
-    {% if request.user.is_staff or request.user.groups.all.0.name == 'Inscripciones' or request.user|puede_acreditar %}
+    {% if request.user.is_staff or request.user.groups.all.0.name == 'Inscripciones' or request.user|puede_acreditar or request.user|puede_tesoreria %}
     <li class="nav-heading">Staff</li>
     {% if request.user.is_staff or request.user.groups.all.0.name == 'Inscripciones' %}
     <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'index2' %}"><i class="bi bi-grid-fill"></i><span>Administración</span></a></li>
     {% endif %}
     {% if request.user|puede_acreditar %}
     <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'acreditacion' %}"><i class="bi bi-person-check-fill"></i><span>Acreditación</span></a></li>
+    {% endif %}
+    {% if request.user|puede_tesoreria %}
+    <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'tesoreria_tablero' %}"><i class="bi bi-cash-stack"></i><span>Tesorería</span></a></li>
     {% endif %}
     {% endif %}
 

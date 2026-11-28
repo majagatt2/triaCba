@@ -1,0 +1,249 @@
+"""Pantallas de Tesorería: tablero, movimientos, carga, transferencias y rendición de cajas."""
+from datetime import date
+from decimal import Decimal
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
+from django.db.models import Count, Q, Sum
+from django.db.models.functions import TruncMonth
+from django.shortcuts import get_object_or_404, redirect, render
+
+from .forms import FiltroForm, ImportarForm, MovimientoForm, TransferenciaForm
+from .models import Cuenta, Movimiento, Transferencia
+from .templatetags.tesoreria_tags import pesos
+
+GRUPO_CARGA, GRUPO_LECTURA = 'Tesorería', 'Tesorería lectura'
+
+
+def puede_ver(user):
+    return user.is_authenticated and (user.is_staff or user.groups.filter(name__in=[GRUPO_CARGA, GRUPO_LECTURA]).exists())
+
+
+def puede_cargar(user):
+    return user.is_authenticated and (user.is_staff or user.groups.filter(name=GRUPO_CARGA).exists())
+
+
+def _exigir(test):
+    def deco(vista):
+        @login_required
+        def envuelta(request, *a, **k):
+            if not test(request.user):
+                raise PermissionDenied
+            return vista(request, *a, **k)
+        envuelta.__name__ = vista.__name__
+        return envuelta
+    return deco
+
+
+solo_ver, solo_cargar = _exigir(puede_ver), _exigir(puede_cargar)
+
+
+def _contexto(request, **extra):
+    extra.update(puede_cargar=puede_cargar(request.user))
+    return extra
+
+
+@solo_ver
+def tablero(request):
+    saldos = {r['cuenta']: r for r in Movimiento.objects.order_by().values('cuenta').annotate(saldo=Sum('importe'))}
+    cuentas = []
+    for c in Cuenta.objects.filter(activa=True):
+        s = saldos.get(c.pk, {})
+        ultima = c.movimientos.order_by('-fecha').values_list('fecha', flat=True).first()
+        cuentas.append({'cuenta': c, 'saldo': s.get('saldo') or Decimal('0'), 'ultima': ultima})
+    total = sum(x['saldo'] for x in cuentas)
+    bancos = [x for x in cuentas if not x['cuenta'].es_caja]
+    # las cajas cerradas (saldo menor a $1, restos de redondeo) no se muestran
+    cajas = [x for x in cuentas if x['cuenta'].es_caja and (abs(x['saldo']) >= 1 or x['cuenta'].nombre == 'Caja Alejandro')]
+    avisos = [f"{x['cuenta']} tiene saldo negativo ({pesos(x['saldo'])}): faltan cargar entregas de dinero a esa caja."
+              for x in cajas if x['saldo'] <= -1]
+    ultimos = Movimiento.objects.select_related('cuenta', 'categoria', 'unidad')[:12]
+    return render(request, 'tesoreria/tablero.html', _contexto(
+        request, seccion='tablero', bancos=bancos, cajas=cajas, total=total, avisos=avisos, ultimos=ultimos, hoy=date.today()))
+
+
+def _filtrar(request):
+    form = FiltroForm(request.GET or None)
+    qs = Movimiento.objects.select_related('cuenta', 'categoria', 'gestion', 'unidad', 'proveedor')
+    if form.is_valid():
+        d = form.cleaned_data
+        if d.get('cuenta'):
+            qs = qs.filter(cuenta=d['cuenta'])
+        if d.get('desde'):
+            qs = qs.filter(fecha__gte=d['desde'])
+        if d.get('hasta'):
+            qs = qs.filter(fecha__lte=d['hasta'])
+        if d.get('categoria'):
+            qs = qs.filter(categoria=d['categoria'])
+        if d.get('gestion'):
+            qs = qs.filter(gestion=d['gestion'])
+        if d.get('unidad'):
+            qs = qs.filter(unidad=d['unidad'])
+        if d.get('tipo') == 'ingresos':
+            qs = qs.filter(importe__gt=0)
+        elif d.get('tipo') == 'egresos':
+            qs = qs.filter(importe__lt=0)
+        if d.get('texto'):
+            t = d['texto']
+            qs = qs.filter(Q(concepto__icontains=t) | Q(detalle_banco__icontains=t) | Q(referencia__icontains=t)
+                           | Q(proveedor__nombre__icontains=t) | Q(comprobante_numero__icontains=t)
+                           | Q(observaciones__icontains=t))
+    return form, qs
+
+
+@solo_ver
+def movimientos(request):
+    form, qs = _filtrar(request)
+    if request.GET.get('exportar') == 'xlsx':
+        return _exportar(qs)
+    totales = qs.aggregate(ingresos=Sum('importe', filter=Q(importe__gt=0)), egresos=Sum('importe', filter=Q(importe__lt=0)),
+                           saldo=Sum('importe'), n=Count('id'))
+    pagina = Paginator(qs, 100).get_page(request.GET.get('pagina'))
+    params = request.GET.copy()
+    params.pop('pagina', None)
+    return render(request, 'tesoreria/movimientos.html', _contexto(
+        request, seccion='movimientos', form=form, pagina=pagina, totales=totales, params=params.urlencode()))
+
+
+def _exportar(qs):
+    from django.http import HttpResponse
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+    libro = Workbook()
+    hoja = libro.active
+    hoja.title = 'Movimientos'
+    hoja.append(['Fecha', 'Cuenta', 'Ingreso', 'Egreso', 'Categoría contable', 'Gestión', 'Unidad / evento', 'Concepto',
+                 'Detalle banco', 'Proveedor', 'Comprobante', 'Nº', 'Referencia', 'Observaciones'])
+    for celda in hoja[1]:
+        celda.font = Font(bold=True)
+    for m in qs.iterator(chunk_size=2000):
+        hoja.append([m.fecha, str(m.cuenta), m.ingreso and float(m.ingreso), m.egreso and float(m.egreso),
+                     str(m.categoria or ''), str(m.gestion or ''), str(m.unidad or ''), m.concepto, m.detalle_banco,
+                     str(m.proveedor or ''), m.get_comprobante_tipo_display(), m.comprobante_numero, m.referencia,
+                     m.observaciones])
+    for celda in hoja['A'][1:]:
+        celda.number_format = 'DD/MM/YYYY'
+    for col in 'CD':
+        for celda in hoja[col][1:]:
+            celda.number_format = '#,##0.00'
+    hoja.freeze_panes = 'A2'
+    hoja.auto_filter.ref = hoja.dimensions
+    r = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    r['Content-Disposition'] = f'attachment; filename="movimientos-{date.today():%Y-%m-%d}.xlsx"'
+    libro.save(r)
+    return r
+
+
+@solo_cargar
+def movimiento_form(request, pk=None):
+    m = get_object_or_404(Movimiento, pk=pk) if pk else None
+    if m and m.transferencia_id:
+        messages.info(request, 'Es parte de una transferencia: se corrige anulándola y cargándola de nuevo.')
+        return redirect('tesoreria_caja', m.cuenta_id) if m.cuenta.es_caja else redirect('tesoreria_movimientos')
+    if request.method == 'POST':
+        form = MovimientoForm(request.POST, request.FILES, instance=m)
+        if form.is_valid():
+            nuevo = form.save(commit=False)
+            if not m:
+                nuevo.creado_por = request.user
+                nuevo.origen = Movimiento.ORIGEN_MANUAL
+            nuevo.save()
+            messages.success(request, 'Movimiento guardado.')
+            if request.POST.get('otro'):
+                return redirect('tesoreria_movimiento_nuevo')
+            return redirect('tesoreria_caja', nuevo.cuenta_id) if nuevo.cuenta.es_caja else redirect('tesoreria_movimientos')
+    else:
+        inicial = {}
+        if not m:
+            inicial = {'fecha': date.today(), 'tipo': 'egreso',
+                       'cuenta': Cuenta.objects.filter(nombre='Caja Alejandro').first()}
+            if request.GET.get('cuenta'):
+                inicial['cuenta'] = Cuenta.objects.filter(pk=request.GET['cuenta']).first()
+        form = MovimientoForm(instance=m, initial=inicial)
+    return render(request, 'tesoreria/movimiento_form.html', _contexto(request, form=form, mov=m, seccion='editar' if m else 'nuevo'))
+
+
+@solo_cargar
+def movimiento_borrar(request, pk):
+    m = get_object_or_404(Movimiento, pk=pk, transferencia__isnull=True)
+    if request.method == 'POST':
+        cuenta = m.cuenta
+        m.delete()
+        messages.success(request, 'Movimiento borrado.')
+        return redirect('tesoreria_caja', cuenta.pk) if cuenta.es_caja else redirect('tesoreria_movimientos')
+    return redirect('tesoreria_movimiento_editar', pk)
+
+
+@solo_cargar
+def transferencia_form(request):
+    if request.method == 'POST':
+        form = TransferenciaForm(request.POST)
+        if form.is_valid():
+            d = form.cleaned_data
+            t = Transferencia.registrar(fecha=d['fecha'], origen=d['origen'], destino=d['destino'], importe=d['importe'],
+                                        concepto=d['concepto'], referencia=d['referencia'], usuario=request.user)
+            messages.success(request, f'Listo: salieron {pesos(t.importe)} de {t.origen} y entraron a {t.destino}.')
+            return redirect('tesoreria_caja', t.destino_id) if t.destino.es_caja else redirect('tesoreria_tablero')
+    else:
+        form = TransferenciaForm(initial={
+            'fecha': date.today(), 'origen': Cuenta.objects.filter(nombre='Mercado Pago').first(),
+            'destino': Cuenta.objects.filter(pk=request.GET.get('destino')).first()
+            or Cuenta.objects.filter(nombre='Caja Alejandro').first()})
+    return render(request, 'tesoreria/transferencia_form.html', _contexto(request, form=form, seccion='transferencia'))
+
+
+@solo_cargar
+def transferencia_anular(request, pk):
+    t = get_object_or_404(Transferencia, pk=pk)
+    if request.method == 'POST':
+        destino = t.destino
+        t.anular()
+        messages.success(request, 'Transferencia anulada (se borraron sus dos movimientos).')
+        return redirect('tesoreria_caja', destino.pk) if destino.es_caja else redirect('tesoreria_tablero')
+    return redirect('tesoreria_tablero')
+
+
+@solo_ver
+def caja(request, pk):
+    """Rendición de una caja de efectivo: lo entregado, lo rendido y lo que queda, mes a mes."""
+    cuenta = get_object_or_404(Cuenta, pk=pk)
+    movs = cuenta.movimientos.all()
+    entregas = movs.filter(importe__gt=0)
+    gastos = movs.filter(importe__lt=0)
+    meses = list(movs.annotate(mes=TruncMonth('fecha')).values('mes')
+                 .annotate(entregado=Sum('importe', filter=Q(importe__gt=0)),
+                           rendido=Sum('importe', filter=Q(importe__lt=0)))
+                 .order_by('mes'))
+    acumulado = Decimal('0')
+    for m in meses:
+        m['entregado'] = m['entregado'] or Decimal('0')
+        m['rendido'] = -(m['rendido'] or Decimal('0'))
+        acumulado += m['entregado'] - m['rendido']
+        m['saldo'] = acumulado
+    meses.reverse()
+    pagina = Paginator(movs.select_related('categoria', 'gestion', 'unidad', 'proveedor', 'transferencia__origen'), 50
+                       ).get_page(request.GET.get('pagina'))
+    return render(request, 'tesoreria/caja.html', _contexto(
+        request, seccion='caja', params='', cuenta=cuenta, saldo=cuenta.saldo(), entregado=entregas.aggregate(s=Sum('importe'))['s'] or 0,
+        rendido=-(gastos.aggregate(s=Sum('importe'))['s'] or 0), meses=meses[:18], pagina=pagina))
+
+
+@login_required
+def importar_planilla(request):
+    if not request.user.is_staff:
+        raise PermissionDenied
+    resumen = None
+    if request.method == 'POST':
+        form = ImportarForm(request.POST, request.FILES)
+        if form.is_valid():
+            from .importacion import importar
+            try:
+                resumen = importar(form.cleaned_data['archivo'], log=lambda *_: None)
+                messages.success(request, 'Planilla importada.')
+            except Exception as e:   # archivo equivocado, hoja faltante, etc.
+                messages.error(request, f'No se pudo importar: {e}')
+    else:
+        form = ImportarForm()
+    return render(request, 'tesoreria/importar.html', _contexto(request, form=form, resumen=resumen, seccion='importar'))

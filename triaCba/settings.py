@@ -90,6 +90,7 @@ INSTALLED_APPS = [
     'apps.inscripcion',
     'apps.usuarios',
     'apps.emails',
+    'apps.tesoreria',
     'crispy_forms',
     'import_export',
     'ckeditor',
@@ -276,4 +277,4 @@ if os.environ.get('DB_LOCAL_SQLITE') == '1':
 # no se puede reproducir desde cero). Solo se usa con LOCAL_SYNCDB=1.
 if os.environ.get('LOCAL_SYNCDB') == '1':
     MIGRATION_MODULES = {app: None for app in [
-        'escuela', 'registro', 'socio', 'inscripcion', 'usuarios', 'emails']}
+        'escuela', 'registro', 'socio', 'inscripcion', 'usuarios', 'emails', 'tesoreria']}

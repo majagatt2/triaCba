@@ -1,0 +1,33 @@
+{% extends "base/index2.html" %}
+{% load tesoreria_tags %}
+{% block content %}
+<div class="teso">
+  <nav class="teso-nav">
+    <a href="{% url 'tesoreria_tablero' %}" class="{% if seccion == 'tablero' %}activo{% endif %}"><i class="bi bi-speedometer2"></i> Tablero</a>
+    <a href="{% url 'tesoreria_movimientos' %}" class="{% if seccion == 'movimientos' %}activo{% endif %}"><i class="bi bi-list-ul"></i> Movimientos</a>
+    {% if puede_cargar %}
+    <a href="{% url 'tesoreria_movimiento_nuevo' %}" class="teso-nav-accion {% if seccion == 'nuevo' %}activo{% endif %}"><i class="bi bi-plus-circle"></i> Gasto o ingreso</a>
+    <a href="{% url 'tesoreria_transferencia_nueva' %}" class="teso-nav-accion {% if seccion == 'transferencia' %}activo{% endif %}"><i class="bi bi-arrow-left-right"></i> Entrega a caja</a>
+    {% endif %}
+  </nav>
+  {% block teso %}{% endblock %}
+</div>
+<style>
+  .teso { max-width: 1200px; margin: 0 auto 30px; }
+  .teso-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .teso-nav a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: #fff;
+                border: 1px solid var(--linea, #DDE3EA); color: var(--lago, #0E2A47); font-weight: 600; text-decoration: none; }
+  .teso-nav a.activo { background: #17466A; border-color: #17466A; color: #fff; }
+  .teso-nav a.teso-nav-accion { border-color: #EA3B45; color: #B8242D; }
+  .teso-nav a.teso-nav-accion.activo { background: #EA3B45; color: #fff; }
+  .teso-card { background: #fff; border: 1px solid var(--linea, #DDE3EA); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
+  .teso-card h3 { font-size: 1.05rem; color: #17466A; margin: 0 0 10px; }
+  .teso-num { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+  .teso-ing { color: #1F6E3A; }
+  .teso-egr { color: #B8242D; }
+  .teso-tabla { width: 100%; margin: 0; }
+  .teso-tabla th { font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; color: var(--gris, #5B6776); background: #F3F6F9; }
+  .teso-tabla td small { color: var(--gris, #5B6776); }
+  .teso-aviso { background: #FDE8E9; border: 1px solid #F5B8BC; color: #7A1D23; border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; }
+</style>
+{% endblock %}

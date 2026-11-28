@@ -1,0 +1,26 @@
+{% extends "tesoreria/base.html" %}
+{% block teso %}
+<form method="post" enctype="multipart/form-data" class="teso-card teso-form">
+  {% csrf_token %}
+  <h3>Importar la planilla de AppSheet</h3>
+  <p class="text-muted">Subí el archivo <b>MOVIMIENTO CAJA Y BANCO.xlsx</b> descargado de Google Sheets. Se leen las hojas
+    <b>CAJA</b> y <b>Proveedores</b>. Se puede subir las veces que haga falta mientras se siga usando AppSheet:
+    los renglones que ya estaban se actualizan y los nuevos se agregan, sin duplicar. Tarda alrededor de un minuto.</p>
+  {{ form.archivo.label_tag }} {{ form.archivo }}
+  {% if form.archivo.errors %}<div class="text-danger small">{{ form.archivo.errors|join:" " }}</div>{% endif %}
+  <button class="btn btn-primary mt-3" onclick="this.disabled=true;this.innerText='Importando…';this.form.submit()"><i class="bi bi-upload"></i> Importar</button>
+</form>
+{% if resumen %}
+<div class="teso-card teso-form">
+  <h3>Resultado</h3>
+  <ul class="mb-0">
+    <li>Renglones leídos: <b>{{ resumen.leidos }}</b></li>
+    <li>Movimientos nuevos: <b>{{ resumen.nuevos }}</b> · actualizados: <b>{{ resumen.actualizados }}</b></li>
+    <li>Proveedores nuevos: <b>{{ resumen.proveedores }}</b></li>
+    {% if resumen.sin_fecha %}<li>Renglones sin fecha (no se importaron): <b>{{ resumen.sin_fecha }}</b></li>{% endif %}
+    {% if resumen.ya_no_estan %}<li>Están en el sistema pero ya no en la planilla: <b>{{ resumen.ya_no_estan }}</b> (no se borraron)</li>{% endif %}
+  </ul>
+</div>
+{% endif %}
+<style>.teso-form { max-width: 820px; }</style>
+{% endblock %}
