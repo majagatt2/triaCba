@@ -1,5 +1,6 @@
-# Django 5.2 LTS (soporte de seguridad hasta abril de 2028). Python 3.10 o superior.
-Django==5.2.19
+# Django 4.2 LTS: la ultima version que funciona con PostgreSQL 12, el unico que ofrece PythonAnywhere.
+# Cuando PythonAnywhere tenga PostgreSQL 14 o mas, pasar a Django 5.2 LTS (ver historial de git).
+Django==4.2.30
 asgiref==3.12.1
 sqlparse==0.6.1
 # admin
@@ -10,8 +11,8 @@ django-import-export==4.4.6
 tablib==3.10.0
 diff-match-patch==20241021
 # formularios y editor
-django-crispy-forms==2.7
-crispy-bootstrap4==2026.2
+django-crispy-forms==2.5
+crispy-bootstrap4==2025.6
 django-ckeditor==6.7.4
 django-js-asset==5.0.0
 django-appconf==1.2.0
