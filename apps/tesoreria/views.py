@@ -10,6 +10,7 @@ from django.db.models import Count, Q, Sum
 from django.db.models.functions import TruncMonth
 from django.shortcuts import get_object_or_404, redirect, render
 
+from . import ejercicio as ej
 from .forms import FiltroForm, ImportarForm, MovimientoForm, TransferenciaForm
 from .models import Cuenta, Movimiento, Transferencia
 from .templatetags.tesoreria_tags import pesos
@@ -65,10 +66,17 @@ def tablero(request):
 
 
 def _filtrar(request):
-    form = FiltroForm(request.GET or None)
+    datos = request.GET.copy()
+    if not datos.get('ejercicio'):
+        # por defecto, el ejercicio contable actual (salvo que se pidan fechas a mano)
+        datos['ejercicio'] = 'todos' if datos.get('desde') or datos.get('hasta') else str(ej.anio_de(date.today()))
+    form = FiltroForm(datos)
     qs = Movimiento.objects.select_related('cuenta', 'categoria', 'gestion', 'unidad', 'proveedor')
     if form.is_valid():
         d = form.cleaned_data
+        if d.get('ejercicio') not in ('', 'todos'):
+            desde, hasta = ej.rango(int(d['ejercicio']))
+            qs = qs.filter(fecha__range=(desde, hasta))
         if d.get('cuenta'):
             qs = qs.filter(cuenta=d['cuenta'])
         if d.get('desde'):

@@ -4,15 +4,15 @@
 <form method="get" class="teso-card teso-filtros">
   <div class="row g-2">
     <div class="col-12 col-md-4">{{ form.texto }}</div>
-    <div class="col-6 col-md-2">{{ form.cuenta }}</div>
+    <div class="col-12 col-md-3">{{ form.ejercicio }}</div>
+    <div class="col-6 col-md-3">{{ form.cuenta }}</div>
     <div class="col-6 col-md-2">{{ form.tipo }}</div>
-    <div class="col-6 col-md-2">{{ form.desde }}</div>
-    <div class="col-6 col-md-2">{{ form.hasta }}</div>
     <div class="col-12 col-md-4">{{ form.categoria }}</div>
-    <div class="col-6 col-md-3">{{ form.gestion }}</div>
-    <div class="col-6 col-md-3">{{ form.unidad }}</div>
-    <div class="col-12 col-md-2 d-flex gap-1">
-      <button class="btn btn-primary flex-fill"><i class="bi bi-funnel"></i> Filtrar</button>
+    <div class="col-6 col-md-4">{{ form.gestion }}</div>
+    <div class="col-6 col-md-4">{{ form.unidad }}</div>
+    <div class="col-12 col-md-5 d-flex align-items-center gap-2"><small class="text-muted text-nowrap">o entre fechas</small>{{ form.desde }}{{ form.hasta }}</div>
+    <div class="col-12 col-md-2 offset-md-5 d-flex gap-1">
+      <button class="btn btn-primary flex-fill" onclick="var f=this.form;if(f.desde.value||f.hasta.value){f.ejercicio.value='todos'}"><i class="bi bi-funnel"></i> Filtrar</button>
       <a class="btn btn-outline-secondary" href="{% url 'tesoreria_movimientos' %}" title="Limpiar"><i class="bi bi-x-lg"></i></a>
     </div>
   </div>

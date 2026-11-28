@@ -214,3 +214,33 @@ class UtilTests(TestCase):
         self.assertEqual(pesos(Decimal('1234567.8')), '$ 1.234.567,80')
         self.assertEqual(pesos(-50), '−$ 50,00')
         self.assertEqual(pesos(None), '')
+
+
+class EjercicioTests(Base):
+    def test_rango_y_anio(self):
+        from . import ejercicio as ej
+        self.assertEqual(ej.rango(2026), (date(2026, 4, 1), date(2027, 2, 28)))
+        self.assertEqual(ej.rango(2027)[1], date(2028, 2, 29))   # bisiesto
+        self.assertEqual((ej.anio_de(date(2026, 4, 1)), ej.anio_de(date(2027, 2, 28))), (2026, 2026))
+        self.assertEqual(ej.nombre(2026), '2026/27')
+
+    def test_movimientos_filtra_por_ejercicio_actual(self):
+        from . import ejercicio as ej
+        desde, _ = ej.rango(ej.anio_de(date.today()))
+        Movimiento.objects.create(cuenta=self.mp, fecha=desde, importe=10)
+        Movimiento.objects.create(cuenta=self.mp, fecha=desde.replace(year=desde.year - 1), importe=20)
+        self.client.login(username='conta', password='x')
+        r = self.client.get(reverse('tesoreria_movimientos'))
+        self.assertEqual(r.context['totales']['n'], 1)
+        self.assertEqual(self.client.get(reverse('tesoreria_movimientos'), {'ejercicio': 'todos'}).context['totales']['n'], 2)
+        r = self.client.get(reverse('tesoreria_movimientos'), {'desde': desde.replace(year=desde.year - 1).isoformat()})
+        self.assertEqual(r.context['totales']['n'], 2)   # fechas a mano: no se aplica el ejercicio por defecto
+
+    def test_comprobante_de_mas_de_2mb_rechazado(self):
+        self.client.login(username='guada', password='x')
+        grande = SimpleUploadedFile('f.pdf', b'x' * (3 * 1024 * 1024), content_type='application/pdf')
+        r = self.client.post(reverse('tesoreria_movimiento_nuevo'), dict(
+            tipo='egreso', monto='10', cuenta=self.caja.pk, fecha='2026-11-20', categoria=self.cat.pk,
+            gestion=self.ges.pk, unidad=self.uni.pk, archivo=grande))
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(Movimiento.objects.exists())

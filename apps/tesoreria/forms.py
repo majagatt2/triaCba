@@ -1,6 +1,11 @@
 from decimal import Decimal
 
 from django import forms
+from django.core.files.uploadedfile import UploadedFile
+
+from apps.inscripcion.validators import validate_file_size
+
+from . import ejercicio as ej
 
 from .models import Categoria, Comprobante, Cuenta, Gestion, Movimiento, Proveedor, Unidad
 
@@ -50,6 +55,12 @@ class MovimientoForm(forms.ModelForm):
             self.fields['tipo'].initial = 'ingreso' if self.instance.importe > 0 else 'egreso'
             self.fields['monto'].initial = abs(self.instance.importe)
 
+    def clean_archivo(self):
+        archivo = self.cleaned_data.get('archivo')
+        if isinstance(archivo, UploadedFile):   # solo el archivo recien subido, no el que ya estaba guardado
+            validate_file_size(archivo)   # mismo limite de 2 MB que el resto del portal (las fotos se achican antes)
+        return archivo
+
     def save(self, commit=True):
         m = super().save(commit=False)
         monto = self.cleaned_data['monto']
@@ -80,6 +91,7 @@ class TransferenciaForm(forms.Form):
 
 
 class FiltroForm(forms.Form):
+    ejercicio = forms.ChoiceField(required=False, label='Ejercicio', widget=forms.Select(attrs={'class': 'form-select'}))
     cuenta = _select(Cuenta.objects.all())
     desde = forms.DateField(required=False, widget=FECHA)
     hasta = forms.DateField(required=False, widget=FECHA)
@@ -97,6 +109,11 @@ class FiltroForm(forms.Form):
         for nombre, vacio in (('cuenta', 'Todas las cuentas'), ('categoria', 'Todas las categorías'),
                               ('gestion', 'Todas las gestiones'), ('unidad', 'Todas las unidades')):
             self.fields[nombre].empty_label = vacio
+        from datetime import date
+        from .models import Movimiento
+        primera = Movimiento.objects.order_by('fecha').values_list('fecha', flat=True).first() or date.today()
+        anios = range(ej.anio_de(date.today()), ej.anio_de(primera) - 1, -1)
+        self.fields['ejercicio'].choices = [(str(a), f'Ejercicio {ej.nombre(a)}') for a in anios] + [('todos', 'Todos los ejercicios')]
 
 
 class ImportarForm(forms.Form):
