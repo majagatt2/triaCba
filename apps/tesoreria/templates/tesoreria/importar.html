@@ -1,6 +1,6 @@
 {% extends "tesoreria/base.html" %}
 {% block teso %}
-<form method="post" enctype="multipart/form-data" class="teso-card teso-form">
+<form method="post" enctype="multipart/form-data" class="teso-card teso-form" data-sin-control-archivos>
   {% csrf_token %}
   <h3>Importar la planilla de AppSheet</h3>
   <p class="text-muted">Subí el archivo <b>MOVIMIENTO CAJA Y BANCO.xlsx</b> descargado de Google Sheets. Se leen las hojas
