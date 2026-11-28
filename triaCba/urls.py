@@ -28,6 +28,7 @@ urlpatterns = [
     path('asociado/', include('apps.socio.urls')),
     path('inscripcion/', include('apps.inscripcion.urls')),
     path('', include('apps.usuarios.urls')),
+    path('cuentas/', include('apps.usuarios.urls_social')),
     #path('accounts/', include('django.contrib.auth.urls')),
     path('emails/', include('apps.emails.urls')),
     path('tesoreria/', include('apps.tesoreria.urls')),

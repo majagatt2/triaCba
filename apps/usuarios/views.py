@@ -113,11 +113,24 @@ class UsuariosCreate(SuccessMessageMixin,CreateView):
     success_message = "¡Bienvenido/a! Tu cuenta ya está creada y estás adentro."
 
     #ordering = ['nombre']
+    def get_initial(self):
+        from apps.usuarios.social import datos_para_registro
+        return {**super().get_initial(), **datos_para_registro(self.request)}   # viene de Google/Microsoft
+
+    def get_context_data(self, **kwargs):
+        from apps.usuarios.social import NOMBRE_PROVEEDOR, pendiente
+        ctx = super().get_context_data(**kwargs)
+        sl = pendiente(self.request)
+        ctx['social_pendiente'] = NOMBRE_PROVEEDOR.get(sl.account.provider, '') if sl else ''
+        return ctx
+
     def form_valid(self, form):
+        from apps.usuarios.social import vincular_al_registrarse
         cuil = form.instance.cuil
         dni = cuil[2:-1]
         form.instance.dni = dni
         respuesta = super().form_valid(form)
+        vincular_al_registrarse(self.request, self.object)   # si vino desde "Continuar con Google/Microsoft"
         # Entra directo a su cuenta (antes lo mandaba al login a escribir todo de nuevo)
         login(self.request, self.object, backend='apps.usuarios.backends.UsuarioEmailOCuilBackend')
         return respuesta

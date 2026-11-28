@@ -94,6 +94,11 @@ INSTALLED_APPS = [
     'crispy_forms',
     'crispy_bootstrap4',
     'import_export',
+    'allauth',
+    'allauth.account',
+    'allauth.socialaccount',
+    'allauth.socialaccount.providers.google',
+    'allauth.socialaccount.providers.microsoft',
     'ckeditor',
     'ckeditor_uploader',
 
@@ -114,6 +119,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'allauth.account.middleware.AccountMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -234,6 +240,28 @@ LOGOUT_REDIRECT_URL = reverse_lazy('login')
 
 # Se puede ingresar con usuario, email o CUIL
 AUTHENTICATION_BACKENDS = ['apps.usuarios.backends.UsuarioEmailOCuilBackend']
+
+# ---- Ingreso con Google y Microsoft (django-allauth; la logica esta en apps/usuarios/social.py)
+# Las credenciales van en el .env del servidor. Si faltan, el boton de ese proveedor no aparece.
+ACCOUNT_ADAPTER = 'apps.usuarios.social.AdaptadorCuentas'
+SOCIALACCOUNT_ADAPTER = 'apps.usuarios.social.AdaptadorSocial'
+ACCOUNT_EMAIL_VERIFICATION = 'none'
+ACCOUNT_EMAIL_NOTIFICATIONS = False
+SOCIALACCOUNT_LOGIN_ON_GET = False        # el boton envia un POST (protege contra enlaces armados)
+SOCIALACCOUNT_STORE_TOKENS = False        # solo se usa para identificar a la persona
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = False
+SOCIALACCOUNT_PROVIDERS = {}
+if os.environ.get('GOOGLE_CLIENT_ID') and os.environ.get('GOOGLE_CLIENT_SECRET'):
+    SOCIALACCOUNT_PROVIDERS['google'] = {
+        'APPS': [{'client_id': os.environ['GOOGLE_CLIENT_ID'], 'secret': os.environ['GOOGLE_CLIENT_SECRET']}],
+        'SCOPE': ['profile', 'email'],
+        'AUTH_PARAMS': {'prompt': 'select_account'},
+    }
+if os.environ.get('MICROSOFT_CLIENT_ID') and os.environ.get('MICROSOFT_CLIENT_SECRET'):
+    SOCIALACCOUNT_PROVIDERS['microsoft'] = {
+        'APPS': [{'client_id': os.environ['MICROSOFT_CLIENT_ID'], 'secret': os.environ['MICROSOFT_CLIENT_SECRET'],
+                  'settings': {'tenant': 'consumers'}}],   # cuentas personales: Outlook, Hotmail, Live
+    }
 
 
 

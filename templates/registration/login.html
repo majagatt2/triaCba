@@ -23,6 +23,8 @@
         {% endif %}
     {% endif %}
 
+    {% include "usuarios/_botones_social.html" %}
+
     <form method="post" novalidate>
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ next }}">

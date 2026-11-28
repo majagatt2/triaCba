@@ -17,6 +17,10 @@
 
 
     <div class="form-control bg-white bg-opacity-25">
+        {% if social_pendiente %}
+        <div class="alert alert-info">Te estás registrando con tu cuenta de <b>{{ social_pendiente }}</b>: tu nombre y email ya están
+          completos. Al terminar, la próxima vez entrás con el botón "Continuar con {{ social_pendiente }}".</div>
+        {% endif %}
         {% include "inscripcion/_errores_formulario.html" with form_a=form titulo="Todavía NO se guardó" %}
         <form  method="POST" class="needs-validation form-control text-black"  novalidate="" enctype="multipart/form-data" onsubmit="send();move();">
         {% csrf_token %}

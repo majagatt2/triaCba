@@ -1,0 +1,20 @@
+{% extends "base/index1.html" %}
+{% load static %}
+{% block title %}Elegí tu cuenta · TriaCba{% endblock %}
+{% block content %}
+<main class="acceso">
+  <img src="{% static 'registro/logo_triatloncba_relieve.png' %}" class="acceso-logo" alt="Triatlón Córdoba">
+  <h1 class="acceso-titulo">¿Con qué cuenta entrás?</h1>
+  <p>Tu email de {{ proveedor }} está en más de una cuenta del portal (por ejemplo, la tuya y la de tus hijos).
+     Elegí con cuál querés entrar: queda vinculada a {{ proveedor }} para la próxima vez.</p>
+  <form method="post" class="acceso-cuentas">
+    {% csrf_token %}
+    {% for p in personas %}
+    <button type="submit" name="cuenta" value="{{ p.pk }}" class="acceso-cuenta">
+      <b>{{ p.first_name }} {{ p.last_name }}</b><small>DNI {{ p.dni }}</small>
+    </button>
+    {% endfor %}
+  </form>
+  <p class="ayuda-campo mt-3">Para entrar después a otra de estas cuentas, usá su CUIL y contraseña.</p>
+</main>
+{% endblock %}

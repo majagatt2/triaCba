@@ -32,3 +32,15 @@ PyYAML==6.0.4
 psycopg2-binary==2.9.13
 python-dotenv==1.2.4
 typing-extensions==4.16.0
+# ingreso con Google y Microsoft
+django-allauth[socialaccount]==65.19.7
+requests==2.34.2
+oauthlib==4.0.1
+PyJWT==2.15.1
+cryptography==50.0.2
+cffi==2.1.1
+pycparser==3.11
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.20
+urllib3==2.8.0

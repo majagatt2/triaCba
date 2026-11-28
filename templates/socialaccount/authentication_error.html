@@ -1,0 +1,6 @@
+{% extends "base/index1.html" %}
+{% block content %}
+<main class="acceso"><h1 class="acceso-titulo">No pudimos ingresar</h1>
+<p>Hubo un problema al conectar con Google o Microsoft. Probá de nuevo en un rato, o entrá con tu usuario, email o CUIL.</p>
+<a class="btn btn-primary w-100" href="{% url 'login' %}">Volver a Ingresar</a></main>
+{% endblock %}
