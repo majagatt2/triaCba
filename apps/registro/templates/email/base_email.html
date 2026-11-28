@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block asunto %}Triatlón Córdoba{% endblock %}</title>
 {% comment %}
-  Base de los mails del sistema (confirmaciones, avisos, recuperar contraseña).
+  Base de TODOS los mails (confirmaciones, avisos, recuperar contraseña, recordatorio de vencimiento
+  y newsletters): logo, linea roja y pie de la Asociacion iguales en todos.
   Estilos EN LINEA: Gmail y otros ignoran los archivos .css. Antes estos mails mandaban la pagina
   entera del sitio (menu, scripts), pesados y con pinta de spam.
 {% endcomment %}
@@ -17,7 +18,7 @@
       <tr><td style="background:#ffffff; padding:16px 24px; border-bottom:4px solid #D62828;">
         <img src="{% sitio_url %}/static/registro/logo_triatloncba.png" alt="Triatlón Córdoba" height="44" style="display:block; height:44px; width:auto; border:0;">
       </td></tr>
-      <tr><td style="padding:24px; font-size:16px; line-height:1.55;">
+      <tr><td class="cuerpo" style="padding:24px; font-size:16px; line-height:1.55;">
         {% block contenido %}{% endblock %}
       </td></tr>
       {% block boton_bloque %}
@@ -29,9 +30,11 @@
         Asociación Cordobesa de Triatlón y Duatlón - Asociación Civil ·
         <a href="https://triatloncordoba.org" style="color:#1C7C9C;">triatloncordoba.org</a><br>
         ¿Dudas? Escribinos a <a href="mailto:tesoreriatriatloncba@gmail.com" style="color:#1C7C9C;">tesoreriatriatloncba@gmail.com</a>
+        {% block pie_extra %}{% endblock %}
       </td></tr>
     </table>
   </td></tr>
 </table>
+<style>.cuerpo img { max-width: 100% !important; height: auto !important; }</style>
 </body>
 </html>
