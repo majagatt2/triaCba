@@ -1,0 +1,58 @@
+{% extends "base/index1.html" %}
+{% load static %}
+{% block title %}Política de privacidad · TriaCba{% endblock %}
+{% block content %}
+<main class="acceso legal">
+  <img src="{% static 'registro/logo_triatloncba_relieve.png' %}" class="acceso-logo" alt="Triatlón Córdoba">
+  <h1 class="acceso-titulo">Política de privacidad</h1>
+  <p class="ayuda-campo">Última actualización: 29 de noviembre de 2026</p>
+
+  <p>El portal <b>portal.triatloncordoba.org</b> es de la <b>Asociación Cordobesa de Triatlón y Duatlón – Asociación Civil</b>
+     (la "Asociación"). Acá explicamos qué datos personales usamos y para qué.</p>
+
+  <h2>Qué datos guardamos</h2>
+  <ul>
+    <li>Datos de la cuenta: nombre y apellido, CUIL y DNI, fecha de nacimiento, sexo, nacionalidad, email, teléfono, domicilio y ciudad.</li>
+    <li>Fotos que subís: foto de perfil, foto del DNI y el certificado de aptitud física (EMMAC).</li>
+    <li>Asociación, inscripciones a eventos y Escuela: distancia, modalidad, categoría, bicicleta, equipo de posta, obra social, los datos del padre, madre o tutor en el caso de menores, y los comprobantes de pago.</li>
+    <li>Si ingresás con <b>Google</b> o <b>Microsoft</b>: solo recibimos tu nombre, tu email y un identificador de tu cuenta, para saber
+        que sos vos. No recibimos tu contraseña ni accedemos a tus correos, contactos, archivos ni a ningún otro dato.</li>
+  </ul>
+
+  <h2>Para qué los usamos</h2>
+  <ul>
+    <li>Gestionar tu condición de asociado, tu carnet y sus vencimientos.</li>
+    <li>Inscribirte a eventos, armar las listas de largada, las acreditaciones y los resultados, y contratar los seguros de la competencia.</li>
+    <li>Registrar y verificar los pagos.</li>
+    <li>Enviarte avisos sobre tu cuenta, tus inscripciones, recordatorios de renovación y novedades de la Asociación.
+        De las novedades te podés dar de baja cuando quieras.</li>
+  </ul>
+
+  <h2>Quién los ve</h2>
+  <p>Solo las personas de la Asociación que los necesitan para su tarea (administración, tesorería, organización de eventos).
+     Compartimos lo indispensable con la federación, las aseguradoras y los organizadores o cronometradores de cada evento en el que te
+     inscribís. <b>No vendemos ni cedemos tus datos</b> para publicidad.</p>
+
+  <h2>Dónde se guardan y por cuánto tiempo</h2>
+  <p>En servidores contratados por la Asociación, con conexión cifrada (https). Los conservamos mientras tengas tu cuenta y durante el tiempo
+     que exigen las obligaciones contables y legales de la Asociación.</p>
+
+  <h2>Tus derechos</h2>
+  <p>Podés ver y corregir tus datos desde "Mis datos" en el portal. También podés pedir acceso, corrección o eliminación de tus datos
+     escribiendo a <a href="mailto:triatloncba@gmail.com">triatloncba@gmail.com</a>, según la Ley 25.326 de Protección de Datos Personales.
+     La Agencia de Acceso a la Información Pública es el órgano de control de esa ley y recibe las denuncias por incumplimiento.</p>
+  <p>Si ingresás con Google o Microsoft, podés quitar el acceso del portal en cualquier momento desde la configuración de seguridad
+     de tu cuenta de Google o de Microsoft; vas a poder seguir entrando con tu usuario, email o CUIL y contraseña.</p>
+
+  <h2>Contacto</h2>
+  <p>Asociación Cordobesa de Triatlón y Duatlón – <a href="mailto:triatloncba@gmail.com">triatloncba@gmail.com</a></p>
+
+  <p class="mt-4"><a href="{% url 'login' %}">Volver al portal</a></p>
+</main>
+<style>
+  .acceso.legal { max-width: 760px; }
+  .acceso.legal h2 { font-size: 1.25rem; margin: 20px 0 8px; }
+  .acceso.legal ul { padding-left: 20px; }
+  .acceso.legal li { margin-bottom: 4px; }
+</style>
+{% endblock %}

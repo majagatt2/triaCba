@@ -149,3 +149,12 @@ class IngresoSocialTests(TestCase):
     def test_no_se_puede_crear_cuenta_por_allauth(self):
         r = self.client.get('/cuentas/signup/')
         self.assertRedirects(r, reverse('registro_usuarios'), fetch_redirect_response=False)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage')
+class PrivacidadTests(TestCase):
+    def test_pagina_publica(self):
+        r = self.client.get('/privacidad/')
+        self.assertContains(r, 'Política de privacidad')
+        self.assertContains(r, 'No vendemos ni cedemos')
+        self.assertContains(self.client.get(reverse('login')), 'href="/privacidad/"')
