@@ -19,6 +19,8 @@ from django.conf.urls.static import static
 from django.urls import path, include
 from django.views.generic import TemplateView
 
+from apps.registro import views_app
+
 
 
 urlpatterns = [
@@ -30,6 +32,10 @@ urlpatterns = [
     path('inscripcion/', include('apps.inscripcion.urls')),
     path('', include('apps.usuarios.urls')),
     path('cuentas/', include('apps.usuarios.urls_social')),
+    path('manifest.webmanifest', views_app.manifest, name='app_manifest'),
+    path('sw.js', views_app.service_worker, name='app_sw'),
+    path('offline/', views_app.offline, name='app_offline'),
+    path('app/', views_app.instalar, name='app_instalar'),
     path('privacidad/', TemplateView.as_view(template_name='privacidad.html'), name='privacidad'),
     #path('accounts/', include('django.contrib.auth.urls')),
     path('emails/', include('apps.emails.urls')),

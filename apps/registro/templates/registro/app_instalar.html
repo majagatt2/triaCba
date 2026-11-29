@@ -1,0 +1,67 @@
+{% extends "base/index1.html" %}
+{% load static %}
+{% block title %}Instalá la app · TriaCba{% endblock %}
+{% block content %}
+<main class="acceso app-instalar">
+  <img src="{% static 'registro/app/icon-192.png' %}" class="app-icono" alt="Ícono de la app Triatlón Córdoba" width="96" height="96">
+  <h1 class="acceso-titulo">Instalá la app</h1>
+  <p class="text-center">Tené el portal de Triatlón Córdoba en tu pantalla de inicio: inscripciones, tu carnet y tus pagos, a un toque.
+     Es gratis y no ocupa casi nada.</p>
+
+  <div id="app-ya" class="acceso-aviso" hidden>¡Ya la tenés instalada! Abrila desde el ícono de tu pantalla de inicio.</div>
+
+  <div id="app-android" hidden>
+    <button type="button" id="app-boton" class="btn btn-primary w-100">Instalar app</button>
+    <p class="ayuda-campo mt-2" id="app-android-manual" hidden>Si el botón no responde: tocá el menú <b>⋮</b> de Chrome (arriba a la derecha) y elegí
+       <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.</p>
+  </div>
+
+  <div id="app-iphone" hidden>
+    <ol class="app-pasos">
+      <li>Abrí esta página en <b>Safari</b>.</li>
+      <li>Tocá el botón <b>Compartir</b>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-label="ícono Compartir"><path fill="none" stroke="#0A84FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></svg>
+        (abajo; en algunos iPhone está dentro del menú <b>···</b>).</li>
+      <li>Bajá y elegí <b>Agregar a inicio</b> (o <b>Agregar a pantalla de inicio</b>).</li>
+      <li>Tocá <b>Agregar</b>. ¡Listo! Aparece el ícono en tu pantalla.</li>
+    </ol>
+    <p class="ayuda-campo">La primera vez que abras la app vas a tener que ingresar a tu cuenta (podés usar el botón de Google o Microsoft).</p>
+  </div>
+
+  <div id="app-pc" hidden>
+    <button type="button" id="app-boton-pc" class="btn btn-primary w-100" hidden>Instalar en esta computadora</button>
+    <p class="text-center mt-3 mb-1"><b>¿Lo querés en el celular?</b> Escaneá este código con la cámara:</p>
+    <img src="{% static 'registro/app/qr-app.png' %}" class="app-qr" alt="Código QR a portal.triatloncordoba.org/app/" width="180" height="180">
+    <p class="ayuda-campo text-center">o abrí <b>portal.triatloncordoba.org/app</b> en el celular.</p>
+  </div>
+
+  <p class="text-center mt-3 mb-0"><a href="{% url 'login' %}">Ir al portal sin instalar</a></p>
+</main>
+<style>
+  .app-instalar .app-icono { display: block; margin: 0 auto 4px; border-radius: 22px; box-shadow: 0 6px 18px -8px rgba(14,42,71,.6); }
+  .app-pasos { padding-left: 22px; line-height: 1.5; }
+  .app-pasos li { margin-bottom: 8px; }
+  .app-pasos svg { vertical-align: -4px; }
+  .app-qr { display: block; margin: 6px auto; }
+</style>
+<script>
+  (function () {
+    var ua = navigator.userAgent, $ = function (id) { return document.getElementById(id); };
+    var instalada = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    var iphone = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var android = /Android/i.test(ua);
+    if (instalada) { $('app-ya').hidden = false; return; }
+    if (iphone) { $('app-iphone').hidden = false; return; }
+    function instalar() {
+      if (!window.__instalarApp) { if (android) $('app-android-manual').hidden = false; return; }
+      window.__instalarApp.prompt();
+      window.__instalarApp.userChoice.then(function (r) { if (r.outcome === 'accepted') $('app-ya').hidden = false; });
+    }
+    if (android) { $('app-android').hidden = false; $('app-boton').addEventListener('click', instalar); }
+    else { $('app-pc').hidden = false; $('app-boton-pc').addEventListener('click', instalar); }
+    function hayInstalador() { $('app-boton-pc').hidden = false; }
+    if (window.__instalarApp) hayInstalador(); else document.addEventListener('app-instalable', hayInstalador);
+    window.addEventListener('appinstalled', function () { $('app-ya').hidden = false; });
+  })();
+</script>
+{% endblock %}

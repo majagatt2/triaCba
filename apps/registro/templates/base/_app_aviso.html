@@ -1,0 +1,40 @@
+{# Aviso discreto "Instalá la app" para quien entra desde el celular y todavia no la instalo #}
+<div id="aviso-app" class="aviso-app" hidden>
+  <img src="{% load static %}{% static 'registro/app/icon-192.png' %}" alt="" width="40" height="40">
+  <div class="aviso-app-texto"><b>Instalá la app</b><span>Entrá al portal con un toque desde tu pantalla de inicio.</span></div>
+  <a class="aviso-app-boton" id="aviso-app-boton" href="{% url 'app_instalar' %}">Instalar</a>
+  <button type="button" class="aviso-app-cerrar" id="aviso-app-cerrar" aria-label="Cerrar">×</button>
+</div>
+<style>
+  .aviso-app { position: fixed; left: 10px; right: 10px; bottom: 10px; z-index: 1050; display: flex; align-items: center; gap: 10px;
+    background: #fff; border-radius: 14px; padding: 10px 12px; box-shadow: 0 8px 28px -8px rgba(14,42,71,.55); border-top: 4px solid #104F78; }
+  .aviso-app[hidden] { display: none; }
+  .aviso-app img { border-radius: 9px; flex: none; }
+  .aviso-app-texto { display: flex; flex-direction: column; line-height: 1.2; font-size: .85rem; color: #5B6776; flex: 1; }
+  .aviso-app-texto b { color: #0E2A47; font-size: .95rem; }
+  .aviso-app-boton { background: #EA3B45; color: #fff !important; border-radius: 999px; padding: 7px 14px; font-weight: 700; text-decoration: none; }
+  .aviso-app-cerrar { background: none; border: 0; font-size: 1.5rem; color: #5B6776; line-height: 1; padding: 0 4px; }
+  @media (min-width: 992px) { .aviso-app { left: auto; width: 380px; } }
+</style>
+<script>
+  (function () {
+    var CLAVE = 'aviso-app-cerrado', aviso = document.getElementById('aviso-app');
+    var instalada = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    var celular = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    var cerrado = 0;
+    try { cerrado = parseInt(localStorage.getItem(CLAVE) || '0', 10); } catch (e) {}
+    if (instalada || !celular || Date.now() - cerrado < 30 * 864e5) return;   // no molestar por 30 dias
+    aviso.hidden = false;
+    document.getElementById('aviso-app-cerrar').addEventListener('click', function () {
+      aviso.hidden = true;
+      try { localStorage.setItem(CLAVE, String(Date.now())); } catch (e) {}
+    });
+    document.getElementById('aviso-app-boton').addEventListener('click', function (ev) {
+      if (window.__instalarApp) {            // Android: abre directo el instalador
+        ev.preventDefault();
+        window.__instalarApp.prompt();
+        window.__instalarApp.userChoice.then(function () { aviso.hidden = true; });
+      }                                       // iPhone: va a la pagina con los pasos
+    });
+  })();
+</script>

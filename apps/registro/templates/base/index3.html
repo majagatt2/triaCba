@@ -13,6 +13,7 @@
 
   <!-- Favicons -->
   <link href="{% static 'registro/img/favicon2.png' %}" rel="icon">
+  {% include "base/_app_head.html" %}
   {% comment %} <link href="{% static 'registro/img/favicon.png' %}" rel="icon"> {% endcomment %}
 
   <!-- Google Fonts -->
@@ -1057,6 +1058,7 @@
 
 
 
+{% if request.user.is_authenticated %}{% include "base/_app_aviso.html" %}{% endif %}
 </body>
 </html>
 
