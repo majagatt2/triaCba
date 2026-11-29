@@ -154,6 +154,7 @@ class IngresoSocialTests(TestCase):
         r = self.client.get(reverse('login'))
         self.assertContains(r, 'Continuar con Google')
         self.assertContains(r, 'Continuar con Microsoft')
+        self.assertContains(r, 'Usá la cuenta de Google o Microsoft con el')
         r = self.client.post('/cuentas/google/login/')
         self.assertEqual(r.status_code, 302)
         destino = urlparse(r.url)
@@ -163,6 +164,12 @@ class IngresoSocialTests(TestCase):
         self.assertTrue(q['redirect_uri'][0].endswith('/cuentas/google/login/callback/'))
         r = self.client.post('/cuentas/microsoft/login/')
         self.assertIn('login.microsoftonline.com/consumers/', r.url)
+
+    @override_settings(SOCIALACCOUNT_PROVIDERS={'google': PROVEEDORES['google']})
+    def test_solo_google_la_nota_nombra_solo_google(self):
+        r = self.client.get(reverse('login'))
+        self.assertContains(r, 'Usá la cuenta de Google con el')
+        self.assertNotContains(r, 'Continuar con Microsoft')
 
     @override_settings(SOCIALACCOUNT_PROVIDERS={})
     def test_sin_credenciales_no_hay_botones(self):

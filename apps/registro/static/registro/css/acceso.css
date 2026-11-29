@@ -106,3 +106,4 @@ section .bg-white input[type="text"], section .bg-white input[type="email"], sec
   border: 1px solid #C9D2DC; background: #fff; text-align: left; }
 .acceso-cuenta:hover { border-color: #17466A; background: #F5F7FA; }
 .acceso-cuenta small { color: var(--gris, #5B6776); }
+.acceso-social-nota { font-size: .85rem; color: var(--gris, #5B6776); margin: 2px 2px 0; line-height: 1.35; }

@@ -15,6 +15,8 @@
     </button>
   </form>
   {% endfor %}
+  <p class="acceso-social-nota">Usá la cuenta de {% for p in proveedores %}{% if p.id == "google" %}Google{% elif p.id == "microsoft" %}Microsoft{% else %}{{ p.name }}{% endif %}{% if not forloop.last %} o {% endif %}{% endfor %} con el <b>mismo email que registraste en la Asociación</b>.
+     Si es otro, te pedimos tu contraseña una sola vez para vincularla.</p>
 </div>
 <div class="acceso-o"><span>{{ texto_o|default:"o con tu usuario, email o CUIL" }}</span></div>
 {% endif %}
