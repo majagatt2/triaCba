@@ -128,6 +128,28 @@ class IngresoSocialTests(TestCase):
         self.assertTrue(sl.is_existing)
         AdaptadorSocial().pre_social_login(self.pedido(), sl)   # no intercepta: allauth lo deja entrar
 
+    def test_callback_completo_con_persona_de_cuil_vacio_en_la_base(self):
+        # En produccion hay una persona con CUIL vacio: el ingreso no puede romperse por eso
+        Persona.objects.create(cuil='', username='vacio', dni='0', first_name='X', last_name='Y', email='x@x.com',
+                               domicilio='-', ciudad='-', telefono='-', fechaNacimiento=date(1990, 1, 1))
+        p = persona(1, 'ana@gmail.com')
+        from unittest import mock
+        from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
+        from allauth.socialaccount.providers.oauth2.client import OAuth2Client
+        r = self.client.post('/cuentas/google/login/')
+        estado = parse_qs(urlparse(r.url).query)['state'][0]
+        datos = {'sub': 'g-123', 'email': 'ana@gmail.com', 'email_verified': True,
+                 'given_name': 'Ana', 'family_name': 'Gómez', 'name': 'Ana Gómez'}
+        with mock.patch.object(OAuth2Client, 'get_access_token', return_value={'access_token': 't', 'id_token': 'x'}), \
+             mock.patch.object(GoogleOAuth2Adapter, 'complete_login') as cl:
+            from allauth.socialaccount.adapter import get_adapter
+            prov = get_adapter().get_provider(RequestFactory().get('/'), 'google')
+            cl.side_effect = lambda request, app, token, **kw: prov.sociallogin_from_response(request, datos)
+            r = self.client.get('/cuentas/google/login/callback/', {'state': estado, 'code': 'abc'})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.client.session['_auth_user_id'], p.pk)
+        self.assertEqual(SocialAccount.objects.get().user, p)
+
     def test_botones_y_redireccion_a_google(self):
         r = self.client.get(reverse('login'))
         self.assertContains(r, 'Continuar con Google')

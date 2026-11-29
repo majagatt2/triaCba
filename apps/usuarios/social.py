@@ -91,6 +91,13 @@ class AdaptadorSocial(DefaultSocialAccountAdapter):
     def is_open_for_signup(self, request, sociallogin):
         return False
 
+    def new_user(self, request, sociallogin):
+        # La clave de Persona es el CUIL (texto). Vacio ('') allauth lo toma como "ya existe" si hay
+        # alguna persona cargada con CUIL vacio; None = persona nueva, todavia sin guardar.
+        user = super().new_user(request, sociallogin)
+        user.cuil = None
+        return user
+
     def pre_social_login(self, request, sociallogin):
         if sociallogin.is_existing:
             return   # ya vinculada: allauth la deja entrar
