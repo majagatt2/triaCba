@@ -12,4 +12,7 @@ urlpatterns = [
     path('transferencias/<int:pk>/anular/', views.transferencia_anular, name='tesoreria_transferencia_anular'),
     path('cajas/<int:pk>/', views.caja, name='tesoreria_caja'),
     path('importar/', views.importar_planilla, name='tesoreria_importar'),
+    path('movimientos/asignar/', views.asignar, name='tesoreria_asignar'),
+    path('mercadopago/actualizar/', views.mp_actualizar, name='tesoreria_mp_actualizar'),
+    path('movimientos/<int:pk>/a-caja/', views.convertir_en_entrega, name='tesoreria_movimiento_a_caja'),
 ]

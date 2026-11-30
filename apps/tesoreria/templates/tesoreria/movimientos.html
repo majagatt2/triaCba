@@ -11,7 +11,8 @@
     <div class="col-6 col-md-4">{{ form.gestion }}</div>
     <div class="col-6 col-md-4">{{ form.unidad }}</div>
     <div class="col-12 col-md-5 d-flex align-items-center gap-2"><small class="text-muted text-nowrap">o entre fechas</small>{{ form.desde }}{{ form.hasta }}</div>
-    <div class="col-12 col-md-2 offset-md-5 d-flex gap-1">
+    <div class="col-12 col-md-5 d-flex align-items-center"><label class="form-check-label d-flex gap-2 align-items-center">{{ form.revisar }} {{ form.revisar.label }}</label></div>
+    <div class="col-12 col-md-2 d-flex gap-1">
       <button class="btn btn-primary flex-fill" onclick="var f=this.form;if(f.desde.value||f.hasta.value){f.ejercicio.value='todos'}"><i class="bi bi-funnel"></i> Filtrar</button>
       <a class="btn btn-outline-secondary" href="{% url 'tesoreria_movimientos' %}" title="Limpiar"><i class="bi bi-x-lg"></i></a>
     </div>
@@ -26,15 +27,23 @@
   <a class="btn btn-sm btn-outline-success align-self-center" href="?{{ params }}{% if params %}&{% endif %}exportar=xlsx"><i class="bi bi-file-earmark-excel"></i> Excel</a>
 </div>
 
+{% if asignar %}<form method="post" action="{% url 'tesoreria_asignar' %}" id="teso-asignar">{% csrf_token %}
+<input type="hidden" name="volver" value="{{ params }}">
+<div class="teso-asignar" hidden>
+  <b><span id="teso-n">0</span> tildados</b>
+  {{ asignar.categoria }} {{ asignar.gestion }} {{ asignar.unidad }}
+  <button class="btn btn-sm btn-primary text-nowrap"><i class="bi bi-check2-all"></i> Aplicar y marcar revisados</button>
+</div>{% endif %}
 <div class="teso-card p-0" style="overflow-x:auto">
   <table class="table teso-tabla align-middle mb-0">
-    <thead><tr><th>Fecha</th><th>Cuenta</th><th>Concepto</th><th>Categoría · Gestión</th><th>Comprob.</th><th class="teso-num">Importe</th><th></th></tr></thead>
+    <thead><tr>{% if asignar %}<th><input type="checkbox" class="form-check-input" id="teso-todos" title="Tildar todos los de esta página"></th>{% endif %}<th>Fecha</th><th>Cuenta</th><th>Concepto</th><th>Categoría · Gestión</th><th>Comprob.</th><th class="teso-num">Importe</th><th></th></tr></thead>
     <tbody>
     {% for m in pagina %}
       <tr>
+        {% if asignar %}<td>{% if not m.transferencia_id %}<input type="checkbox" class="form-check-input teso-mov" name="mov" value="{{ m.pk }}">{% endif %}</td>{% endif %}
         <td>{{ m.fecha|date:"d/m/Y" }}</td>
         <td>{{ m.cuenta }}</td>
-        <td>{{ m.concepto|default:m.detalle_banco|truncatechars:70 }}
+        <td>{% if m.revisar %}<span class="badge teso-badge-revisar" title="Traído de Mercado Pago: falta ponerle categoría, gestión y unidad">A revisar</span> {% endif %}{{ m.concepto|default:m.detalle_banco|truncatechars:70 }}
           <small class="d-block">{{ m.unidad|default:"" }}{% if m.proveedor %} · {{ m.proveedor }}{% endif %}</small></td>
         <td>{{ m.categoria|default:"—" }}<small class="d-block">{{ m.gestion|default:"" }}</small></td>
         <td><small>{{ m.get_comprobante_tipo_display }} {{ m.comprobante_numero }}</small>
@@ -43,16 +52,37 @@
         <td>{% if puede_cargar and not m.transferencia_id %}<a href="{% url 'tesoreria_movimiento_editar' m.pk %}" title="Editar"><i class="bi bi-pencil"></i></a>{% elif m.transferencia_id %}<i class="bi bi-arrow-left-right text-muted" title="Transferencia"></i>{% endif %}</td>
       </tr>
     {% empty %}
-      <tr><td colspan="7" class="text-center text-muted py-4">No hay movimientos con esos filtros.</td></tr>
+      <tr><td colspan="8" class="text-center text-muted py-4">No hay movimientos con esos filtros.</td></tr>
     {% endfor %}
     </tbody>
   </table>
 </div>
+{% if asignar %}</form>
+<script>
+(function () {
+  var barra = document.querySelector('.teso-asignar'), n = document.getElementById('teso-n');
+  function contar() {
+    var k = document.querySelectorAll('.teso-mov:checked').length;
+    n.textContent = k; barra.hidden = k === 0;
+  }
+  document.querySelectorAll('.teso-mov').forEach(function (c) { c.addEventListener('change', contar); });
+  document.getElementById('teso-todos').addEventListener('change', function () {
+    var on = this.checked;
+    document.querySelectorAll('.teso-mov').forEach(function (c) { c.checked = on; });
+    contar();
+  });
+})();
+</script>{% endif %}
 {% include "tesoreria/_paginas.html" %}
 <style>
   .teso-totales { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 0 0 12px; padding: 0 4px; }
   .teso-totales div { display: flex; flex-direction: column; }
   .teso-totales span { font-size: .75rem; text-transform: uppercase; color: var(--gris, #5B6776); }
+  .teso-asignar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+                  background: #17466A; color: #fff; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  .teso-asignar[hidden] { display: none; }
+  .teso-asignar .form-select { width: auto; max-width: 220px; }
+  .teso-badge-revisar { background: #FFD24A; color: #5A4200; font-weight: 700; }
   .teso-totales b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 </style>
 {% endblock %}

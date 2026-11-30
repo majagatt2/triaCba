@@ -3,6 +3,35 @@
 {% block teso %}
 {% for a in avisos %}<div class="teso-aviso"><i class="bi bi-exclamation-triangle-fill"></i> {{ a }}</div>{% endfor %}
 
+{% if mp %}
+<div class="teso-card teso-mp">
+  <div class="teso-mp-info">
+    <b><i class="bi bi-phone"></i> Mercado Pago</b>
+    {% if mp.ultima %}
+      <span>Última actualización: {{ mp.ultima.importado_en|date:"d/m/Y H:i" }} · movimientos hasta {{ mp.ultima.hasta|date:"d/m/Y H:i" }}</span>
+    {% else %}<span>Todavía no se trajo ningún movimiento.</span>{% endif %}
+    {% if mp.pendiente %}<span class="text-primary"><i class="bi bi-hourglass-split"></i> Pedido en curso desde las {{ mp.pendiente.pedido_en|date:"H:i" }}: Mercado Pago tarda unos minutos en prepararlo. Volvé a abrir el Tablero en un rato.</span>{% endif %}
+    {% if mp.saldo_mp is not None %}
+      {% if mp.diferencia == 0 %}
+        <span class="teso-ing"><i class="bi bi-check-circle-fill"></i> El saldo coincide con Mercado Pago ({{ mp.saldo_mp|pesos }} al {{ mp.ultima.saldo_mp_fecha|date:"d/m/Y" }}).</span>
+      {% else %}
+        <span class="teso-egr"><i class="bi bi-exclamation-triangle-fill"></i> Mercado Pago dice {{ mp.saldo_mp|pesos }} al {{ mp.ultima.saldo_mp_fecha|date:"d/m/Y" }} y el portal {{ mp.saldo_portal|pesos }} (diferencia {{ mp.diferencia|pesos }}).</span>
+      {% endif %}
+    {% endif %}
+    {% if mp.error %}<span class="teso-egr small">Último error: {{ mp.error.detalle|truncatechars:160 }}</span>{% endif %}
+  </div>
+  {% if puede_cargar %}
+  <form method="post" action="{% url 'tesoreria_mp_actualizar' %}">{% csrf_token %}
+    <button class="btn btn-primary" {% if mp.pendiente %}disabled{% endif %}><i class="bi bi-arrow-repeat"></i> Actualizar desde Mercado Pago</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+{% if a_revisar %}
+<a class="teso-aviso teso-aviso-revisar" href="{% url 'tesoreria_movimientos' %}?revisar=on&ejercicio=todos">
+  <i class="bi bi-flag-fill"></i> Hay {{ a_revisar }} movimiento{{ a_revisar|pluralize }} traído{{ a_revisar|pluralize }} de Mercado Pago para revisar: ponerles categoría, gestión y unidad. <u>Revisar ahora</u></a>
+{% endif %}
+
 <div class="teso-saldos">
   {% for x in bancos %}
   <a class="teso-saldo" href="{% url 'tesoreria_movimientos' %}?cuenta={{ x.cuenta.pk }}">
@@ -50,5 +79,9 @@
   .teso-saldo-nombre { font-weight: 700; color: #17466A; }
   .teso-saldo-monto { font-family: 'Barlow Condensed', sans-serif; font-size: 1.7rem; font-weight: 700; color: var(--tinta, #1B2430); font-variant-numeric: tabular-nums; }
   .teso-saldo-pie { font-size: .8rem; color: var(--gris, #5B6776); }
+  .teso-mp { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .teso-mp-info { display: flex; flex-direction: column; gap: 3px; }
+  .teso-mp-info b { color: #17466A; }
+  .teso-aviso-revisar { display: block; text-decoration: none; background: #FFF4D6; color: #7A5800; }
 </style>
 {% endblock %}

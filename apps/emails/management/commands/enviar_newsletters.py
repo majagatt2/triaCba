@@ -43,8 +43,17 @@ class Command(BaseCommand):
                 + (' · GMAIL LIMITO LOS ENVIOS' if r['frenado_por_gmail'] else ''))
             self.stdout.flush()
 
+    def tesoreria(self):
+        """Aprovecha la tarea de cada hora para traer los movimientos de Mercado Pago (una vez por dia)."""
+        try:
+            from apps.tesoreria.mercadopago import sincronizacion_diaria
+            sincronizacion_diaria(log=lambda t: self.stdout.write(f"{time.strftime('%d/%m %H:%M')} Mercado Pago: {t}"))
+        except Exception as e:   # nunca frena el envio de mails
+            self.stdout.write(f'Mercado Pago: no se pudo sincronizar ({e.__class__.__name__}: {e})')
+
     def handle(self, *args, **opciones):
         self.repetir = opciones['cada_minutos'] > 0
+        self.tesoreria()
         self.tanda(opciones['cantidad'])
         while self.repetir:
             time.sleep(opciones['cada_minutos'] * 60)

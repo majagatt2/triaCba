@@ -120,7 +120,9 @@ def leer_hojas(archivo):
 def importar(archivo, log=print):
     hojas = leer_hojas(archivo)
     caja, provs = hojas['CAJA'], hojas['Proveedores']
-    resumen = {'leidos': len(caja), 'nuevos': 0, 'actualizados': 0, 'sin_fecha': 0, 'proveedores': 0}
+    from django.conf import settings
+    desde_mp = getattr(settings, 'TESORERIA_MP_DESDE', date.max)
+    resumen = {'leidos': len(caja), 'nuevos': 0, 'actualizados': 0, 'sin_fecha': 0, 'proveedores': 0, 'omitidos_mp': 0}
 
     with transaction.atomic():
         # ---- proveedores (por su id de AppSheet)
@@ -202,6 +204,9 @@ def importar(archivo, log=print):
             vistas[base] += 1
             clave = base if vistas[base] == 1 else f'{base}#{vistas[base]}'
             cuenta = cuenta_de(planilla, caja_de)
+            if cuenta.nombre == 'Mercado Pago' and fecha >= desde_mp and clave not in actuales:
+                resumen['omitidos_mp'] += 1          # desde esa fecha Mercado Pago viene de la API
+                continue
             tc = _texto(f.get('TC'))
             valores = dict(
                 cuenta=cuenta, fecha=fecha, importe=importe,
@@ -227,5 +232,6 @@ def importar(archivo, log=print):
         resumen['ya_no_estan'] = sum(1 for k in actuales if k not in claves_archivo)
     log(f"Leídos {resumen['leidos']} · nuevos {resumen['nuevos']} · actualizados {resumen['actualizados']} · "
         f"proveedores nuevos {resumen['proveedores']} · sin fecha {resumen['sin_fecha']} · "
-        f"en el sistema pero ya no en la planilla {resumen['ya_no_estan']}")
+        f"en el sistema pero ya no en la planilla {resumen['ya_no_estan']} · "
+        f"de Mercado Pago omitidos (vienen de la API) {resumen['omitidos_mp']}")
     return resumen

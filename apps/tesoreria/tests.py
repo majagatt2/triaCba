@@ -1,3 +1,4 @@
+import itertools
 from datetime import date
 from decimal import Decimal
 from io import BytesIO
@@ -12,13 +13,13 @@ from .models import Categoria, Comprobante, Cuenta, Gestion, Movimiento, Transfe
 from .templatetags.tesoreria_tags import pesos
 from apps.usuarios.models import Persona
 
-N = iter(range(10, 99))
+N = itertools.count(10)
 
 
 def usuario(username, **extra):
     n = next(N)
     return Persona.objects.create_user(
-        cuil=f'203334445{n}', username=username, password='x', dni=f'330000{n}', first_name='N', last_name='A',
+        cuil=f'2033{n:07d}', username=username, password='x', dni=f'33{n:06d}', first_name='N', last_name='A',
         email=f'{username}@x.com', domicilio='-', ciudad='Cba', telefono='351', fechaNacimiento=date(1990, 1, 1), **extra)
 
 
@@ -172,6 +173,7 @@ class CargaTests(Base):
 
 
 @SIN_SSL
+@override_settings(TESORERIA_MP_DESDE=date.max)   # estos tests usan filas de Mercado Pago de cualquier fecha
 class ImportacionTests(TestCase):
     FILAS = [
         ['1', 'Mercado Pago', '01/10/2026', 30000, None, 'cuota asociativa', 'Socios', 'General', 'Cuota', 'detalle MP', 'op1', None, '', '', '', '', ''],

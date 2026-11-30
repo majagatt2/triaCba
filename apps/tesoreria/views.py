@@ -1,5 +1,5 @@
 """Pantallas de Tesorería: tablero, movimientos, carga, transferencias y rendición de cajas."""
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.contrib import messages
@@ -9,10 +9,11 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Q, Sum
 from django.db.models.functions import TruncMonth
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 
 from . import ejercicio as ej
-from .forms import FiltroForm, ImportarForm, MovimientoForm, TransferenciaForm
-from .models import Cuenta, Movimiento, Transferencia
+from .forms import AsignarForm, FiltroForm, ImportarForm, MovimientoForm, TransferenciaForm
+from .models import Cuenta, Movimiento, SincronizacionMP, Transferencia
 from .templatetags.tesoreria_tags import pesos
 
 GRUPO_CARGA, GRUPO_LECTURA = 'Tesorería', 'Tesorería lectura'
@@ -62,7 +63,67 @@ def tablero(request):
               for x in cajas if x['saldo'] <= -1]
     ultimos = Movimiento.objects.select_related('cuenta', 'categoria', 'unidad')[:12]
     return render(request, 'tesoreria/tablero.html', _contexto(
-        request, seccion='tablero', bancos=bancos, cajas=cajas, total=total, avisos=avisos, ultimos=ultimos, hoy=date.today()))
+        request, seccion='tablero', bancos=bancos, cajas=cajas, total=total, avisos=avisos, ultimos=ultimos, hoy=date.today(),
+        mp=_estado_mp(saldos), a_revisar=Movimiento.objects.filter(revisar=True).count()))
+
+
+def _estado_mp(saldos):
+    """Lo que muestra el Tablero sobre Mercado Pago: ultima actualizacion, pedido en curso y control de saldo."""
+    from django.utils import timezone
+    from . import mercadopago as mp
+    if not mp.configurado():
+        return None
+    pendiente = SincronizacionMP.objects.filter(estado=SincronizacionMP.PEDIDO).first()
+    if pendiente and timezone.now() - pendiente.pedido_en > timedelta(seconds=45):
+        try:   # si Mercado Pago ya lo tiene listo, se importa al abrir el Tablero
+            mp.sincronizar()
+            pendiente = SincronizacionMP.objects.filter(estado=SincronizacionMP.PEDIDO).first()
+        except Exception:
+            pass
+    ultima = SincronizacionMP.objects.filter(estado=SincronizacionMP.IMPORTADO).order_by('-importado_en').first()
+    cuenta = Cuenta.objects.filter(nombre=mp.CUENTA).first()
+    error = SincronizacionMP.objects.filter(estado=SincronizacionMP.ERROR).order_by('-pedido_en').first()
+    if error and ultima and error.pedido_en < ultima.importado_en:
+        error = None           # un error viejo que ya se resolvio
+    datos = {'pendiente': pendiente, 'ultima': ultima, 'error': error}
+    if ultima and ultima.saldo_mp is not None and cuenta:
+        datos['saldo_mp'] = ultima.saldo_mp
+        datos['saldo_portal'] = cuenta.saldo(hasta=ultima.saldo_mp_fecha.date())
+        datos['diferencia'] = datos['saldo_portal'] - ultima.saldo_mp
+    return datos
+
+
+@solo_cargar
+def mp_actualizar(request):
+    from . import mercadopago as mp
+    if request.method == 'POST':
+        try:
+            importadas, nuevo = mp.sincronizar(pedir_nuevo=True, usuario=request.user)
+            for s in importadas:
+                messages.success(request, f'Mercado Pago: {s.detalle}.')
+            if nuevo:
+                messages.info(request, 'Le pedimos los últimos movimientos a Mercado Pago. Tarda unos minutos: '
+                                       'volvé a abrir el Tablero en un rato y van a aparecer.')
+            elif not importadas:
+                messages.info(request, 'Ya hay un pedido a Mercado Pago en curso. Volvé a abrir el Tablero en unos minutos.')
+        except mp.ErrorMP as e:
+            messages.error(request, str(e))
+    return redirect('tesoreria_tablero')
+
+
+@solo_cargar
+def convertir_en_entrega(request, pk):
+    """Un retiro de Mercado Pago o del banco que en realidad fue dinero entregado a una caja ("a rendir")."""
+    m = get_object_or_404(Movimiento, pk=pk, transferencia__isnull=True)
+    if request.method == 'POST':
+        destino = get_object_or_404(Cuenta, pk=request.POST.get('destino'))
+        try:
+            t = Transferencia.desde_movimiento(m, destino, usuario=request.user, concepto=request.POST.get('concepto', ''))
+            messages.success(request, f'Listo: {pesos(t.importe)} quedaron como entrega de {t.origen} a {t.destino}.')
+            return redirect('tesoreria_caja', destino.pk) if destino.es_caja else redirect('tesoreria_movimientos')
+        except ValueError as e:
+            messages.error(request, str(e))
+    return redirect('tesoreria_movimiento_editar', pk)
 
 
 def _filtrar(request):
@@ -89,6 +150,8 @@ def _filtrar(request):
             qs = qs.filter(gestion=d['gestion'])
         if d.get('unidad'):
             qs = qs.filter(unidad=d['unidad'])
+        if d.get('revisar'):
+            qs = qs.filter(revisar=True)
         if d.get('tipo') == 'ingresos':
             qs = qs.filter(importe__gt=0)
         elif d.get('tipo') == 'egresos':
@@ -112,7 +175,27 @@ def movimientos(request):
     params = request.GET.copy()
     params.pop('pagina', None)
     return render(request, 'tesoreria/movimientos.html', _contexto(
-        request, seccion='movimientos', form=form, pagina=pagina, totales=totales, params=params.urlencode()))
+        request, seccion='movimientos', form=form, pagina=pagina, totales=totales, params=params.urlencode(),
+        asignar=AsignarForm() if puede_cargar(request.user) else None))
+
+
+@solo_cargar
+def asignar(request):
+    """Categoria, gestion y unidad para varios movimientos tildados en la lista; quedan revisados."""
+    volver = request.POST.get('volver') or ''
+    destino = redirect(reverse('tesoreria_movimientos') + ('?' + volver if volver else ''))
+    if request.method != 'POST':
+        return destino
+    form = AsignarForm(request.POST)
+    ids = [int(x) for x in request.POST.getlist('mov') if x.isdigit()]
+    if not ids or not form.is_valid():
+        messages.error(request, 'Tildá al menos un movimiento.')
+        return destino
+    cambios = {k: v for k, v in form.cleaned_data.items() if v}
+    n = Movimiento.objects.filter(pk__in=ids, transferencia__isnull=True).update(revisar=False, **cambios)
+    messages.success(request, f'Listo: {n} movimiento{"s" if n != 1 else ""} '
+                              + ('actualizado' + ('s' if n != 1 else '') if cambios else 'marcado' + ('s' if n != 1 else '') + ' como revisado' + ('s' if n != 1 else '')) + '.')
+    return destino
 
 
 def _exportar(qs):
@@ -154,6 +237,7 @@ def movimiento_form(request, pk=None):
         form = MovimientoForm(request.POST, request.FILES, instance=m)
         if form.is_valid():
             nuevo = form.save(commit=False)
+            nuevo.revisar = False          # lo vio una persona
             if not m:
                 nuevo.creado_por = request.user
                 nuevo.origen = Movimiento.ORIGEN_MANUAL
@@ -170,7 +254,9 @@ def movimiento_form(request, pk=None):
             if request.GET.get('cuenta'):
                 inicial['cuenta'] = Cuenta.objects.filter(pk=request.GET['cuenta']).first()
         form = MovimientoForm(instance=m, initial=inicial)
-    return render(request, 'tesoreria/movimiento_form.html', _contexto(request, form=form, mov=m, seccion='editar' if m else 'nuevo'))
+    cajas = Cuenta.objects.filter(activa=True, tipo=Cuenta.CAJA) if m and m.importe < 0 else None
+    return render(request, 'tesoreria/movimiento_form.html', _contexto(request, form=form, mov=m, cajas=cajas,
+                                                                       seccion='editar' if m else 'nuevo'))
 
 
 @solo_cargar

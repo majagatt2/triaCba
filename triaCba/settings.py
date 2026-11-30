@@ -241,6 +241,13 @@ LOGOUT_REDIRECT_URL = reverse_lazy('login')
 # Se puede ingresar con usuario, email o CUIL
 AUTHENTICATION_BACKENDS = ['apps.usuarios.backends.UsuarioEmailOCuilBackend']
 
+# ---- Tesoreria: movimientos de Mercado Pago por API (apps/tesoreria/mercadopago.py)
+# El token va en el .env. Desde TESORERIA_MP_DESDE los movimientos de Mercado Pago vienen solo de la API
+# (la importacion de la planilla de AppSheet ya no los toma, para no duplicarlos).
+import datetime as _dt
+MERCADOPAGO_ACCESS_TOKEN = os.environ.get('MERCADOPAGO_ACCESS_TOKEN', '')
+TESORERIA_MP_DESDE = _dt.date(2026, 10, 1)
+
 # ---- Ingreso con Google y Microsoft (django-allauth; la logica esta en apps/usuarios/social.py)
 # Las credenciales van en el .env del servidor. Si faltan, el boton de ese proveedor no aparece.
 ACCOUNT_ADAPTER = 'apps.usuarios.social.AdaptadorCuentas'

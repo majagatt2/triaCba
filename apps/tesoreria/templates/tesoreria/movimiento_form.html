@@ -28,6 +28,21 @@
 <form method="post" action="{% url 'tesoreria_movimiento_borrar' mov.pk %}" onsubmit="return confirm('¿Borrar este movimiento?')" class="text-end">
   {% csrf_token %}<button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Borrar movimiento</button>
 </form>
+{% if cajas and not mov.transferencia_id %}
+<form method="post" action="{% url 'tesoreria_movimiento_a_caja' mov.pk %}" class="teso-card teso-form mt-3">
+  {% csrf_token %}
+  <h3 class="h6">¿Este retiro fue plata entregada a alguien para gastos "a rendir"?</h3>
+  <p class="small text-muted mb-2">Convertilo en una entrega a su caja: sale de {{ mov.cuenta }} y entra en la caja elegida, que después rinde cada gasto con su comprobante.</p>
+  <div class="d-flex flex-wrap gap-2">
+    <select name="destino" class="form-select" style="max-width:260px" required>
+      <option value="">Elegí la caja…</option>
+      {% for c in cajas %}<option value="{{ c.pk }}">{{ c }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-outline-primary"><i class="bi bi-arrow-left-right"></i> Convertir en entrega a caja</button>
+  </div>
+</form>
+{% endif %}
+{% if mov.revisar %}<p class="small" style="color:#7A5800"><i class="bi bi-flag-fill"></i> Traído automáticamente de Mercado Pago. Al guardar queda como revisado.</p>{% endif %}
 {% if mov.origen == 'historico' %}<p class="small text-muted">Este movimiento vino de la planilla de AppSheet. Si la planilla se vuelve a importar, los cambios hechos acá se pisan con los de la planilla.</p>{% endif %}
 {% endif %}
 <style>

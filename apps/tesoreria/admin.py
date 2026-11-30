@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Categoria, Cuenta, Gestion, Movimiento, Proveedor, Transferencia, Unidad
+from .models import Categoria, Cuenta, Gestion, Movimiento, Proveedor, SincronizacionMP, Transferencia, Unidad
 
 
 @admin.register(Cuenta)
@@ -31,9 +31,9 @@ class ProveedorAdmin(admin.ModelAdmin):
 
 @admin.register(Movimiento)
 class MovimientoAdmin(admin.ModelAdmin):
-    list_display = ('fecha', 'cuenta', 'importe', 'categoria', 'gestion', 'unidad', 'concepto', 'origen')
-    list_filter = ('cuenta', 'origen', 'categoria')
-    search_fields = ('concepto', 'detalle_banco', 'referencia')
+    list_display = ('fecha', 'cuenta', 'importe', 'categoria', 'gestion', 'unidad', 'concepto', 'origen', 'revisar')
+    list_filter = ('cuenta', 'origen', 'revisar', 'categoria')
+    search_fields = ('concepto', 'detalle_banco', 'referencia', 'id_externo')
     date_hierarchy = 'fecha'
     raw_id_fields = ('proveedor', 'transferencia')
     list_select_related = ('cuenta', 'categoria', 'gestion', 'unidad')
@@ -42,3 +42,10 @@ class MovimientoAdmin(admin.ModelAdmin):
 @admin.register(Transferencia)
 class TransferenciaAdmin(admin.ModelAdmin):
     list_display = ('fecha', 'origen', 'destino', 'importe', 'concepto', 'creado_por')
+
+
+@admin.register(SincronizacionMP)
+class SincronizacionMPAdmin(admin.ModelAdmin):
+    list_display = ('pedido_en', 'desde', 'hasta', 'estado', 'nuevos', 'unidos', 'saldo_mp', 'importado_en', 'pedido_por')
+    list_filter = ('estado',)
+    readonly_fields = [f.name for f in SincronizacionMP._meta.fields]

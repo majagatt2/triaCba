@@ -101,6 +101,7 @@ class FiltroForm(forms.Form):
     categoria = _select(Categoria.objects.all())
     gestion = _select(Gestion.objects.all())
     unidad = _select(Unidad.objects.all())
+    revisar = forms.BooleanField(required=False, label='Solo los que faltan revisar')
     texto = forms.CharField(required=False, widget=forms.TextInput(
         attrs={'class': 'form-control', 'placeholder': 'Concepto, proveedor, referencia, Nº…'}))
 
@@ -119,3 +120,13 @@ class FiltroForm(forms.Form):
 class ImportarForm(forms.Form):
     archivo = forms.FileField(label='Planilla "MOVIMIENTO CAJA Y BANCO" (.xlsx)',
                               widget=forms.ClearableFileInput(attrs={'class': 'form-control', 'accept': '.xlsx'}))
+
+
+class AsignarForm(forms.Form):
+    """Ponerle categoria, gestion y unidad a varios movimientos juntos (los que vinieron de Mercado Pago)."""
+    categoria = forms.ModelChoiceField(Categoria.objects.filter(activa=True, es_movimiento_interno=False), required=False,
+                                       empty_label='Categoría: no cambiar', widget=forms.Select(attrs={'class': 'form-select form-select-sm'}))
+    gestion = forms.ModelChoiceField(Gestion.objects.filter(activa=True), required=False, empty_label='Gestión: no cambiar',
+                                     widget=forms.Select(attrs={'class': 'form-select form-select-sm'}))
+    unidad = forms.ModelChoiceField(Unidad.objects.filter(activa=True), required=False, empty_label='Unidad: no cambiar',
+                                    widget=forms.Select(attrs={'class': 'form-select form-select-sm'}))

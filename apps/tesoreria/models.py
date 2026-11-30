@@ -168,6 +168,33 @@ class Transferencia(models.Model):
             self.movimientos.all().delete()
             self.delete()
 
+    @classmethod
+    def desde_movimiento(cls, mov, destino, usuario=None, concepto=''):
+        """Convierte un egreso ya cargado (ej. un retiro de Mercado Pago) en una entrega a otra cuenta:
+        el movimiento existente queda como la pata de salida y se crea la de entrada."""
+        if mov.transferencia_id:
+            raise ValueError('Ese movimiento ya es parte de una transferencia.')
+        if mov.importe >= 0:
+            raise ValueError('Solo un egreso se puede convertir en entrega a otra cuenta.')
+        if mov.cuenta_id == destino.pk:
+            raise ValueError('La cuenta de destino tiene que ser otra.')
+        categoria = Categoria.objects.get_or_create(nombre='Transferencia', defaults={'es_movimiento_interno': True})[0]
+        gestion = Gestion.objects.get_or_create(nombre='Transferencia')[0]
+        unidad = Unidad.objects.get_or_create(nombre='Transferencia')[0]
+        importe = -mov.importe
+        texto = concepto or mov.concepto or f'Transferencia de {mov.cuenta} a {destino}'
+        with transaction.atomic():
+            t = cls.objects.create(fecha=mov.fecha, origen=mov.cuenta, destino=destino, importe=importe,
+                                   concepto=texto, referencia=mov.referencia, creado_por=usuario)
+            mov.transferencia, mov.categoria, mov.gestion, mov.unidad = t, categoria, gestion, unidad
+            mov.concepto, mov.revisar, mov.comprobante_tipo = texto, False, Comprobante.TRANSFERENCIA
+            mov.save()
+            Movimiento.objects.create(cuenta=destino, fecha=mov.fecha, importe=importe, categoria=categoria,
+                                      gestion=gestion, unidad=unidad, concepto=texto, referencia=mov.referencia,
+                                      transferencia=t, origen=Movimiento.ORIGEN_TRANSFERENCIA, creado_por=usuario,
+                                      comprobante_tipo=Comprobante.TRANSFERENCIA)
+        return t
+
 
 class Movimiento(models.Model):
     ORIGEN_HISTORICO, ORIGEN_MANUAL, ORIGEN_IMPORTADO, ORIGEN_TRANSFERENCIA = 'historico', 'manual', 'importado', 'transferencia'
@@ -199,6 +226,10 @@ class Movimiento(models.Model):
     origen = models.CharField(max_length=14, choices=ORIGENES, default=ORIGEN_MANUAL)
     clave_origen = models.CharField(max_length=120, blank=True, db_index=True,
                                     help_text='Identifica el renglón de la planilla o del banco (para no duplicar).')
+    id_externo = models.CharField('Nº de operación del banco / Mercado Pago', max_length=120, blank=True, db_index=True,
+                                  help_text='Lo completa la importación automática: así un movimiento nunca entra dos veces.')
+    revisar = models.BooleanField('A revisar', default=False,
+                                  help_text='Entró solo desde el banco o Mercado Pago y falta confirmar categoría, gestión y unidad.')
     creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                                    related_name='+')
     creado_en = models.DateTimeField(auto_now_add=True)
@@ -217,3 +248,29 @@ class Movimiento(models.Model):
     @property
     def egreso(self):
         return -self.importe if self.importe < 0 else None
+
+
+class SincronizacionMP(models.Model):
+    """Cada pedido del reporte de movimientos a Mercado Pago (se genera en segundo plano y se importa al estar listo)."""
+    PEDIDO, IMPORTADO, ERROR = 'pedido', 'importado', 'error'
+    desde = models.DateTimeField()
+    hasta = models.DateTimeField()
+    mp_id = models.CharField(max_length=40, blank=True)
+    archivo = models.CharField(max_length=200, blank=True)
+    estado = models.CharField(max_length=10, default=PEDIDO, choices=[(PEDIDO, 'Pedido'), (IMPORTADO, 'Importado'), (ERROR, 'Error')])
+    pedido_en = models.DateTimeField(auto_now_add=True)
+    importado_en = models.DateTimeField(null=True, blank=True)
+    pedido_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    nuevos = models.PositiveIntegerField(default=0)
+    unidos = models.PositiveIntegerField(default=0)
+    saldo_mp = models.DecimalField('Saldo según Mercado Pago', max_digits=14, decimal_places=2, null=True, blank=True)
+    saldo_mp_fecha = models.DateTimeField(null=True, blank=True)
+    detalle = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ['-pedido_en']
+        verbose_name = 'Sincronización con Mercado Pago'
+        verbose_name_plural = 'Sincronizaciones con Mercado Pago'
+
+    def __str__(self):
+        return f'{self.desde:%d/%m/%Y} a {self.hasta:%d/%m/%Y} · {self.get_estado_display()}'
