@@ -70,6 +70,14 @@ class ImportarMercadoPago(Base):
         self.assertEqual((r['nuevos'], r['unidos']), (0, 0))
         self.assertEqual(Movimiento.objects.filter(cuenta=self.mp).count(), 7)
 
+    def test_no_une_con_septiembre(self):
+        # septiembre ya esta completo en la planilla: un cobro igual del 30/9 no es el del 3/10
+        sep = Movimiento.objects.create(cuenta=self.mp, fecha=date(2026, 9, 30), importe=Decimal('10000'),
+                                        concepto='Cobro de septiembre', origen=Movimiento.ORIGEN_HISTORICO)
+        r = mp.importar_csv(CSV)
+        sep.refresh_from_db()
+        self.assertEqual((sep.id_externo, r['unidos']), ('', 0))
+
     def test_pago_cargado_sin_impuesto(self):
         pago = Movimiento.objects.create(cuenta=self.mp, fecha=date(2026, 10, 14), importe=Decimal('-750000'),
                                          concepto='Pago ambulancia', origen=Movimiento.ORIGEN_MANUAL)

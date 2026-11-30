@@ -250,7 +250,7 @@ def importar_csv(texto, log=lambda *a: None):
     ya = set(Movimiento.objects.filter(cuenta=cuenta).exclude(id_externo='').values_list('id_externo', flat=True))
     candidatos = list(Movimiento.objects.filter(cuenta=cuenta, id_externo='', transferencia__isnull=True,
                                                 origen__in=[Movimiento.ORIGEN_HISTORICO, Movimiento.ORIGEN_MANUAL],
-                                                fecha__gte=desde_inicial() - timedelta(days=DIAS_PARA_UNIR)))
+                                                fecha__gte=desde_inicial()))   # lo anterior ya esta completo en la planilla
     nuevos, unidos, saldo, saldo_fecha, vistos = [], [], None, None, 0
     for fila in filas:
         tipo = (fila.get('RECORD_TYPE') or '').strip()

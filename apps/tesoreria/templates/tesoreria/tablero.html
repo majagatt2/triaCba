@@ -1,5 +1,5 @@
 {% extends "tesoreria/base.html" %}
-{% load tesoreria_tags %}
+{% load tesoreria_tags tz %}
 {% block teso %}
 {% for a in avisos %}<div class="teso-aviso"><i class="bi bi-exclamation-triangle-fill"></i> {{ a }}</div>{% endfor %}
 
@@ -8,14 +8,14 @@
   <div class="teso-mp-info">
     <b><i class="bi bi-phone"></i> Mercado Pago</b>
     {% if mp.ultima %}
-      <span>Última actualización: {{ mp.ultima.importado_en|date:"d/m/Y H:i" }} · movimientos hasta {{ mp.ultima.hasta|date:"d/m/Y H:i" }}</span>
+      <span>Última actualización: {{ mp.ultima.importado_en|timezone:"America/Argentina/Cordoba"|date:"d/m/Y H:i" }}{% if mp.ultima.saldo_mp_fecha %} · último movimiento de Mercado Pago: {{ mp.ultima.saldo_mp_fecha|timezone:"America/Argentina/Cordoba"|date:"d/m/Y H:i" }}{% endif %}</span>
     {% else %}<span>Todavía no se trajo ningún movimiento.</span>{% endif %}
-    {% if mp.pendiente %}<span class="text-primary"><i class="bi bi-hourglass-split"></i> Pedido en curso desde las {{ mp.pendiente.pedido_en|date:"H:i" }}: Mercado Pago tarda unos minutos en prepararlo. Volvé a abrir el Tablero en un rato.</span>{% endif %}
+    {% if mp.pendiente %}<span class="text-primary"><i class="bi bi-hourglass-split"></i> Pedido en curso desde las {{ mp.pendiente.pedido_en|timezone:"America/Argentina/Cordoba"|date:"H:i" }}: Mercado Pago tarda unos minutos en prepararlo. Volvé a abrir el Tablero en un rato.</span>{% endif %}
     {% if mp.saldo_mp is not None %}
       {% if mp.diferencia == 0 %}
-        <span class="teso-ing"><i class="bi bi-check-circle-fill"></i> El saldo coincide con Mercado Pago ({{ mp.saldo_mp|pesos }} al {{ mp.ultima.saldo_mp_fecha|date:"d/m/Y" }}).</span>
+        <span class="teso-ing"><i class="bi bi-check-circle-fill"></i> El saldo coincide con Mercado Pago ({{ mp.saldo_mp|pesos }} al {{ mp.ultima.saldo_mp_fecha|timezone:"America/Argentina/Cordoba"|date:"d/m/Y" }}).</span>
       {% else %}
-        <span class="teso-egr"><i class="bi bi-exclamation-triangle-fill"></i> Mercado Pago dice {{ mp.saldo_mp|pesos }} al {{ mp.ultima.saldo_mp_fecha|date:"d/m/Y" }} y el portal {{ mp.saldo_portal|pesos }} (diferencia {{ mp.diferencia|pesos }}).</span>
+        <span class="teso-egr"><i class="bi bi-exclamation-triangle-fill"></i> Mercado Pago dice {{ mp.saldo_mp|pesos }} al {{ mp.ultima.saldo_mp_fecha|timezone:"America/Argentina/Cordoba"|date:"d/m/Y" }} y el portal {{ mp.saldo_portal|pesos }} (diferencia {{ mp.diferencia|pesos }}).</span>
       {% endif %}
     {% endif %}
     {% if mp.error %}<span class="teso-egr small">Último error: {{ mp.error.detalle|truncatechars:160 }}</span>{% endif %}
