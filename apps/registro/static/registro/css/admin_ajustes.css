@@ -1,0 +1,50 @@
+/* Ajustes propios del admin del portal (se carga en todas las pantallas del admin). */
+
+/* ---- Filtros arriba de la tabla, en una barra, en vez de una columna a la derecha ---- */
+#changelist.filtered { flex-direction: column; align-items: stretch; }
+#changelist.filtered .changelist-form-container { align-self: stretch; width: 100%; max-width: 100%; min-width: 0; margin-right: 0; }
+#changelist.filtered #changelist-filter {
+  order: -1; flex: none; align-self: stretch; width: auto !important; max-height: none; position: static; float: none;
+  margin: 0 0 14px !important; padding: 12px 14px;
+  display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 10px 16px;
+}
+#changelist-filter > h2 { flex: 0 0 auto; align-self: center; margin: 0 6px 0 0 !important; }
+#changelist-filter > script { display: none; }
+#changelist-filter .list-filter-dropdown,
+#changelist-filter .filtro-grupo { flex: 0 1 200px; width: auto; height: auto; min-width: 150px; margin: 0 !important; padding: 0; }
+#changelist-filter .list-filter-dropdown h3,
+#changelist-filter .filtro-grupo h3 { margin: 0 0 4px; padding: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#changelist-filter .list-filter-dropdown > div { text-align: left; }
+#changelist-filter .list-filter-dropdown select { width: 100%; margin: 0; }
+/* filtros que no son desplegables (lista de opciones): con scroll propio para que no estiren la barra */
+#changelist-filter .filtro-grupo ul { max-height: 132px; overflow-y: auto; margin: 0; padding: 0 4px 0 0; border: 0; }
+#changelist-filter .filtro-grupo ul li { padding: 1px 0; }
+#changelist-filter #changelist-filter-clear,
+#changelist-filter #changelist-filter-extra-actions { flex: 0 0 100%; margin: 0; }
+#changelist-filter details { flex: 0 1 210px; margin: 0; }
+
+/* ---- Tabla: scroll propio, siempre con la barra horizontal a la vista ---- */
+#changelist .results {
+  max-height: calc(100vh - 150px); overflow: auto;
+  border: 1px solid var(--hairline-color, #e8e8e8);
+}
+#result_list { border-collapse: separate; border-spacing: 0; }
+/* titulos de las columnas fijos al bajar */
+#result_list thead th { position: sticky; top: 0; z-index: 3; background: var(--darkened-bg, #f8f8f8); }
+/* casilla y primera columna (el nombre) fijas al moverse a la derecha */
+#result_list .action-checkbox, #result_list .action-checkbox-column { width: 34px; min-width: 34px; max-width: 34px; box-sizing: border-box; }
+#result_list td.action-checkbox { position: sticky; left: 0; z-index: 1; }
+#result_list thead th.action-checkbox-column { position: sticky; left: 0; z-index: 4; }
+#result_list td.action-checkbox + *, #result_list thead th.action-checkbox-column + th { position: sticky; left: 34px; }
+#result_list tbody td.action-checkbox + * { z-index: 1; box-shadow: inset -1px 0 0 var(--hairline-color, #e8e8e8); }
+#result_list thead th.action-checkbox-column + th { z-index: 4; }
+/* sin casilla (pantallas sin acciones): se fija la primera columna */
+#result_list:not(:has(.action-checkbox-column)) tr > :first-child { position: sticky; left: 0; z-index: 1; }
+#result_list:not(:has(.action-checkbox-column)) thead tr > :first-child { z-index: 4; }
+/* fondo de las celdas fijas (si no, se ve el texto que pasa por abajo) */
+#result_list tbody td.action-checkbox, #result_list tbody td.action-checkbox + *,
+#result_list:not(:has(.action-checkbox-column)) tbody tr > :first-child { background: var(--body-bg, #fff); }
+#result_list tbody tr:nth-child(even) td.action-checkbox, #result_list tbody tr:nth-child(even) td.action-checkbox + *,
+#result_list:not(:has(.action-checkbox-column)) tbody tr:nth-child(even) > :first-child { background: var(--darkened-bg, #f8f8f8); }
+#result_list tbody tr.selected td.action-checkbox, #result_list tbody tr.selected td.action-checkbox + * { background: var(--selected-row, #ffc); }
+#result_list td, #result_list th { white-space: nowrap; }

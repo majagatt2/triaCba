@@ -1,0 +1,11 @@
+{% extends "admin/base_site.html" %}{% load static estaticos %}
+{% comment %}
+Extiende el base_site del tema (django-admin-interface) sin copiarlo: Django salta a la siguiente
+plantilla con el mismo nombre. Suma los ajustes propios del admin (filtros arriba, tabla con scroll).
+{% endcomment %}
+{% block extrastyle %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'registro/css/admin_ajustes.css' %}?v={% version_estaticos %}">
+{% endblock %}
+{% block extrahead %}{{ block.super }}
+<script src="{% static 'registro/js/admin_ajustes.js' %}?v={% version_estaticos %}" defer></script>
+{% endblock %}
