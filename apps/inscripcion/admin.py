@@ -99,9 +99,21 @@ class EventoFormasPagoAdmin(admin.ModelAdmin):
 
 
 
+from zoneinfo import ZoneInfo
+ZONA_AR = ZoneInfo('America/Argentina/Cordoba')
+
+
 class InscripcionAdmin(admin.ModelAdmin):
     list_display = ('persona','sexo', 'comprobante', 'control_pago', 'emmac_foto', 'foto_dni', 'confirm_pago','acreditacion','numero','numero_chip','modalidad','distancia', 'categoria', 'edad_31_Dic', 'forma_de_pago', 'montoAbonado','grupo', 'fechaPago',
-                      'eventoRelacionado')
+                      'eventoRelacionado', 'inscripto_el')
+    # las ultimas inscripciones arriba, segun cuando se inscribieron (no la fecha de pago que tipea el atleta)
+    ordering = ('-creado', '-id')
+    readonly_fields = ('creado',)
+
+    @admin.display(description='Inscripto el', ordering='creado')
+    def inscripto_el(self, obj):
+        from django.utils import timezone
+        return timezone.localtime(obj.creado, ZONA_AR).strftime('%d/%m/%Y %H:%M')
 
     def comprobante(self, obj):
         return miniatura_html(obj.comprobPago)

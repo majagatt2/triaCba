@@ -315,6 +315,9 @@ class Inscripcion(models.Model):
     acreditado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
         related_name='+', verbose_name='Acreditado por')
+    # la pone el sistema al crearse (el atleta no la ve ni la escribe). Las inscripciones anteriores
+    # a este campo tienen la fecha de pago (ver migracion 0033).
+    creado = models.DateTimeField('Inscripto el', default=timezone.now, editable=False, db_index=True)
 
 
     class Meta:
