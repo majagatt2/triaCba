@@ -21,6 +21,14 @@ from apps.registro.templatetags.estaticos import version_estaticos
 AZUL, BLANCO = '#104F78', '#FFFFFF'
 
 
+# Cambiarla cada vez que se cambie el icono: los celulares ven otra direccion y bajan el nuevo.
+ICONOS_V = '2'
+
+
+def icono(nombre):
+    return static('registro/app/' + nombre) + '?v=' + ICONOS_V
+
+
 @cache_control(max_age=3600, public=True)
 def manifest(request):
     datos = {
@@ -36,11 +44,11 @@ def manifest(request):
         'background_color': BLANCO,
         'theme_color': AZUL,
         'icons': [
-            {'src': static('registro/app/icon-192.png'), 'sizes': '192x192', 'type': 'image/png', 'purpose': 'any'},
-            {'src': static('registro/app/icon-512.png'), 'sizes': '512x512', 'type': 'image/png', 'purpose': 'any'},
-            {'src': static('registro/app/icon-maskable-192.png'), 'sizes': '192x192', 'type': 'image/png',
+            {'src': icono('icon-192.png'), 'sizes': '192x192', 'type': 'image/png', 'purpose': 'any'},
+            {'src': icono('icon-512.png'), 'sizes': '512x512', 'type': 'image/png', 'purpose': 'any'},
+            {'src': icono('icon-maskable-192.png'), 'sizes': '192x192', 'type': 'image/png',
              'purpose': 'maskable'},
-            {'src': static('registro/app/icon-maskable-512.png'), 'sizes': '512x512', 'type': 'image/png',
+            {'src': icono('icon-maskable-512.png'), 'sizes': '512x512', 'type': 'image/png',
              'purpose': 'maskable'},
         ],
     }
@@ -83,7 +91,7 @@ self.addEventListener('fetch', (e) => {
 
 def service_worker(request):
     from django.conf import settings
-    js = SW % {'version': version_estaticos(), 'icono': static('registro/app/icon-192.png'),
+    js = SW % {'version': version_estaticos(), 'icono': icono('icon-192.png'),
                'static': '/' + settings.STATIC_URL.lstrip('/')}
     r = HttpResponse(js, content_type='application/javascript; charset=utf-8')
     r['Cache-Control'] = 'no-cache'
