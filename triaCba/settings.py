@@ -109,8 +109,9 @@ CKEDITOR_UPLOAD_PATH = "uploads/"
 
 CRISPY_ALLOWED_TEMPLATE_PACKS = 'bootstrap4'
 CRISPY_TEMPLATE_PACK = 'bootstrap4'
-#X_FRAME_OPTIONS ='SAMEORIGIN'
-X_FRAME_OPTIONS = 'DENY'
+# SAMEORIGIN: el portal puede mostrarse dentro de si mismo (las ventanitas del "+" del admin),
+# pero ningun otro sitio puede meterlo en el suyo. Con DENY esas ventanitas quedaban cargando.
+X_FRAME_OPTIONS = 'SAMEORIGIN'
 
 
 MIDDLEWARE = [
