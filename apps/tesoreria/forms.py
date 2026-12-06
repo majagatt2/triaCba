@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django import forms
+from django.db.models import Q
 from django.core.files.uploadedfile import UploadedFile
 
 from apps.inscripcion.validators import validate_file_size
@@ -12,8 +13,20 @@ from .models import Categoria, Comprobante, Cuenta, Gestion, Movimiento, Proveed
 FECHA = forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date', 'class': 'form-control'})
 
 
+def activos(qs, actual=None):
+    """Los activos, mas el que ya estaba elegido (para no perderlo al editar algo viejo)."""
+    return qs.filter(Q(activa=True) | Q(pk=actual)) if actual else qs.filter(activa=True)
+
+
+class _TodosChoice(forms.ModelChoiceField):
+    """Para filtrar el historial: estan todos, primero los activos; los inactivos dicen (inactiva)."""
+    def label_from_instance(self, obj):
+        return str(obj) if obj.activa else f'{obj} (inactiva)'
+
+
 def _select(qs):
-    return forms.ModelChoiceField(qs, required=False, widget=forms.Select(attrs={'class': 'form-select'}))
+    return _TodosChoice(qs.order_by('-activa', 'nombre'), required=False,
+                        widget=forms.Select(attrs={'class': 'form-select'}))
 
 
 class MovimientoForm(forms.ModelForm):
@@ -44,11 +57,13 @@ class MovimientoForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['cuenta'].queryset = Cuenta.objects.filter(activa=True)
-        self.fields['categoria'].queryset = Categoria.objects.filter(activa=True, es_movimiento_interno=False)
-        self.fields['gestion'].queryset = Gestion.objects.filter(activa=True)
-        self.fields['unidad'].queryset = Unidad.objects.filter(activa=True)
-        self.fields['proveedor'].queryset = Proveedor.objects.all()
+        # solo se ofrecen los activos; al editar, el valor que ya tenia el movimiento se mantiene aunque este inactivo
+        i = self.instance
+        self.fields['cuenta'].queryset = activos(Cuenta.objects.all(), i.cuenta_id if i.pk else None)
+        self.fields['categoria'].queryset = activos(Categoria.objects.filter(es_movimiento_interno=False), i.categoria_id)
+        self.fields['gestion'].queryset = activos(Gestion.objects.all(), i.gestion_id)
+        self.fields['unidad'].queryset = activos(Unidad.objects.all(), i.unidad_id)
+        self.fields['proveedor'].queryset = activos(Proveedor.objects.all(), i.proveedor_id)
         for nombre in ('categoria', 'gestion', 'unidad'):
             self.fields[nombre].required = True
         if self.instance.pk:

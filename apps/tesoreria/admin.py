@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.db.models import Count, Max
 
 from .models import Categoria, Cuenta, Gestion, Movimiento, Proveedor, SincronizacionMP, Transferencia, Unidad
 
@@ -9,23 +10,52 @@ class CuentaAdmin(admin.ModelAdmin):
     list_editable = ('activa', 'orden')
 
 
-@admin.register(Categoria)
-class CategoriaAdmin(admin.ModelAdmin):
-    list_display = ('nombre', 'tipo', 'es_movimiento_interno', 'activa')
-    list_editable = ('tipo', 'es_movimiento_interno', 'activa')
+class ActivableAdmin(admin.ModelAdmin):
+    """Catalogos que se pueden desactivar: los inactivos no se ofrecen al cargar movimientos.
+    Muestra cuantos movimientos tiene cada uno y cuando se uso por ultima vez, para decidir que desactivar."""
+    list_editable = ('activa',)
+    list_filter = ('activa',)
     search_fields = ('nombre',)
+    actions = ['activar', 'desactivar']
+    relacion = 'movimientos'
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(
+            _usos=Count(self.relacion, distinct=True), _ultimo=Max(self.relacion + '__fecha'))
+
+    @admin.display(description='Movimientos', ordering='_usos')
+    def usos(self, obj):
+        return obj._usos
+
+    @admin.display(description='Último uso', ordering='_ultimo')
+    def ultimo_uso(self, obj):
+        return obj._ultimo.strftime('%d/%m/%Y') if obj._ultimo else '—'
+
+    @admin.action(description='Activar los seleccionados')
+    def activar(self, request, queryset):
+        n = queryset.update(activa=True)
+        self.message_user(request, f'{n} activado(s).')
+
+    @admin.action(description='Desactivar los seleccionados (dejan de aparecer al cargar)')
+    def desactivar(self, request, queryset):
+        n = queryset.update(activa=False)
+        self.message_user(request, f'{n} desactivado(s). Los movimientos que ya los usan no cambian.')
+
+
+@admin.register(Categoria)
+class CategoriaAdmin(ActivableAdmin):
+    list_display = ('nombre', 'tipo', 'es_movimiento_interno', 'activa', 'usos', 'ultimo_uso')
+    list_editable = ('tipo', 'es_movimiento_interno', 'activa')
 
 
 @admin.register(Gestion, Unidad)
-class CatalogoAdmin(admin.ModelAdmin):
-    list_display = ('nombre', 'activa')
-    list_editable = ('activa',)
-    search_fields = ('nombre',)
+class CatalogoAdmin(ActivableAdmin):
+    list_display = ('nombre', 'activa', 'usos', 'ultimo_uso')
 
 
 @admin.register(Proveedor)
-class ProveedorAdmin(admin.ModelAdmin):
-    list_display = ('nombre', 'cuit', 'rubro', 'email', 'telefono')
+class ProveedorAdmin(ActivableAdmin):
+    list_display = ('nombre', 'cuit', 'rubro', 'activa', 'usos', 'ultimo_uso')
     search_fields = ('nombre', 'cuit')
 
 

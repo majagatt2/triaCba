@@ -105,6 +105,7 @@ class Proveedor(models.Model):
     email = models.CharField(max_length=120, blank=True)
     telefono = models.CharField('Teléfono', max_length=60, blank=True)
     id_appsheet = models.CharField(max_length=20, blank=True, db_index=True)
+    activa = models.BooleanField('Activo', default=True, help_text='Los inactivos no se ofrecen al cargar movimientos.')
 
     class Meta:
         ordering = ['nombre']
