@@ -98,6 +98,8 @@ def pedir(desde=None, hasta=None, usuario=None):
         ultimo = SincronizacionMP.objects.filter(estado=SincronizacionMP.IMPORTADO).order_by('-hasta').first()
         desde = (ultimo.hasta - timedelta(days=3)) if ultimo else datetime.combine(desde_inicial(), time(0), ARG)
         desde = max(desde, datetime.combine(desde_inicial(), time(0), ARG))
+    # Mercado Pago arma el reporte por dias enteros (hora argentina): se pide desde la medianoche
+    desde = datetime.combine(desde.astimezone(ARG).date(), time(0), ARG)
     hasta = hasta or timezone.now()
     asegurar_configuracion()
     fmt = lambda d: d.astimezone(tz.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -127,7 +129,10 @@ def sincronizar(pedir_nuevo=False, usuario=None, log=lambda *a: None):
         listado = _listado()
         por_id = {str(x.get('id')): x for x in listado}
         for s in pendientes:
-            rep = por_id.get(s.mp_id) or next((x for x in listado if _mismo_rango(x, s)), None)
+            # el id que devuelve el pedido no es el del listado, y Mercado Pago redondea las fechas a dias
+            # enteros: se toma el reporte mas nuevo, creado despues del pedido, que cubra todo el rango
+            rep = por_id.get(s.mp_id) or max((x for x in listado if _cubre(x, s)),
+                                             key=lambda x: x.get('date_created') or '', default=None)
             if rep and rep.get('status') in LISTO and rep.get('file_name'):
                 try:
                     r = importar_csv(_descargar(rep['file_name']))
@@ -160,13 +165,17 @@ def sincronizacion_diaria(log=lambda *a: None):
     sincronizar(pedir_nuevo=pedir_nuevo, log=log)
 
 
-def _mismo_rango(rep, s):
+def _cubre(rep, s):
+    """El reporte del listado cubre todo el rango pedido y se armo despues del pedido."""
+    leer = lambda v: datetime.fromisoformat(v.replace('Z', '+00:00'))
     try:
-        b = datetime.fromisoformat(rep['begin_date'].replace('Z', '+00:00'))
-        e = datetime.fromisoformat(rep['end_date'].replace('Z', '+00:00'))
-    except (KeyError, TypeError, ValueError):
+        b, e = leer(rep['begin_date']), leer(rep['end_date'])
+        creado = leer(rep['date_created']) if rep.get('date_created') else None
+    except (KeyError, TypeError, ValueError, AttributeError):
         return False
-    return abs((b - s.desde).total_seconds()) < 60 and abs((e - s.hasta).total_seconds()) < 60
+    margen = timedelta(seconds=60)
+    return (b <= s.desde + margen and e >= s.hasta - margen
+            and (creado is None or creado >= s.pedido_en - timedelta(minutes=10)))
 
 
 # ---------------------------------------------------------------------------- importacion

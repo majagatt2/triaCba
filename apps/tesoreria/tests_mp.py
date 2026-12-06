@@ -116,7 +116,10 @@ class ImportarMercadoPago(Base):
         # el siguiente pedido arranca unos dias antes de donde termino el anterior (sin duplicar)
         with mock.patch.object(mp, '_api', side_effect=api), mock.patch.object(mp, 'asegurar_configuracion'):
             nuevo = mp.pedir()
-        self.assertEqual(nuevo.desde, s.hasta - timedelta(days=3))
+        # unos dias antes de donde termino el anterior, desde la medianoche (Mercado Pago arma dias enteros)
+        from datetime import datetime, time
+        dia = (s.hasta - timedelta(days=3)).astimezone(mp.ARG).date()
+        self.assertEqual(nuevo.desde, datetime.combine(dia, time(0), mp.ARG))
 
     def test_pedido_viejo_queda_en_error(self):
         s = SincronizacionMP.objects.create(desde=timezone.now(), hasta=timezone.now(), mp_id='5')
@@ -196,3 +199,47 @@ class ImportarMercadoPago(Base):
         self.assertEqual(Movimiento.objects.filter(revisar=True).count(), 2)
         self.client.force_login(self.lector)
         self.assertEqual(self.client.post(reverse('tesoreria_asignar'), {'mov': ids}).status_code, 403)
+
+
+@override_settings(MERCADOPAGO_ACCESS_TOKEN='TEST', TESORERIA_MP_DESDE=date(2026, 10, 1))
+class ReporteRedondeado(Base):
+    """Como responde Mercado Pago de verdad: el pedido devuelve un id que no es el del listado, y el reporte
+    sale por dias enteros en hora argentina (empieza antes y termina despues de lo pedido)."""
+
+    def test_encuentra_el_reporte_aunque_cambien_id_y_fechas(self):
+        from datetime import datetime, timezone as tz
+        s = SincronizacionMP.objects.create(desde=datetime(2026, 11, 28, 2, 59, 59, tzinfo=tz.utc),
+                                            hasta=datetime(2026, 12, 6, 16, 17, 49, tzinfo=tz.utc), mp_id='894050346')
+        SincronizacionMP.objects.filter(pk=s.pk).update(pedido_en=datetime(2026, 12, 6, 16, 17, 50, tzinfo=tz.utc))
+        listado = [
+            # uno viejo que tambien "cubre" fechas parecidas pero se armo antes del pedido: no sirve
+            {'id': 1, 'begin_date': '2026-10-01T03:00:00Z', 'end_date': '2026-12-07T02:59:59Z', 'status': 'enabled',
+             'file_name': 'viejo.csv', 'date_created': '2026-11-30T22:19:44.000-04:00'},
+            {'id': 69931140, 'begin_date': '2026-11-27T03:00:00Z', 'end_date': '2026-12-07T02:59:59Z',
+             'status': 'enabled', 'file_name': 'nuevo.csv', 'date_created': '2026-12-06T16:18:37.000-04:00'},
+        ]
+        bajados = []
+
+        def api(metodo, ruta='', **kw):
+            r = mock.Mock()
+            if ruta == '/list':
+                r.json.return_value = listado
+            else:
+                bajados.append(ruta)
+                r.content = CSV.encode('utf-8')
+            return r
+
+        with mock.patch.object(mp, '_api', side_effect=api):
+            importadas, _ = mp.sincronizar()
+        self.assertEqual(bajados, ['/nuevo.csv'])
+        self.assertEqual(len(importadas), 1)
+        s.refresh_from_db()
+        self.assertEqual(s.estado, SincronizacionMP.IMPORTADO)
+
+    def test_pide_desde_la_medianoche(self):
+        r = mock.Mock(status_code=202, content=b'{"id": 5}')
+        r.json.return_value = {'id': 5}
+        with mock.patch.object(mp, '_api', return_value=r) as api, mock.patch.object(mp, 'asegurar_configuracion'):
+            s = mp.pedir()
+        self.assertEqual(s.desde.astimezone(mp.ARG).time().isoformat(), '00:00:00')
+        self.assertIn('"begin_date": "2026-10-01T03:00:00Z"', api.call_args.kwargs['data'])
