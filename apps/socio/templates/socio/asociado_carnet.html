@@ -85,6 +85,8 @@
         <a class="btn btn-secondary" href="{% url 'historico_pagos' %}">Histórico de pagos</a>
         {% if carnet.emmac_file %}<a class="btn btn-secondary" href="{{ carnet.emmac_file.url }}">Ver mi Emmac</a>{% endif %}
     </div>
+
+    {% include "base/_app_promo.html" with variante="carnet" %}
 </div>
 
 {% elif carnet %}

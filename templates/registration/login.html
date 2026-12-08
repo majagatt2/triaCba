@@ -52,6 +52,8 @@
         <a href="{% url 'registro_usuarios' %}">Crear mi cuenta</a>
     </div>
 
+    {% include "base/_app_promo.html" with variante="login" %}
+
     <details>
         <summary>¿Ya te inscribiste alguna vez y no sabés si tenés cuenta?</summary>
         <p>Probá ingresar con tu email o tu CUIL. Si no recordás la contraseña, entrá a "¿Olvidaste tu contraseña?"

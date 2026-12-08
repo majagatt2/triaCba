@@ -322,6 +322,7 @@
         {{m|safe}}
         </div>
         {% endfor %}
+        {% if request.resolver_match.url_name == 'index' %}{% include "base/_app_promo.html" with variante="inicio" %}{% endif %}
 
 
       {% comment %} <div class="pagetitle">

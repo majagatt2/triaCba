@@ -23,7 +23,7 @@
     var celular = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     var cerrado = 0;
     try { cerrado = parseInt(localStorage.getItem(CLAVE) || '0', 10); } catch (e) {}
-    if (instalada || !celular || Date.now() - cerrado < 30 * 864e5) return;   // no molestar por 30 dias
+    if (instalada || !celular || window.__appPromoVisible || Date.now() - cerrado < 30 * 864e5) return;   // no molestar por 30 dias
     aviso.hidden = false;
     document.getElementById('aviso-app-cerrar').addEventListener('click', function () {
       aviso.hidden = true;

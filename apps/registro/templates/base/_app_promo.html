@@ -1,0 +1,72 @@
+{% load static %}{% comment %}
+Invitacion a instalar la app, para poner dentro de una pagina (login, inicio de la cuenta, carnet).
+  {% include "base/_app_promo.html" with variante="login" %}     variante: login | inicio | carnet
+- Si ya se abre desde la app instalada, no se muestra.
+- Celular: boton "Instalar" (Android abre el instalador; iPhone va a la pagina con los pasos).
+- Computadora: el QR para instalarla en el celular, y "Instalar en esta computadora" si el navegador lo permite.
+- En inicio y carnet se puede ocultar con "Ya la tengo" (queda guardado en ese navegador).
+{% endcomment %}
+<section class="app-promo app-promo-{{ variante }}" id="app-promo-{{ variante }}" hidden aria-label="Instalá la app">
+  <img class="app-promo-icono" src="{% static 'registro/app/icon-192.png' %}?v=2" alt="" width="48" height="48">
+  <div class="app-promo-texto">
+    <b>{% if variante == 'carnet' %}Tené tu carnet siempre a mano{% elif variante == 'inicio' %}Llevá el portal en tu celular{% else %}Instalá la app de TriaCba{% endif %}</b>
+    <span class="solo-celular">{% if variante == 'carnet' %}Instalá la app y abrí tu carnet con un toque, sin buscar la página.{% else %}Entrá al portal con un toque desde tu pantalla de inicio.{% endif %}</span>
+    <span class="solo-compu">Escaneá el código con la cámara de tu celular para instalar la app{% if variante == 'carnet' %} y tener tu carnet a mano{% endif %}.</span>
+    <div class="app-promo-acciones">
+      <a class="app-promo-boton solo-celular" data-instalar href="{% url 'app_instalar' %}">Instalar</a>
+      <button type="button" class="app-promo-link solo-compu" data-instalar-pc hidden>Instalar en esta computadora</button>
+      {% if variante != 'login' %}<button type="button" class="app-promo-link" data-cerrar>Ya la tengo</button>{% endif %}
+    </div>
+  </div>
+  <img class="app-promo-qr solo-compu" src="{% static 'registro/app/qr-app.png' %}?v=2" alt="Código QR para instalar la app" width="112" height="112">
+</section>
+<style>
+  .app-promo { display: flex; align-items: center; gap: 14px; background: #fff; border-radius: 14px; padding: 14px 16px;
+    border: 1px solid #E3E8EE; border-left: 5px solid #EA3B45; box-shadow: 0 6px 20px -12px rgba(14,42,71,.45); margin: 16px 0; }
+  .app-promo[hidden] { display: none; }
+  .app-promo-icono { border-radius: 11px; flex: none; align-self: flex-start; }
+  .app-promo-texto { flex: 1; display: flex; flex-direction: column; gap: 3px; font-size: .9rem; color: #5B6776; line-height: 1.3; min-width: 0; }
+  .app-promo-texto b { color: #0E2A47; font-size: 1rem; }
+  .app-promo-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 6px; }
+  .app-promo-boton { background: #EA3B45; color: #fff !important; border-radius: 999px; padding: 7px 18px; font-weight: 700;
+    text-decoration: none !important; }
+  .app-promo-link { background: none; border: 0; padding: 0; color: #1C7C9C; font-weight: 600; font-size: .88rem; }
+  .app-promo-link[hidden] { display: none; }
+  .app-promo-qr { flex: none; border-radius: 8px; border: 1px solid #E3E8EE; }
+  .app-promo.es-celular .solo-compu, .app-promo.es-compu .solo-celular { display: none !important; }
+  .app-promo-login { margin: 18px 0 4px; }
+  .app-promo-login .app-promo-qr { width: 96px; height: 96px; }
+</style>
+<script>
+  (function () {
+    var caja = document.getElementById('app-promo-{{ variante }}');
+    if (!caja) return;
+    var instalada = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    var oculto = false;
+    try { oculto = localStorage.getItem('app-promo-oculto') === '1'; } catch (e) {}
+    if (instalada || ({% if variante != 'login' %}true{% else %}false{% endif %} && oculto)) return;
+    var celular = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+    {% if variante == 'inicio' %}if (celular) return;   // en el celular del inicio ya esta el aviso flotante{% endif %}
+    caja.classList.add(celular ? 'es-celular' : 'es-compu');
+    caja.hidden = false;
+    window.__appPromoVisible = true;                 // el aviso flotante no se muestra encima de esta tarjeta
+    function instalar(ev) {
+      if (window.__instalarApp) {                  // Android / Chrome / Edge: el instalador del navegador
+        ev.preventDefault();
+        window.__instalarApp.prompt();
+        window.__instalarApp.userChoice.then(function (r) { if (r.outcome === 'accepted') caja.hidden = true; });
+      }                                             // iPhone / Safari: sigue el link a la pagina con los pasos
+    }
+    caja.querySelector('[data-instalar]').addEventListener('click', instalar);
+    var pc = caja.querySelector('[data-instalar-pc]');
+    function mostrarPc() { if (window.__instalarApp) pc.hidden = false; }
+    mostrarPc();
+    document.addEventListener('app-instalable', mostrarPc);
+    pc.addEventListener('click', instalar);
+    var cerrar = caja.querySelector('[data-cerrar]');
+    if (cerrar) cerrar.addEventListener('click', function () {
+      caja.hidden = true;
+      try { localStorage.setItem('app-promo-oculto', '1'); } catch (e) {}
+    });
+  })();
+</script>
