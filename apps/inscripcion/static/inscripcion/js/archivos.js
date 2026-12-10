@@ -58,6 +58,33 @@
     }
   }
 
+  // Copia el archivo a la memoria de la pagina apenas se elige. Asi, si el original cambia o desaparece
+  // antes de enviar (archivos temporales de Drive, WhatsApp, la app del banco...), se sube la copia igual
+  // y Chrome no corta el envio con ERR_UPLOAD_FILE_CHANGED.
+  var NO_SE_LEE = 'No pudimos leer el archivo. Guardalo primero en tu celular o computadora ' +
+                  '(o sacale una captura de pantalla) y elegilo de nuevo.';
+
+  function copiarEnMemoria(input, archivo) {
+    if (!archivo.arrayBuffer) return Promise.resolve(true);    // navegador viejo: se sube como esta
+    return archivo.arrayBuffer().then(function (datos) {
+      var copia = new File([datos], archivo.name, {type: archivo.type, lastModified: archivo.lastModified});
+      reemplazarArchivo(input, copia);
+      return true;
+    }, function () {
+      mostrar(input, NO_SE_LEE, 'error');
+      input.value = '';
+      return false;
+    });
+  }
+
+  function listo(input, archivo) {
+    input.dataset.procesando = '1';
+    return copiarEnMemoria(input, archivo).then(function (ok) {
+      if (ok) mostrar(input, 'Listo: ' + archivo.name + ' (' + kb(archivo.size) + ')', 'ok');
+      input.dataset.procesando = '';
+    });
+  }
+
   function achicarFoto(archivo) {
     return new Promise(function (resolve, reject) {
       var url = URL.createObjectURL(archivo);
@@ -95,15 +122,13 @@
         mostrar(input, 'El archivo "' + archivo.name + '" pesa ' + kb(archivo.size) +
           '. El máximo es 2 MB. Elegí otro archivo o sacale una foto.', 'error');
         input.value = '';
-      } else {
-        mostrar(input, 'Listo: ' + archivo.name + ' (' + kb(archivo.size) + ')', 'ok');
+        return Promise.resolve();
       }
-      return Promise.resolve();
+      return listo(input, archivo);
     }
 
-    if (archivo.size <= 600 * 1024) {   // foto ya liviana: se deja como esta
-      mostrar(input, 'Listo: ' + archivo.name + ' (' + kb(archivo.size) + ')', 'ok');
-      return Promise.resolve();
+    if (archivo.size <= 600 * 1024) {   // foto ya liviana: se deja como esta (copiada en memoria)
+      return listo(input, archivo);
     }
 
     input.dataset.procesando = '1';
@@ -122,7 +147,7 @@
         mostrar(input, 'La foto pesa ' + kb(archivo.size) + '. El máximo es 2 MB. Probá con una captura de pantalla de la foto.', 'error');
         input.value = '';
       } else {
-        mostrar(input, 'Listo: ' + archivo.name + ' (' + kb(archivo.size) + ')', 'ok');
+        return listo(input, archivo);
       }
     }).then(function () { input.dataset.procesando = ''; });
   }
@@ -152,7 +177,7 @@
         }
         if (ocupado) {
           cancelar();
-          alertaArriba(form, 'Esperá unos segundos: todavía se está achicando una foto.');
+          alertaArriba(form, 'Esperá unos segundos: todavía se está preparando un archivo.');
           return;
         }
         if (malo) {
