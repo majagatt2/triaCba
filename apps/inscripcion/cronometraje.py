@@ -237,7 +237,8 @@ def leer_timecontrol_online(html):
 
 # encabezados posibles de cada dato (se comparan sin tildes, en minúscula y sin signos)
 COLUMNAS_PLANILLA = {
-    'posicion': ['pos general', 'pos gral', 'posicion general', 'posicion', 'pos', 'puesto', 'clasificacion'],
+    'posicion': ['pos general', 'pos gral', 'posicion general', 'posicion', 'pos', 'puesto', 'clasificacion', 'gen',
+                 'general'],
     'posicion_categoria': ['pos categoria', 'pos cat', 'poscateg', 'posicion categoria', 'puesto categoria'],
     'posicion_sexo': ['pos sexo', 'posicion sexo', 'pos genero', 'pos sex'],
     'dorsal': ['numero', 'dorsal', 'nro', 'n', 'num'],
@@ -339,7 +340,15 @@ def _filas_hoja(filas_hoja, modalidad_hoja):
     for s in salida:
         if not s['modalidad']:
             s['modalidad'] = modalidad_hoja
-    return salida
+    # muchas planillas repiten a los atletas: primero la general y después agrupados por categoría
+    vistos, unicos = set(), []
+    for s in salida:
+        clave = (normalizar(s['nombre']), s['dorsal'] or s['tiempo_texto'])
+        if clave in vistos:
+            continue
+        vistos.add(clave)
+        unicos.append(s)
+    return unicos
 
 
 HOJAS_QUE_NO_SON_RESULTADOS = ('campeonato', 'puntos', 'ranking', 'inscriptos', 'resumen', 'podio')

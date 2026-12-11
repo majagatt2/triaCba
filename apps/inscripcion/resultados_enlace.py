@@ -18,8 +18,14 @@ class EnlaceInvalido(ValueError):
     pass
 
 
-def _get(url):
-    r = requests.get(url, headers=AGENTE, timeout=40, allow_redirects=True)
+def _get(url, intentos=3):
+    import time
+    for n in range(intentos):
+        r = requests.get(url, headers=AGENTE, timeout=40, allow_redirects=True)
+        if r.status_code in (403, 429, 500, 502, 503) and n < intentos - 1:
+            time.sleep(4 * (n + 1))             # los acortadores cortan si se piden muchos seguidos
+            continue
+        break
     r.raise_for_status()
     if len(r.content) > MAX_BYTES:
         raise EnlaceInvalido('El archivo es demasiado grande.')
@@ -61,7 +67,8 @@ def descargar(url, _saltos=0):
     try:
         r = _get(url)
     except requests.RequestException as e:
-        raise EnlaceInvalido(f'No se pudo abrir el enlace ({e.__class__.__name__}).')
+        codigo = getattr(getattr(e, 'response', None), 'status_code', '')
+        raise EnlaceInvalido(f'No se pudo abrir el enlace ({e.__class__.__name__} {codigo}).')
     if r.url != url and urlparse(r.url).netloc != urlparse(url).netloc:
         return descargar(r.url, _saltos + 1)
     if _es_excel(r.content):

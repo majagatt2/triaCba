@@ -303,6 +303,9 @@ def _xlsx_planilla():
     h.append([1, 1, 1, 825, 'Clementi, Juan', '20111222', 'M', 'Varon 45/49', dtime(1, 14, 59), dtime(0, 12, 1),
               dtime(0, 40), dtime(0, 22, 58)])
     h.append(['DNF', None, None, 11, 'Gomez, Laura', None, 'F', 'Mujer 30/34', None, dtime(0, 15), None, None])
+    # la misma gente repetida por categoría, con su propio encabezado (como las planillas de Rumipal)
+    h.append(['Gen', 'Pos. Cat', 'Pos. Sexo', 'Número', 'Apellido , Nombre'])
+    h.append([1, 1, 1, 825, 'Clementi, Juan', '20111222', 'M', 'Varon 45/49', dtime(1, 14, 59)])
     c = wb.create_sheet('CAMPEONATO')
     c.append(['DNI', 'PARTICIPANTE', 'PUNTOS'])
     c.append(['1', 'Alguien', 10000])
@@ -343,7 +346,7 @@ class LectoresDeResultadosTests(TestCase):
 
         class R:
             def __init__(self, url, content=b'', text=''):
-                self.url, self.content, self.text = url, content, text
+                self.url, self.content, self.text, self.status_code = url, content, text, 200
 
             def raise_for_status(self):
                 pass
