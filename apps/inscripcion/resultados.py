@@ -59,6 +59,14 @@ def preparar(evento, texto, nombre_archivo='', usuario=None, proveedor='timecont
                                         vinculo=vinculo, nombre=fila['nombre'][:150], **datos))
         if not alguno:
             nuevos.append(Resultado(importacion=imp, evento=evento, nombre=fila['nombre'][:150], **datos))
+    # los que no se vincularon van al evento donde corre su modalidad (si el TXT trae varios eventos del día)
+    por_modalidad = {}
+    for r in nuevos:
+        if r.inscripcion_id:
+            por_modalidad.setdefault(_mod(r.modalidad), Counter())[r.evento] += 1
+    for r in nuevos:
+        if not r.inscripcion_id and _mod(r.modalidad) in por_modalidad:
+            r.evento = por_modalidad[_mod(r.modalidad)].most_common(1)[0][0]
     Resultado.objects.bulk_create(nuevos)
     imp.vinculados = sum(1 for r in nuevos if r.inscripcion_id)
     imp.save(update_fields=['vinculados'])

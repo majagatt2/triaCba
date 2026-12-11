@@ -33,13 +33,13 @@
   <h5>Resultados cargados del día <small class="text-muted">({{ vinculados }} vinculados de {{ resultados|length }} · {% for v in vigentes %}{{ v.archivo }}{% if not forloop.last %}, {% endif %}{% endfor %})</small></h5>
   <div class="table-responsive">
     <table class="table table-sm align-middle">
-      <thead><tr><th>Modalidad</th><th>Pos.</th><th>Nombre (archivo)</th><th>Atleta vinculado</th><th>Dorsal</th><th>Tiempo</th><th>Sexo</th><th>Cat.</th></tr></thead>
+      <thead><tr><th>Modalidad</th><th>Pos.</th><th>Nombre (archivo)</th><th>Atleta vinculado</th><th>Dorsal</th><th>Tiempo</th><th>Sexo</th><th>Pos. sexo</th><th>Pos. cat.</th></tr></thead>
       <tbody>
       {% for r in resultados %}
         <tr{% if not r.persona %} class="table-warning"{% endif %}>
           <td>{{ r.modalidad }}</td><td>{{ r.posicion|default:"" }}</td><td>{{ r.nombre }}</td>
           <td>{% if r.persona %}{{ r.persona.last_name|title }} {{ r.persona.first_name|title }}{% else %}<span class="text-danger">Sin vincular</span>{% endif %}</td>
-          <td>{{ r.dorsal }}</td><td>{{ r.tiempo_texto }}</td><td>{{ r.posicion_sexo|default:"" }}</td><td>{{ r.posicion_categoria|default:"" }} <small class="text-muted">{{ r.categoria }}</small></td>
+          <td>{{ r.dorsal }}</td><td>{{ r.tiempo_texto }}</td><td><small>{{ r.sexo|default:"" }}</small></td><td>{% if r.posicion_sexo %}{{ r.posicion_sexo }}°{% endif %}</td><td>{% if r.posicion_categoria %}{{ r.posicion_categoria }}°{% endif %} <small class="text-muted">{{ r.categoria }}</small></td>
         </tr>
       {% endfor %}
       </tbody>

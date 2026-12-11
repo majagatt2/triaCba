@@ -2,12 +2,12 @@
 Cronometraje: exportar los inscriptos para la empresa (Time Control) e importar los resultados de la carrera.
 También "Mis carreras", donde cada atleta ve sus tiempos y posiciones.
 """
-from datetime import date
+from datetime import date, timedelta
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -116,31 +116,68 @@ def mis_carreras(request):
                   {'resultados': mios, 'vista_previa': vista_previa, 'atleta': atleta})
 
 
+def _sexo(r):
+    s = (r.sexo or (r.persona.sexo if r.persona_id else '') or '').strip().upper()[:1]
+    return {'V': 'M', 'H': 'M', 'W': 'F', 'D': 'F'}.get(s, s)
+
+
+def _num(n):
+    return n if n is not None else 10 ** 6          # sin posición (no terminó) al final
+
+
 @_solo_staff
 def carreras(request):
-    """Resultados cargados de todas las carreras, para el staff; desde cada atleta se abre su "Mis carreras"."""
-    importaciones = list(ImportacionResultados.objects.select_related('evento')
-                         .order_by('-evento__fechaEvento', '-creado'))
-    # un mismo archivo puede cubrir varios eventos del día: el selector los nombra a todos
-    cubiertos = {}
-    for imp_id, nombre in (Resultado.objects.filter(importacion__in=importaciones, evento__isnull=False)
-                           .values_list('importacion_id', 'evento__nombreEvento').distinct()):
-        cubiertos.setdefault(imp_id, set()).add(nombre)
-    for i in importaciones:
-        i.eventos_cubiertos = sorted(cubiertos.get(i.pk) or {i.evento.nombreEvento})
-    elegida = None
-    if request.GET.get('imp', '').isdigit():
-        elegida = next((i for i in importaciones if i.pk == int(request.GET['imp'])), None)
-    elegida = elegida or next(iter(importaciones), None)
-    resultados, modalidades, modalidad, buscar = [], [], request.GET.get('modalidad', ''), request.GET.get('q', '').strip()
-    if elegida:
-        qs = elegida.resultados.select_related('persona', 'evento').order_by('modalidad', 'posicion', 'nombre')
-        modalidades = sorted({m for m in qs.values_list('modalidad', flat=True)})
+    """Resultados por evento, para el staff. Dos vistas: general (sexo y tiempo) y por categorías
+    (sexo, categoría y tiempo). Desde cada atleta se abre su "Mis carreras"."""
+    filas = (Resultado.objects.values('evento_id', 'evento__nombreEvento', 'evento__fechaEvento',
+                                      'importacion__confirmada')
+             .annotate(n=Count('id')).order_by('-evento__fechaEvento', 'evento__nombreEvento'))
+    eventos = {}
+    for f in filas:
+        e = eventos.setdefault(f['evento_id'], {'pk': f['evento_id'], 'nombre': f['evento__nombreEvento'],
+                                                'fecha': f['evento__fechaEvento'], 'sin_confirmar': False, 'n': 0})
+        e['n'] += f['n']
+        e['sin_confirmar'] |= not f['importacion__confirmada']
+    eventos = list(eventos.values())
+    pk = int(request.GET['evento']) if request.GET.get('evento', '').isdigit() else None
+    elegido = next((e for e in eventos if e['pk'] == pk), None) or next(iter(eventos), None)
+    vista = 'categoria' if request.GET.get('vista') == 'categoria' else 'general'
+    modalidad, buscar = request.GET.get('modalidad', ''), request.GET.get('q', '').strip()
+    secciones, modalidades, borradores = [], [], []
+    if elegido:
+        qs = Resultado.objects.filter(evento_id=elegido['pk']).select_related('persona', 'importacion')
+        todos = list(qs)
+        # si una modalidad está en un archivo confirmado y en otro nuevo sin confirmar, se muestra el más nuevo
+        ultimo = {}
+        for r in todos:
+            if r.modalidad not in ultimo or r.importacion.creado > ultimo[r.modalidad].creado:
+                ultimo[r.modalidad] = r.importacion
+        todos = [r for r in todos if r.importacion_id == ultimo[r.modalidad].pk]
+        borradores = sorted({r.importacion for r in todos if not r.importacion.confirmada}, key=lambda i: i.pk)
+        modalidades = sorted(ultimo)
         if modalidad:
-            qs = qs.filter(modalidad=modalidad)
+            todos = [r for r in todos if r.modalidad == modalidad]
         if buscar:
-            qs = qs.filter(Q(nombre__icontains=buscar) | Q(dorsal=buscar) | Q(persona__dni=buscar))
-        resultados = list(qs)
+            b = buscar.lower()
+            todos = [r for r in todos if b in r.nombre.lower() or r.dorsal == buscar
+                     or (r.persona_id and r.persona.dni == buscar)]
+        orden_sexo = {'F': 0, 'M': 1}
+        for r in todos:
+            r.sexo_letra = _sexo(r)
+        if vista == 'categoria':
+            clave = lambda r: (r.modalidad, orden_sexo.get(r.sexo_letra, 2), r.categoria,
+                               _num(r.posicion_categoria), r.tiempo or timedelta.max, r.nombre)
+            grupo = lambda r: (r.modalidad, r.sexo_letra, r.categoria)
+        else:
+            clave = lambda r: (r.modalidad, orden_sexo.get(r.sexo_letra, 2), _num(r.posicion_sexo),
+                               r.tiempo or timedelta.max, r.nombre)
+            grupo = lambda r: (r.modalidad, r.sexo_letra, '')
+        for r in sorted(todos, key=clave):
+            g = grupo(r)
+            if not secciones or secciones[-1]['clave'] != g:
+                sexo = {'F': 'Mujeres', 'M': 'Varones'}.get(g[1], 'Sin sexo')
+                secciones.append({'clave': g, 'titulo': ' · '.join(x for x in (g[0], sexo, g[2]) if x), 'filas': []})
+            secciones[-1]['filas'].append(r)
     return render(request, 'inscripcion/resultados/carreras.html', {
-        'importaciones': importaciones, 'elegida': elegida, 'resultados': resultados,
+        'eventos': eventos, 'elegido': elegido, 'vista': vista, 'secciones': secciones, 'borradores': borradores,
         'modalidades': modalidades, 'modalidad': modalidad, 'buscar': buscar})

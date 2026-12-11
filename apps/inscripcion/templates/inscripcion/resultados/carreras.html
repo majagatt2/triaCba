@@ -1,18 +1,24 @@
 {% extends "base/index2.html" %}
 {% block content %}
+<style>
+  .carreras-tabla th { white-space: nowrap; }
+  .carreras-tabla tr.seccion td { background: #1f2d3d; color: #fff; font-weight: 600; }
+  .carreras-vistas .btn { min-width: 170px; }
+</style>
 <div class="container-fluid py-3" style="max-width:1200px">
   <h2 class="mb-1"><i class="bi bi-stopwatch"></i> Carreras</h2>
   <p class="text-muted">Resultados cargados desde el cronometraje. Con <i class="bi bi-eye"></i> ves la pantalla “Mis carreras” tal como la ve ese atleta.</p>
 
-  {% if not importaciones %}
-    <div class="alert alert-info">Todavía no hay resultados cargados. Se cargan desde <a href="{% url 'lista_eventos' %}">Eventos</a>, con el botón <i class="bi bi-stopwatch"></i> de cada evento.</div>
+  {% if not eventos %}
+    <div class="alert alert-info">Todavía no hay resultados cargados. Se cargan desde <a href="{% url 'lista_eventos' %}">Eventos</a>, con el botón <i class="bi bi-stopwatch"></i> de cada evento (aparece desde el día de la carrera).</div>
   {% else %}
   <form method="get" class="d-flex flex-wrap gap-2 align-items-end mb-3">
+    <input type="hidden" name="vista" value="{{ vista }}">
     <div>
-      <label class="form-label mb-0 small">Carrera</label>
-      <select name="imp" class="form-select" onchange="this.form.modalidad.value='';this.form.submit()">
-        {% for i in importaciones %}
-        <option value="{{ i.pk }}" {% if i == elegida %}selected{% endif %}>{{ i.evento.fechaEvento|date:"d/m/Y" }} · {{ i.eventos_cubiertos|join:" + " }} ({{ i.archivo }}){% if not i.confirmada %} (sin confirmar){% endif %}</option>
+      <label class="form-label mb-0 small">Evento</label>
+      <select name="evento" class="form-select" onchange="this.form.modalidad.value='';this.form.submit()">
+        {% for e in eventos %}
+        <option value="{{ e.pk }}" {% if e.pk == elegido.pk %}selected{% endif %}>{{ e.fecha|date:"d/m/Y" }} · {{ e.nombre }}{% if e.sin_confirmar %} (sin confirmar){% endif %}</option>
         {% endfor %}
       </select>
     </div>
@@ -30,34 +36,42 @@
     <button class="btn btn-primary"><i class="bi bi-search"></i></button>
   </form>
 
-  <div class="d-flex flex-wrap gap-3 mb-2 small">
-    <span><b>{{ elegida.filas }}</b> filas en el archivo</span>
-    <span><b>{{ elegida.vinculados }}</b> vinculadas con inscriptos</span>
-    {% if elegida.confirmada %}<span class="text-success"><i class="bi bi-check-circle"></i> Confirmada: los atletas ya la ven</span>
-    {% else %}<a href="{% url 'resultados_revisar' elegida.pk %}" class="text-warning"><i class="bi bi-exclamation-triangle"></i> Sin confirmar: los atletas todavía no la ven. Revisar y confirmar</a>{% endif %}
+  <div class="btn-group carreras-vistas mb-3" role="group">
+    <a class="btn {% if vista == 'general' %}btn-dark{% else %}btn-outline-dark{% endif %}"
+       href="?evento={{ elegido.pk }}&vista=general&modalidad={{ modalidad|urlencode }}&q={{ buscar|urlencode }}"><i class="bi bi-list-ol"></i> Resultado general</a>
+    <a class="btn {% if vista == 'categoria' %}btn-dark{% else %}btn-outline-dark{% endif %}"
+       href="?evento={{ elegido.pk }}&vista=categoria&modalidad={{ modalidad|urlencode }}&q={{ buscar|urlencode }}"><i class="bi bi-diagram-3"></i> Por categorías</a>
   </div>
 
+  {% for b in borradores %}
+  <div class="alert alert-warning py-2"><i class="bi bi-exclamation-triangle"></i> Incluye resultados <b>sin confirmar</b> ({{ b.archivo }}): los atletas todavía no los ven.
+    <a href="{% url 'resultados_revisar' b.pk %}">Revisar y confirmar</a></div>
+  {% endfor %}
+
   <div style="overflow-x:auto">
-  <table class="table table-sm table-hover align-middle">
+  <table class="table table-sm table-hover align-middle carreras-tabla">
     <thead class="table-light"><tr>
-      <th>Pos.</th><th>Atleta</th>{% if elegida.eventos_cubiertos|length > 1 %}<th>Evento</th>{% endif %}<th>Dorsal</th><th>Modalidad</th><th>Categoría</th><th>Tiempo</th><th>Sexo</th><th>Cat.</th><th></th>
+      <th>Pos. Gral.</th><th>Atleta</th><th>Sexo</th><th>Dorsal</th><th>Categoría</th><th>Tiempo</th>
+      <th title="Posición entre los de su mismo sexo">Pos. sexo</th><th title="Posición en su categoría">Pos. cat.</th><th></th>
     </tr></thead>
     <tbody>
-    {% for r in resultados %}
+    {% for s in secciones %}
+      <tr class="seccion"><td colspan="9">{{ s.titulo }} <span class="fw-normal">({{ s.filas|length }})</span></td></tr>
+      {% for r in s.filas %}
       <tr>
-        <td><b>{{ r.posicion|default:"—" }}</b></td>
+        <td>{% if r.posicion %}{{ r.posicion }}°{% else %}—{% endif %}</td>
         <td>{{ r.nombre }}{% if not r.persona %} <span class="badge bg-secondary" title="No se encontró en los inscriptos">sin vincular</span>{% endif %}</td>
-        {% if elegida.eventos_cubiertos|length > 1 %}<td><small>{{ r.evento.nombreEvento }}</small></td>{% endif %}
+        <td>{{ r.sexo_letra }}</td>
         <td>{{ r.dorsal }}</td>
-        <td><small>{{ r.modalidad }}</small></td>
         <td><small>{{ r.categoria }}</small></td>
         <td><b>{{ r.tiempo_texto|default:"—" }}</b></td>
-        <td>{{ r.posicion_sexo|default:"" }}</td>
-        <td>{{ r.posicion_categoria|default:"" }}</td>
+        <td>{% if r.posicion_sexo %}<b>{{ r.posicion_sexo }}°</b>{% endif %}</td>
+        <td>{% if r.posicion_categoria %}<b>{{ r.posicion_categoria }}°</b>{% endif %}</td>
         <td class="text-nowrap">{% if r.persona %}<a href="{% url 'mis_carreras' %}?persona={{ r.persona_id }}" class="btn btn-sm btn-outline-primary" title="Ver “Mis carreras” como {{ r.persona.first_name }}"><i class="bi bi-eye"></i></a>{% endif %}</td>
       </tr>
+      {% endfor %}
     {% empty %}
-      <tr><td colspan="10" class="text-muted">Sin resultados para ese filtro.</td></tr>
+      <tr><td colspan="9" class="text-muted">Sin resultados para ese filtro.</td></tr>
     {% endfor %}
     </tbody>
   </table>

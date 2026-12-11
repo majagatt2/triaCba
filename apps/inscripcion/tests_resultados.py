@@ -159,9 +159,9 @@ class CronometrajeTests(TestCase):
         self.client.force_login(self.staff)
         r = self.client.get(reverse('carreras'))
         self.assertContains(r, 'Clementi Juan Igancio')
-        self.assertContains(r, 'Sin confirmar')
+        self.assertContains(r, 'sin confirmar')
         self.assertContains(r, f'?persona={self.juan.pk}')
-        self.assertContains(self.client.get(reverse('carreras'), {'imp': imp.pk, 'q': '999'}), 'Gomez Laura')
+        self.assertContains(self.client.get(reverse('carreras'), {'evento': self.evento.pk, 'q': '999'}), 'Gomez Laura')
         # vista previa: el staff ve la pantalla del atleta aunque no esté confirmada
         r = self.client.get(reverse('mis_carreras'), {'persona': self.juan.pk})
         self.assertContains(r, 'Vista previa')
@@ -223,13 +223,30 @@ class CronometrajeTests(TestCase):
         Eventos.objects.filter(pk=self.evento.pk).update(fechaEvento=date.today() + timedelta(days=2))
         self.assertNotContains(self.client.get(reverse('lista_eventos')), url)       # próximo
 
-    def test_carreras_nombra_todos_los_eventos_que_cubre_el_archivo(self):
+    def test_carreras_separa_eventos_y_ordena_general_y_por_categoria(self):
         otro = Eventos.objects.get(pk=self.evento.pk)
-        otro.pk, otro.nombreEvento = None, 'MTB Y POSTAS'
+        otro.pk, otro.nombreEvento = None, 'DUATLON'
         otro.save()
         Inscripcion.objects.filter(pk__in=[self.i_sol.pk, self.i_pedro.pk]).update(eventoRelacionado=otro)
-        res.preparar(self.evento, TXT, 'todo.racecheck', self.staff)
+        txt = TXT.replace('Masculino|Desconocido Fulano|TC00500|500|TRIATLON SPRINT|Varon 30/34|01:30:00.000|3|2|1|',
+                          'Masculino|Desconocido Fulano|TC00500|500|TRIATLON SPRINT|Varon 30/34|01:30:00.000|3|2|1|\n'
+                          'Femenino|Zeta Ana|TC00501|501|TRIATLON SPRINT|Mujer 30/34|01:25:00.000|4|2|2|')
+        res.preparar(self.evento, txt, 'todo.racecheck', self.staff)
+        # el no vinculado queda en el evento de su modalidad
+        self.assertEqual(Resultado.objects.get(nombre='Desconocido Fulano').evento, self.evento)
         self.client.force_login(self.staff)
         r = self.client.get(reverse('carreras'))
-        self.assertContains(r, 'EVENTO DE PRUEBA + MTB Y POSTAS (todo.racecheck)')
-        self.assertContains(r, '<th>Evento</th>', html=True)
+        self.assertEqual([e['nombre'] for e in r.context['eventos']], ['DUATLON', 'EVENTO DE PRUEBA'])
+        r = self.client.get(reverse('carreras'), {'evento': self.evento.pk})
+        self.assertContains(r, 'Pos. Gral.')
+        orden = [(s['titulo'], [f.nombre for f in s['filas']]) for s in r.context['secciones']]
+        self.assertEqual(orden, [
+            ('TRIATLON SPRINT · Mujeres', ['Gomez Laura', 'Zeta Ana']),
+            ('TRIATLON SPRINT · Varones', ['Clementi Juan Igancio', 'Desconocido Fulano'])])
+        self.assertEqual(r.context['secciones'][0]['filas'][0].sexo_letra, 'F')
+        r = self.client.get(reverse('carreras'), {'evento': self.evento.pk, 'vista': 'categoria'})
+        self.assertEqual([s['titulo'] for s in r.context['secciones']], [
+            'TRIATLON SPRINT · Mujeres · Mujer 30/34', 'TRIATLON SPRINT · Varones · Varon 30/34',
+            'TRIATLON SPRINT · Varones · Varon 45/49'])
+        r = self.client.get(reverse('carreras'), {'evento': otro.pk})
+        self.assertEqual([f.nombre for s in r.context['secciones'] for f in s['filas']], ['Vargas Sol / Diaz Pedro'] * 2)
