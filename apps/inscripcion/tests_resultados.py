@@ -190,3 +190,35 @@ class CronometrajeTests(TestCase):
         self.assertContains(r, 'una sola vez')
         self.client.force_login(self.sol)
         self.assertContains(self.client.get(reverse('mis_carreras')), 'MTB Y POSTAS')
+
+    def test_un_archivo_por_evento_se_suman_y_uno_nuevo_reemplaza_solo_sus_modalidades(self):
+        otro = Eventos.objects.get(pk=self.evento.pk)
+        otro.pk, otro.nombreEvento = None, 'MTB Y POSTAS'
+        otro.save()
+        Inscripcion.objects.filter(pk__in=[self.i_sol.pk, self.i_pedro.pk]).update(eventoRelacionado=otro)
+        sprint, posta = TXT.split('\n\n')
+        posta = '1|Triatlon Prueba 14 Nov\n' + posta
+        a = res.preparar(self.evento, sprint, 'sprint.racecheck', self.staff)
+        b = res.preparar(otro, posta, 'posta.racecheck', self.staff)        # no borra el borrador del sprint
+        self.assertEqual(ImportacionResultados.objects.count(), 2)
+        self.assertNotIn(self.i_sol, list(res.revision(a)['no_corrieron']))  # la posta no es "no corrió" del sprint
+        res.confirmar(a)
+        res.confirmar(b)
+        self.assertEqual(Resultado.objects.filter(importacion__confirmada=True).count(), 5)
+        # el sprint corregido reemplaza solo al sprint; la posta sigue
+        c = res.preparar(self.evento, sprint.replace('01:14:59.027', '01:14:58.000'), 'sprint2.racecheck', self.staff)
+        res.confirmar(c)
+        self.assertFalse(ImportacionResultados.objects.filter(pk=a.pk).exists())
+        self.assertEqual(Resultado.objects.get(persona=self.juan).tiempo_texto, '01:14:58.000')
+        self.assertEqual(Resultado.objects.filter(importacion=b).count(), 2)
+        self.client.force_login(self.staff)
+        r = self.client.get(reverse('resultados_evento', args=[otro.pk]))
+        self.assertContains(r, 'sprint2.racecheck')
+        self.assertContains(r, 'posta.racecheck')
+
+    def test_reloj_de_resultados_solo_desde_el_dia_del_evento(self):
+        self.client.force_login(self.staff)
+        url = reverse('resultados_evento', args=[self.evento.pk])
+        self.assertContains(self.client.get(reverse('lista_eventos')), url)          # ya se corrió
+        Eventos.objects.filter(pk=self.evento.pk).update(fechaEvento=date.today() + timedelta(days=2))
+        self.assertNotContains(self.client.get(reverse('lista_eventos')), url)       # próximo

@@ -72,12 +72,14 @@ def resultados_evento(request, pk):
             except ValueError as e:
                 messages.error(request, str(e))
     del_dia = res.importaciones_del_dia(evento)
-    vigente = del_dia.filter(confirmada=True).first()
-    borrador = del_dia.filter(confirmada=False).first()
+    vigentes = list(del_dia.filter(confirmada=True).order_by('creado'))
+    borradores = list(del_dia.filter(confirmada=False).order_by('creado'))
     otros = [e for e in res.eventos_del_dia(evento) if e.pk != evento.pk]
+    resultados = list(Resultado.objects.filter(importacion__in=vigentes).select_related('persona')
+                      .order_by('modalidad', 'posicion', 'nombre'))
     return render(request, 'inscripcion/resultados/evento.html',
-                  {'evento': evento, 'vigente': vigente, 'borrador': borrador, 'otros_del_dia': otros,
-                   'resultados': vigente.resultados.select_related('persona') if vigente else []})
+                  {'evento': evento, 'vigentes': vigentes, 'borradores': borradores, 'otros_del_dia': otros,
+                   'resultados': resultados, 'vinculados': sum(1 for r in resultados if r.persona_id)})
 
 
 @_solo_staff

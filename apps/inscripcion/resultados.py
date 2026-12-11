@@ -33,7 +33,12 @@ def preparar(evento, texto, nombre_archivo='', usuario=None, proveedor='timecont
     if not filas:
         raise ValueError('El archivo no tiene resultados que se puedan leer. ¿Es el TXT de resultados de la carrera?')
     del_dia = eventos_del_dia(evento)
-    ImportacionResultados.objects.filter(evento__in=del_dia, confirmada=False).delete()
+    # un borrador anterior se descarta solo si trae alguna de las mismas modalidades (si Andrés manda un archivo
+    # por evento, se pueden leer los dos antes de confirmar)
+    nuevas = {_mod(f.get('modalidad')) for f in filas}
+    for viejo in ImportacionResultados.objects.filter(evento__in=del_dia, confirmada=False):
+        if nuevas & _modalidades(viejo):
+            viejo.delete()
     imp = ImportacionResultados.objects.create(evento=evento, proveedor=proveedor, archivo=nombre_archivo[:200],
                                                titulo=titulo[:200], creado_por=usuario, filas=len(filas))
     inscripciones = list(Inscripcion.objects.filter(eventoRelacionado__in=del_dia)
@@ -60,10 +65,24 @@ def preparar(evento, texto, nombre_archivo='', usuario=None, proveedor='timecont
     return imp
 
 
+def _mod(m):
+    return ' '.join((m or '').upper().split())
+
+
+def _modalidades(imp):
+    return {_mod(m) for m in imp.resultados.values_list('modalidad', flat=True).distinct()}
+
+
 @transaction.atomic
 def confirmar(imp):
-    """La importación pasa a ser la vigente del evento (reemplaza a la anterior confirmada)."""
-    importaciones_del_dia(imp.evento).exclude(pk=imp.pk).delete()
+    """La importación pasa a ser la vigente para las modalidades que trae: si el día ya tenía resultados de esas
+    modalidades, se reemplazan; las demás modalidades (otro archivo del mismo día) quedan como estaban."""
+    nuevas = _modalidades(imp)
+    for otra in importaciones_del_dia(imp.evento).exclude(pk=imp.pk):
+        viejos = [r.pk for r in otra.resultados.only('pk', 'modalidad') if _mod(r.modalidad) in nuevas]
+        Resultado.objects.filter(pk__in=viejos).delete()
+        if not otra.resultados.exists():
+            otra.delete()
     imp.confirmada = True
     imp.save(update_fields=['confirmada'])
 
@@ -83,7 +102,9 @@ def revision(imp):
         if (r.dorsal and str(i.numero or '') != r.dorsal) or (chip_archivo and chip_portal != chip_archivo):
             cambios.append((r, i))
     con_resultado = {r.inscripcion_id for r in resultados if r.inscripcion_id}
-    no_corrieron = (Inscripcion.objects.filter(eventoRelacionado__in=eventos_del_dia(imp.evento), confirm_pago=True)
+    # "no corrieron": solo de los eventos que cubre este archivo (si Andrés manda uno por evento, el otro no cuenta)
+    eventos_archivo = {r.evento_id for r in resultados if r.inscripcion_id} or {imp.evento_id}
+    no_corrieron = (Inscripcion.objects.filter(eventoRelacionado__in=eventos_archivo, confirm_pago=True)
                     .exclude(pk__in=con_resultado).select_related('persona').order_by('persona__last_name'))
     return {
         'resultados': resultados, 'sin_vincular': sin_vincular, 'a_revisar': a_revisar, 'cambios': cambios,

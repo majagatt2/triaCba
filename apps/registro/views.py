@@ -621,6 +621,7 @@ class EventosList(ListView):
             filas.append({
                 'evento': e,
                 'proximo': e.fechaEvento >= hoy,
+                'corrido': e.fechaEvento <= hoy,      # desde el dia del evento: ya se pueden cargar resultados
                 'total': c['total'],
                 'aprobados': c['confirmados'],
                 'pendientes': c['total'] - c['confirmados'],

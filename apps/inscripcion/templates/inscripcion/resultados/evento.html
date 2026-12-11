@@ -19,7 +19,8 @@
       <input type="file" name="archivo" accept=".racecheck,.txt,text/plain" class="form-control" style="max-width:420px" required>
       <button class="btn btn-primary"><i class="bi bi-search"></i> Leer y revisar</button>
     </form>
-    {% if borrador %}<p class="mt-2 mb-0"><a href="{% url 'resultados_revisar' borrador.pk %}">Hay un archivo leído sin confirmar ({{ borrador.archivo }}): revisarlo</a></p>{% endif %}
+    {% for b in borradores %}<p class="mt-2 mb-0"><a href="{% url 'resultados_revisar' b.pk %}"><i class="bi bi-exclamation-triangle"></i> Archivo leído sin confirmar ({{ b.archivo }}): revisarlo</a></p>{% endfor %}
+    <p class="text-muted mt-2 mb-0" style="font-size:.85rem">Un archivo nuevo reemplaza solo las modalidades que trae. Si Andrés manda un archivo por evento, subí cada uno y confirmalos: se suman.</p>
   </div>
 
   <div class="card p-3 mb-3">
@@ -28,8 +29,8 @@
     <a class="btn btn-outline-success" href="{% url 'exportar_timecontrol' evento.pk %}"><i class="bi bi-download"></i> Descargar Excel</a>
   </div>
 
-  {% if vigente %}
-  <h5>Resultados cargados <small class="text-muted">({{ vigente.vinculados }} vinculados de {{ vigente.filas }} filas · {{ vigente.creado|date:"d/m/Y H:i" }})</small></h5>
+  {% if resultados %}
+  <h5>Resultados cargados del día <small class="text-muted">({{ vinculados }} vinculados de {{ resultados|length }} · {% for v in vigentes %}{{ v.archivo }}{% if not forloop.last %}, {% endif %}{% endfor %})</small></h5>
   <div class="table-responsive">
     <table class="table table-sm align-middle">
       <thead><tr><th>Modalidad</th><th>Pos.</th><th>Nombre (archivo)</th><th>Atleta vinculado</th><th>Dorsal</th><th>Tiempo</th><th>Sexo</th><th>Cat.</th></tr></thead>
