@@ -131,3 +131,39 @@ def totales(importaciones):
                  .values('importacion_id', *campos).annotate(n=Count('posicion', distinct=True)))
         tot[clave] = {(f['importacion_id'],) + tuple(f[c] for c in campos): f['n'] for f in filas}
     return tot
+
+
+def temporada_atleta(persona, evento):
+    """Las fechas de la temporada del evento anteriores a él, y si el atleta corrió cada una.
+    Corrió = tiene resultado cargado en algún evento de esa fecha o, si todavía no hay resultados, fue acreditado.
+    Los eventos del mismo día (ej. triatlón y duatlón) son una sola fecha."""
+    if not (evento.temporada or '').strip() or not evento.fechaEvento:
+        return None
+    eventos = list(Eventos.objects.filter(temporada=evento.temporada, fechaEvento__lt=evento.fechaEvento)
+                   .select_related('tipo').order_by('fechaEvento', 'nombreEvento'))
+    if not eventos:
+        return {'temporada': evento.temporada, 'fechas': [], 'corridas': 0}
+    resultados = {}
+    for r in (Resultado.objects.filter(persona=persona, evento__in=eventos)
+              .order_by('importacion__confirmada')):            # si hay dos, gana el confirmado
+        resultados[r.evento_id] = r
+    acreditadas = {i.eventoRelacionado_id: i for i in Inscripcion.objects.filter(
+        persona=persona, eventoRelacionado__in=eventos, acreditacion=True)}
+    con_resultados = set(Resultado.objects.filter(evento__in=eventos).values_list('evento_id', flat=True))
+    fechas = []
+    for e in eventos:
+        if not fechas or fechas[-1]['fecha'] != e.fechaEvento:
+            fechas.append({'fecha': e.fechaEvento, 'eventos': [], 'corrio': False, 'detalle': None})
+        f = fechas[-1]
+        f['eventos'].append(e)
+        r, insc = resultados.get(e.pk), acreditadas.get(e.pk)
+        if r or (insc and e.pk not in con_resultados):
+            f['corrio'] = True
+            f['detalle'] = {'evento': e, 'resultado': r, 'inscripcion': insc,
+                            'modalidad': r.modalidad if r else insc.modalidad}
+        elif insc and not f['detalle']:
+            f['detalle'] = {'evento': e, 'resultado': None, 'inscripcion': insc, 'modalidad': insc.modalidad,
+                            'sin_llegada': True}       # acreditado pero no figura en los resultados
+    for f in fechas:
+        f['nombre'] = ' / '.join(str(e.tipo) for e in f['eventos'])
+    return {'temporada': evento.temporada, 'fechas': fechas, 'corridas': sum(f['corrio'] for f in fechas)}

@@ -111,3 +111,26 @@
   .acr-form > div { flex: 1 1 45%; }
   .acr-resultados .ocultar-cel { display: none; }
 }
+
+/* Temporada del atleta: qué fechas corrió */
+.acr-temporada { margin: 12px 0 4px; border: 1px solid #E3E6EA; border-radius: 12px; background: #FAFBFC; }
+.acr-temporada summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 12px; }
+.acr-temporada summary::-webkit-details-marker { display: none; }
+.acr-temp-titulo { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--gris); font-weight: 700; }
+.acr-temp-cuenta { font-size: .98rem; }
+.acr-temp-cuenta b { font-size: 1.15rem; }
+.acr-temp-puntos { display: inline-flex; gap: 5px; align-items: center; }
+.acr-punto { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; border-radius: 13px; padding: 0 6px;
+  background: #ECEEF1; color: #8A9099; font-weight: 800; font-size: .85rem; }
+.acr-punto.si { background: #1E8E3E; color: #fff; }
+.acr-punto.medio { background: #F6C343; color: #5B4300; }
+.acr-punto.hoy { background: transparent; border: 2px dashed #1F2D3D; color: #1F2D3D; font-size: .7rem; }
+.acr-temp-ver { margin-left: auto; font-size: .8rem; color: #2B6CB0; text-decoration: underline; }
+.acr-temporada[open] .acr-temp-ver { display: none; }
+.acr-temp-lista { list-style: none; margin: 0; padding: 0 12px 10px; }
+.acr-temp-lista li { display: grid; grid-template-columns: 46px 1fr auto; gap: 8px; align-items: baseline; padding: 7px 0; border-top: 1px solid #ECEEF1; }
+.acr-temp-lista li .d { font-weight: 700; }
+.acr-temp-lista li .n small { display: block; color: var(--gris); font-size: .78rem; }
+.acr-temp-lista li .r { font-size: .85rem; text-align: right; }
+.acr-temp-lista li.si .r { color: #1E5B22; font-weight: 700; }
+.acr-temp-lista li.no { color: #8A9099; }

@@ -22,6 +22,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from urllib.parse import urlencode
+from apps.inscripcion.resultados import temporada_atleta
 
 from apps.inscripcion.models import Eventos, Inscripcion, hoy_cordoba
 
@@ -75,6 +76,7 @@ def ficha(inscripcion):
                             if _archivo_cargado(inscripcion.comprobPago, 'media/pagos/sin_costo.jpg') else ''),
         'alertas': alertas,
         'acreditado_en': acreditado_en,
+        'temporada': temporada_atleta(p, inscripcion.eventoRelacionado),
     }
 
 

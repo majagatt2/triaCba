@@ -1,7 +1,7 @@
 {% extends "base/index3.html" %}
-{% load static %}
+{% load static estaticos %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'inscripcion/css/acreditacion.css' %}">
+<link rel="stylesheet" href="{% static 'inscripcion/css/acreditacion.css' %}?v={% version_estaticos %}">
 <div class="acr">
 
   <div class="acr-card">
@@ -137,6 +137,32 @@
       <div><small>Obra social</small><span>{{ i.obra_social|default:"—" }}</span></div>
       <div><small>Teléfono</small><span>{{ p.telefono|default:"—" }}</span></div>
     </div>
+
+    {% with t=ficha.temporada %}{% if t %}
+    <details class="acr-temporada">
+      <summary>
+        <span class="acr-temp-titulo">Temporada {{ t.temporada }}</span>
+        <span class="acr-temp-cuenta">{% if t.fechas %}<b>{{ t.corridas }}</b> de {{ t.fechas|length }} fecha{{ t.fechas|length|pluralize }} corrida{{ t.fechas|length|pluralize }}{% else %}Es su primera fecha de la temporada{% endif %}</span>
+        <span class="acr-temp-puntos">
+          {% for f in t.fechas %}<span class="acr-punto{% if f.corrio %} si{% elif f.detalle.sin_llegada %} medio{% endif %}" title="{{ f.fecha|date:'d/m' }} · {{ f.nombre }}{% if f.corrio %} · corrió{% else %} · no corrió{% endif %}">{% if f.corrio %}✔{% elif f.detalle.sin_llegada %}!{% else %}·{% endif %}</span>{% endfor %}
+          <span class="acr-punto hoy" title="Hoy">HOY</span>
+        </span>
+        <span class="acr-temp-ver">ver</span>
+      </summary>
+      <ul class="acr-temp-lista">
+        {% for f in t.fechas %}
+        <li class="{% if f.corrio %}si{% else %}no{% endif %}">
+          <span class="d">{{ f.fecha|date:"d/m" }}</span>
+          <span class="n">{{ f.nombre }}{% if f.detalle %}<small>{{ f.detalle.evento.nombreEvento }} · {{ f.detalle.modalidad }}</small>{% endif %}</span>
+          <span class="r">{% if f.detalle.resultado %}{{ f.detalle.resultado.tiempo_texto|default:"" }}{% if f.detalle.resultado.posicion %} · {{ f.detalle.resultado.posicion }}°{% endif %}
+            {% elif f.corrio %}corrió (acreditado)
+            {% elif f.detalle.sin_llegada %}acreditado, sin llegada
+            {% else %}no corrió{% endif %}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endif %}{% endwith %}
 
     <div class="acr-controles">
       <span class="acr-tag {% if ficha.pago_ok %}si{% else %}no{% endif %}">Inscripción {% if ficha.pago_ok %}aprobada ✔{% else %}NO aprobada ✘{% endif %}</span>

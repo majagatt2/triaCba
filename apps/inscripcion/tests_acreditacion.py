@@ -157,3 +157,64 @@ class AcreditacionTests(TestCase):
         self.client.post(self.url(), {'inscripcion': self.insc_otro.pk, 'accion': 'aprobar'})
         self.insc_otro.refresh_from_db()
         self.assertTrue(self.insc_otro.confirm_pago and self.insc_otro.control_pago)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False,
+                   STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage')
+class TemporadaEnAcreditacionTests(TestCase):
+    """En la ficha de acreditación se ve qué fechas de la temporada corrió el atleta."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.inscripcion import resultados as res
+        call_command('datos_prueba', verbosity=0)
+        hoy = Eventos.objects.get(nombreEvento='EVENTO DE PRUEBA')
+        hoy.fechaEvento, hoy.temporada = date.today(), '2026 / 2027'
+        hoy.save()
+        cls.hoy = hoy
+
+        def evento(nombre, dias, temporada='2026 / 2027'):
+            e = Eventos.objects.get(pk=hoy.pk)
+            e.pk, e.nombreEvento, e.fechaEvento, e.temporada = None, nombre, date.today() - timedelta(days=dias), temporada
+            e.save()
+            return e
+        cls.cross = evento('CROSS', 50)
+        cls.f1_tria, cls.f1_dua = evento('FECHA 1 TRIA', 25), evento('FECHA 1 DUA', 25)
+        cls.otra_temporada = evento('VIEJO', 400, '2025 / 2026')
+        cls.atleta = Persona.objects.get(cuil='20123456786')
+        cls.atleta.last_name, cls.atleta.first_name = 'Gomez', 'Laura'
+        cls.atleta.save()
+        base = dict(persona=cls.atleta, modalidad='Sprint', distancia='Sprint', categoria='Elite', formaPago='1',
+                    montoDebeAbonar=1, fechaPago=date.today(), obra_social='-', confirm_pago=True)
+        cls.insc = Inscripcion.objects.create(eventoRelacionado=hoy, **base)
+        Inscripcion.objects.create(eventoRelacionado=cls.cross, acreditacion=True, **base)   # sin resultados cargados
+        Inscripcion.objects.create(eventoRelacionado=cls.f1_dua, acreditacion=True, **base)
+        Inscripcion.objects.create(eventoRelacionado=cls.otra_temporada, acreditacion=True, **base)
+        txt = ('1|F1\n;SEXO|NOMBRE|CHIP|DORSAL|MODALIDAD|CATEGORIA|TIEMPO|POSICION|POS.SEX.|POS.CAT.|RITMO\n'
+               'Femenino|Gomez Laura|TC1|1|DUATLON|Mujer|00:59:01.000|3|1|1|\n')
+        res.preparar(cls.f1_dua, txt, 'f1.txt')
+        cls.acreditador = Persona.objects.create_superuser(
+            cuil='20111111112', username='jefe', password='x', email='j@x.com', dni='9', domicilio='-', ciudad='-',
+            telefono='-', fechaNacimiento=date(1970, 1, 1))
+
+    def test_ficha_muestra_las_fechas_corridas_de_la_temporada(self):
+        self.client.force_login(self.acreditador)
+        r = self.client.get(reverse('acreditacion_evento', args=[self.hoy.pk]), {'id': self.insc.pk})
+        t = r.context['ficha']['temporada']
+        self.assertEqual(t['corridas'], 2)
+        self.assertEqual([f['fecha'] for f in t['fechas']], [self.cross.fechaEvento, self.f1_tria.fechaEvento])
+        self.assertEqual(t['fechas'][1]['detalle']['resultado'].tiempo_texto, '00:59:01.000')
+        self.assertContains(r, 'Temporada 2026 / 2027')
+        self.assertContains(r, '<b>2</b> de 2 fechas corridas', html=True)
+        self.assertContains(r, '00:59:01.000')
+        self.assertNotContains(r, 'VIEJO')
+
+    def test_acreditado_que_no_figura_en_resultados_no_cuenta(self):
+        from apps.inscripcion.models import Resultado
+        Resultado.objects.filter(persona=self.atleta).update(persona=None, inscripcion=None)
+        self.client.force_login(self.acreditador)
+        r = self.client.get(reverse('acreditacion_evento', args=[self.hoy.pk]), {'id': self.insc.pk})
+        t = r.context['ficha']['temporada']
+        self.assertEqual(t['corridas'], 1)
+        self.assertTrue(t['fechas'][1]['detalle']['sin_llegada'])
+        self.assertContains(r, 'acreditado, sin llegada')
