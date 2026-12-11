@@ -1,0 +1,55 @@
+{% extends "base/index2.html" %}
+{% block content %}
+<div class="container-fluid py-3" style="max-width:1100px">
+  <a href="{% url 'resultados_evento' imp.evento_id %}" class="text-decoration-none"><i class="bi bi-arrow-left"></i> Resultados del evento</a>
+  <h2 class="mt-2 mb-1">Revisar resultados · {{ imp.evento.nombreEvento }}</h2>
+  <p class="text-muted">Archivo: {{ imp.archivo }}{% if imp.titulo %} · "{{ imp.titulo }}"{% endif %}</p>
+
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-md-3"><div class="card p-3 text-center"><div class="fs-3 fw-bold">{{ imp.filas }}</div><div class="text-muted">filas en el archivo</div></div></div>
+    <div class="col-6 col-md-3"><div class="card p-3 text-center"><div class="fs-3 fw-bold text-success">{{ imp.vinculados }}</div><div class="text-muted">vinculados a atletas</div></div></div>
+    <div class="col-6 col-md-3"><div class="card p-3 text-center"><div class="fs-3 fw-bold {% if sin_vincular %}text-danger{% endif %}">{{ sin_vincular|length }}</div><div class="text-muted">sin vincular</div></div></div>
+    <div class="col-6 col-md-3"><div class="card p-3 text-center"><div class="fs-3 fw-bold">{{ no_corrieron|length }}</div><div class="text-muted">aprobados sin resultado</div></div></div>
+  </div>
+
+  {% if not imp.confirmada %}
+  <form method="post" class="d-flex gap-2 mb-4">{% csrf_token %}
+    <button name="confirmar" class="btn btn-success"><i class="bi bi-check2-circle"></i> Confirmar y publicar en "Mis carreras"</button>
+    <button name="descartar" class="btn btn-outline-secondary">Descartar</button>
+  </form>
+  {% else %}<div class="alert alert-success">Estos resultados ya están confirmados.</div>{% endif %}
+
+  {% if sin_vincular %}
+  <h5 class="text-danger">Sin vincular ({{ sin_vincular|length }})</h5>
+  <p class="text-muted" style="font-size:.9rem">No se encontró una inscripción con ese nombre. Se guardan igual, y se pueden vincular a mano desde el Admin (Resultados).</p>
+  <table class="table table-sm"><thead><tr><th>Nombre</th><th>Dorsal</th><th>Chip</th><th>Modalidad</th><th>Tiempo</th></tr></thead><tbody>
+  {% for r in sin_vincular %}<tr><td>{{ r.nombre }}</td><td>{{ r.dorsal }}</td><td>{{ r.chip }}</td><td>{{ r.modalidad }}</td><td>{{ r.tiempo_texto }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% endif %}
+
+  {% if a_revisar %}
+  <h5 class="text-warning">Vinculados solo por dorsal y chip ({{ a_revisar|length }})</h5>
+  <p class="text-muted" style="font-size:.9rem">El nombre no coincide bien: revisá que sea la misma persona.</p>
+  <table class="table table-sm"><thead><tr><th>Nombre en el archivo</th><th>Inscripción vinculada</th><th>Dorsal</th></tr></thead><tbody>
+  {% for r in a_revisar %}<tr><td>{{ r.nombre }}</td><td>{{ r.inscripcion.persona.last_name|title }} {{ r.inscripcion.persona.first_name|title }}</td><td>{{ r.dorsal }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% endif %}
+
+  {% if cambios %}
+  <h5>Dorsal o chip distintos a la acreditación ({{ cambios|length }})</h5>
+  <p class="text-muted" style="font-size:.9rem">Se guarda lo que informa Time Control (el resultado oficial).</p>
+  <table class="table table-sm"><thead><tr><th>Atleta</th><th>Dorsal acreditación → archivo</th><th>Chip acreditación → archivo</th></tr></thead><tbody>
+  {% for r, i in cambios %}<tr><td>{{ i.persona.last_name|title }} {{ i.persona.first_name|title }}</td><td>{{ i.numero|default:"—" }} → <b>{{ r.dorsal|default:"—" }}</b></td><td>{{ i.numero_chip|default:"—" }} → <b>{{ r.chip|default:"—" }}</b></td></tr>{% endfor %}
+  </tbody></table>
+  {% endif %}
+
+  {% if no_corrieron %}
+  <h5>Aprobados que no figuran en los resultados ({{ no_corrieron|length }})</h5>
+  <p class="text-muted" style="font-size:.9rem">Se inscribieron pero no tienen tiempo: no largaron, abandonaron o no figuran en el archivo.</p>
+  <p style="font-size:.9rem">{% for i in no_corrieron %}{{ i.persona.last_name|title }} {{ i.persona.first_name|title }}{% if i.numero %} ({{ i.numero }}){% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+  {% endif %}
+
+  <h5 class="mt-4">Por modalidad</h5>
+  <p>{% for m, n in por_modalidad %}<span class="badge bg-light text-dark border me-1">{{ m }}: {{ n }}</span>{% endfor %}</p>
+</div>
+{% endblock %}

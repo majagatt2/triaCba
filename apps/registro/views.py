@@ -576,8 +576,17 @@ class InscriptosPublicoList(ListView):
                 .select_related('persona', 'eventoRelacionado__tipo'))
     template_name = 'administrador/lista_inscriptos_publico.html'
 
+    def dispatch(self, request, *args, **kwargs):
+        # Andres (Time Control) entra con el link que lleva la clave; el staff entra con su usuario
+        from apps.inscripcion.views_resultados import clave_ok
+        if not clave_ok(request):
+            from django.http import Http404
+            raise Http404
+        return super().dispatch(request, *args, **kwargs)
+
     def get_context_data(self, **kwargs):
         context = super(InscriptosPublicoList, self).get_context_data(**kwargs)
+        context['clave'] = self.request.GET.get('clave', '')
 
 
         context['eventos'] = Eventos.objects.filter(publicar=True, seguro = True, time_control = True)

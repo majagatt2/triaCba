@@ -1,0 +1,46 @@
+{% extends "base/index3.html" %}
+{% block content %}
+<div class="historico">
+  <div class="historico-cabecera">
+    <div>
+      <h2>Mis carreras</h2>
+      <p>Las carreras que corriste, con tu tiempo y tus posiciones según el cronometraje oficial.</p>
+    </div>
+    <div class="historico-botones">
+      <a class="btn btn-outline-primary" href="{% url 'mis_inscripciones' %}"><i class="bi bi-trophy"></i> Mis inscripciones</a>
+    </div>
+  </div>
+
+  {% if resultados %}
+  <div class="historico-tabla">
+    <table class="table align-middle">
+      <thead>
+        <tr><th>Carrera</th><th>Modalidad</th><th>Tiempo</th><th>General</th><th>Sexo</th><th>Categoría</th></tr>
+      </thead>
+      <tbody>
+      {% for r in resultados %}
+        <tr>
+          <td data-titulo="Carrera"><div>
+            <b>{{ r.evento.nombreEvento }}</b>
+            <small class="d-block text-muted">{{ r.evento.fechaEvento|date:"d/m/Y" }}{% if r.dorsal %} · Nº {{ r.dorsal }}{% endif %}</small>
+          </div></td>
+          <td data-titulo="Modalidad"><div>{{ r.modalidad }}{% if "/" in r.nombre %}<small class="d-block text-muted">{{ r.nombre }}</small>{% endif %}</div></td>
+          <td data-titulo="Tiempo"><div><b class="carrera-tiempo">{{ r.tiempo_texto|default:"—" }}</b>{% if r.ritmo %}<small class="d-block text-muted">{{ r.ritmo }}</small>{% endif %}</div></td>
+          <td data-titulo="General">{% if r.posicion %}<b>{{ r.posicion }}°</b>{% if r.de_total %} <span class="text-muted">de {{ r.de_total }}</span>{% endif %}{% else %}—{% endif %}</td>
+          <td data-titulo="Sexo">{% if r.posicion_sexo %}<b>{{ r.posicion_sexo }}°</b>{% if r.de_sexo %} <span class="text-muted">de {{ r.de_sexo }}</span>{% endif %}{% else %}—{% endif %}</td>
+          <td data-titulo="Categoría"><div>{% if r.posicion_categoria %}<b>{{ r.posicion_categoria }}°</b>{% if r.de_categoria %} <span class="text-muted">de {{ r.de_categoria }}</span>{% endif %}{% if r.posicion_categoria <= 3 %} <i class="bi bi-award-fill" style="color:#E0A800" title="Podio"></i>{% endif %}{% else %}—{% endif %}<small class="d-block text-muted">{{ r.categoria }}</small></div></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="alert alert-light text-center my-4">
+    <p class="mb-2">Todavía no hay resultados tuyos cargados.</p>
+    <p class="text-muted mb-0" style="font-size:.9rem">Después de cada carrera, cuando la Asociación carga los tiempos oficiales, aparecen acá.</p>
+  </div>
+  {% endif %}
+</div>
+<style>.carrera-tiempo { font-variant-numeric: tabular-nums; font-size: 1.05rem; }</style>
+{% include "socio/_estilos_historico.html" %}
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base/index2.html" %}
+{% block content %}
+<div class="container-fluid py-3" style="max-width:1100px">
+  <a href="{% url 'lista_eventos' %}" class="text-decoration-none"><i class="bi bi-arrow-left"></i> Eventos</a>
+  <h2 class="mt-2 mb-1">Resultados · {{ evento.nombreEvento }}</h2>
+  <p class="text-muted">{{ evento.fechaEvento|date:"d/m/Y" }} · {{ evento.lugar }}</p>
+
+  {% for m in messages %}<div class="alert alert-{% if m.tags == 'error' %}danger{% else %}{{ m.tags }}{% endif %}">{{ m }}</div>{% endfor %}
+
+  <div class="card p-3 mb-3">
+    <h5 class="mb-2"><i class="bi bi-upload"></i> Cargar resultados de la carrera</h5>
+    <p class="text-muted mb-2" style="font-size:.92rem">Subí el archivo de resultados que manda Time Control (el TXT, con extensión <code>.racecheck</code> o <code>.txt</code>).
+      Antes de guardar vas a ver cómo se vinculó cada resultado con los inscriptos. Si ya había resultados cargados, se reemplazan al confirmar.</p>
+    <form method="post" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-center" data-sin-control-archivos>
+      {% csrf_token %}
+      <input type="file" name="archivo" accept=".racecheck,.txt,text/plain" class="form-control" style="max-width:420px" required>
+      <button class="btn btn-primary"><i class="bi bi-search"></i> Leer y revisar</button>
+    </form>
+    {% if borrador %}<p class="mt-2 mb-0"><a href="{% url 'resultados_revisar' borrador.pk %}">Hay un archivo leído sin confirmar ({{ borrador.archivo }}): revisarlo</a></p>{% endif %}
+  </div>
+
+  <div class="card p-3 mb-3">
+    <h5 class="mb-2"><i class="bi bi-file-earmark-excel"></i> Excel para Time Control</h5>
+    <p class="text-muted mb-2" style="font-size:.92rem">Los atletas <b>acreditados</b>, con dorsal y chip, en el formato que Andrés sube a su sistema.</p>
+    <a class="btn btn-outline-success" href="{% url 'exportar_timecontrol' evento.pk %}"><i class="bi bi-download"></i> Descargar Excel</a>
+  </div>
+
+  {% if vigente %}
+  <h5>Resultados cargados <small class="text-muted">({{ vigente.vinculados }} vinculados de {{ vigente.filas }} filas · {{ vigente.creado|date:"d/m/Y H:i" }})</small></h5>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle">
+      <thead><tr><th>Modalidad</th><th>Pos.</th><th>Nombre (archivo)</th><th>Atleta vinculado</th><th>Dorsal</th><th>Tiempo</th><th>Sexo</th><th>Cat.</th></tr></thead>
+      <tbody>
+      {% for r in resultados %}
+        <tr{% if not r.persona %} class="table-warning"{% endif %}>
+          <td>{{ r.modalidad }}</td><td>{{ r.posicion|default:"" }}</td><td>{{ r.nombre }}</td>
+          <td>{% if r.persona %}{{ r.persona.last_name|title }} {{ r.persona.first_name|title }}{% else %}<span class="text-danger">Sin vincular</span>{% endif %}</td>
+          <td>{{ r.dorsal }}</td><td>{{ r.tiempo_texto }}</td><td>{{ r.posicion_sexo|default:"" }}</td><td>{{ r.posicion_categoria|default:"" }} <small class="text-muted">{{ r.categoria }}</small></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

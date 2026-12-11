@@ -69,6 +69,8 @@ SITIO_URL = os.environ.get('SITIO_URL', 'https://portal.triatloncordoba.org').rs
 # (~500 destinatarios/dia). Se deja margen para los mails de inscripcion, que salen por la misma cuenta.
 EMAILS_LIMITE_DIARIO = int(os.environ.get('EMAILS_LIMITE_DIARIO', 300))
 EMAILS_POR_TANDA = int(os.environ.get('EMAILS_POR_TANDA', 40))
+# clave del link de Andres (Time Control) para la lista de inscriptos y el Excel; vacia = solo staff
+TIME_CONTROL_CLAVE = os.environ.get('TIME_CONTROL_CLAVE', '')
 
 # Application definition
 

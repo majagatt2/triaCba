@@ -43,6 +43,7 @@
                     <a href="{% url 'lista_inscriptos_admin' c.id %}" class="btn btn-sm btn-primary" title="Ver inscriptos">Inscriptos</a>
                     {% if f.total %}<a href="{% url 'lista_inscriptos_admin' c.id %}?exportar=xlsx" class="btn btn-sm btn-outline-success" title="Exportar inscriptos a Excel"><i class="bi bi-file-earmark-excel"></i></a>{% endif %}
                     {% if f.proximo %}<a href="{% url 'acreditacion_evento' c.id %}" class="btn btn-sm btn-outline-primary" title="Acreditación"><i class="bi bi-person-check"></i></a>{% endif %}
+                    {% if f.total %}<a href="{% url 'resultados_evento' c.id %}" class="btn btn-sm btn-outline-dark" title="Time Control: Excel y resultados de la carrera"><i class="bi bi-stopwatch"></i></a>{% endif %}
                     <a href="{% url 'admin:inscripcion_eventos_change' c.id %}" class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener" title="Editar evento en el Admin"><i class="bi bi-pencil-square"></i></a>
                 </td>
                 <td>{% if c.estado %}Sí{% else %}<span style="color:red">No</span>{% endif %}</td>

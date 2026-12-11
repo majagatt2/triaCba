@@ -39,6 +39,7 @@
         </h3>
 
         <h3 style="color:red">{{evento}}</h3>
+        <p><a class="btn btn-success" href="{% url 'exportar_timecontrol' evento.pk %}{% if clave %}?clave={{ clave|urlencode }}{% endif %}"><i class="bi bi-file-earmark-excel"></i> Descargar Excel para Time Control (acreditados)</a></p>
 
         <div style="overflow-x:auto;">
         <table class = 'table table-borderless datatable'>

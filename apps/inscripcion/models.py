@@ -370,3 +370,65 @@ class Inscripcion(models.Model):
 
 
 
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Resultados de carrera (los tiempos que manda la empresa de cronometraje despues del evento)
+# ---------------------------------------------------------------------------------------------------------
+
+class ImportacionResultados(models.Model):
+    """Un archivo de resultados subido para un evento. Hasta que se confirma, los atletas no lo ven.
+    Si se sube otro archivo para el mismo evento y se confirma, reemplaza al anterior."""
+    evento = models.ForeignKey(Eventos, on_delete=models.CASCADE, related_name='importaciones_resultados')
+    proveedor = models.CharField('Empresa de cronometraje', max_length=40, default='timecontrol')
+    archivo = models.CharField('Archivo', max_length=200, blank=True)
+    titulo = models.CharField('Título en el archivo', max_length=200, blank=True)
+    creado = models.DateTimeField(auto_now_add=True)
+    creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name='+')
+    confirmada = models.BooleanField('Confirmada', default=False,
+                                     help_text='Solo los resultados confirmados se muestran a los atletas.')
+    filas = models.PositiveIntegerField(default=0)
+    vinculados = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['-creado']
+        verbose_name = 'Importación de resultados'
+        verbose_name_plural = 'Importaciones de resultados'
+
+    def __str__(self):
+        return f'{self.evento} · {self.creado:%d/%m/%Y %H:%M}{"" if self.confirmada else " (sin confirmar)"}'
+
+
+class Resultado(models.Model):
+    """El resultado de un atleta en una carrera, tal como lo informa la empresa de cronometraje.
+    Dorsal y chip son los del archivo (pueden diferir de los cargados en la acreditacion)."""
+    VINCULOS = [('nombre', 'Por nombre'), ('nombre_dorsal', 'Por nombre y dorsal/chip'),
+                ('dorsal', 'Solo por dorsal/chip (revisar)'), ('manual', 'A mano'), ('', 'Sin vincular')]
+    importacion = models.ForeignKey(ImportacionResultados, on_delete=models.CASCADE, related_name='resultados')
+    evento = models.ForeignKey(Eventos, on_delete=models.CASCADE, related_name='resultados')
+    inscripcion = models.ForeignKey('Inscripcion', null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name='resultados')
+    persona = models.ForeignKey(Persona, null=True, blank=True, on_delete=models.SET_NULL, related_name='resultados')
+    vinculo = models.CharField('Cómo se vinculó', max_length=20, choices=VINCULOS, blank=True)
+    # lo que dice el archivo
+    nombre = models.CharField(max_length=150)
+    sexo = models.CharField(max_length=20, blank=True)
+    dorsal = models.CharField(max_length=20, blank=True)
+    chip = models.CharField(max_length=30, blank=True)
+    modalidad = models.CharField(max_length=80, blank=True)
+    categoria = models.CharField(max_length=80, blank=True)
+    tiempo = models.DurationField(null=True, blank=True)
+    tiempo_texto = models.CharField(max_length=20, blank=True)
+    posicion = models.PositiveIntegerField('Posición general', null=True, blank=True)
+    posicion_sexo = models.PositiveIntegerField('Posición por sexo', null=True, blank=True)
+    posicion_categoria = models.PositiveIntegerField('Posición en la categoría', null=True, blank=True)
+    ritmo = models.CharField(max_length=30, blank=True)
+
+    class Meta:
+        ordering = ['modalidad', 'posicion']
+        verbose_name = 'Resultado'
+        verbose_name_plural = 'Resultados'
+
+    def __str__(self):
+        return f'{self.nombre} · {self.modalidad} · {self.tiempo_texto}'

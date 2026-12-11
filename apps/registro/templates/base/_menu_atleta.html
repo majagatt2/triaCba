@@ -51,6 +51,7 @@
     <li class="nav-heading">Eventos</li>
     <li class="nav-item m-naranja"><a class="nav-link collapsed" href="{% url 'eventos' %}"><i class="bi bi-calendar2-plus-fill"></i><span>Inscripción a eventos</span>{% if eventos_abiertos %}<span class="menu-aviso menu-aviso-info">{{ eventos_abiertos }} abierto{{ eventos_abiertos|pluralize }}</span>{% endif %}</a></li>
     <li class="nav-item m-naranja"><a class="nav-link collapsed" href="{% url 'mis_inscripciones' %}"><i class="bi bi-trophy-fill"></i><span>Mis inscripciones</span></a></li>
+    <li class="nav-item m-naranja"><a class="nav-link collapsed" href="{% url 'mis_carreras' %}"><i class="bi bi-stopwatch-fill"></i><span>Mis carreras</span></a></li>
 
     {% if sit_socio.alumno_escuela %}
     <li class="nav-heading">Escuela</li>

@@ -163,3 +163,30 @@ admin.site.register(EventoBici)
 admin.site.register(EventoCosto, EventoCostoAdmin)
 admin.site.register(EventoFormasPago, EventoFormasPagoAdmin)
 
+
+
+# ---- Resultados de carrera (cronometraje) ----
+from .models import ImportacionResultados, Resultado
+
+
+@admin.register(ImportacionResultados)
+class ImportacionResultadosAdmin(admin.ModelAdmin):
+    list_display = ('evento', 'creado', 'archivo', 'filas', 'vinculados', 'confirmada')
+    list_filter = ('confirmada',)
+    readonly_fields = ('evento', 'proveedor', 'archivo', 'titulo', 'creado', 'creado_por', 'filas', 'vinculados')
+
+
+@admin.register(Resultado)
+class ResultadoAdmin(admin.ModelAdmin):
+    """Para vincular a mano un resultado que no se encontró: elegir la inscripción (con la lupa) y guardar."""
+    list_display = ('nombre', 'evento', 'modalidad', 'posicion', 'tiempo_texto', 'persona', 'vinculo')
+    list_filter = ('vinculo', 'evento')
+    search_fields = ('nombre', 'dorsal', 'persona__last_name', 'persona__first_name', 'persona__dni')
+    raw_id_fields = ('inscripcion', 'persona')
+    readonly_fields = ('importacion', 'evento')
+
+    def save_model(self, request, obj, form, change):
+        if obj.inscripcion_id and (not obj.persona_id or 'inscripcion' in form.changed_data):
+            obj.persona_id = obj.inscripcion.persona_id
+            obj.vinculo = 'manual'
+        super().save_model(request, obj, form, change)
