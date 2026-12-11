@@ -1,6 +1,12 @@
 {% extends "base/index3.html" %}
 {% block content %}
 <div class="historico">
+  {% if vista_previa %}
+  <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span><i class="bi bi-eye"></i> Vista previa: así ve <b>{{ atleta.last_name }} {{ atleta.first_name }}</b> su pantalla “Mis carreras”. Incluye resultados todavía sin confirmar.</span>
+    <a href="javascript:history.back()" class="btn btn-sm btn-outline-dark">Volver a Carreras</a>
+  </div>
+  {% endif %}
   <div class="historico-cabecera">
     <div>
       <h2>Mis carreras</h2>

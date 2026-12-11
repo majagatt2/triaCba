@@ -38,6 +38,7 @@ urlpatterns = [
     path('resultados/evento/<int:pk>/', vr.resultados_evento, name='resultados_evento'),
     path('resultados/revisar/<int:pk>/', vr.resultados_revisar, name='resultados_revisar'),
     path('mis_carreras/', vr.mis_carreras, name='mis_carreras'),
+    path('carreras/', vr.carreras, name='carreras'),
 
 ]
 

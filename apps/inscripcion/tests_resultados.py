@@ -153,3 +153,20 @@ class CronometrajeTests(TestCase):
     def test_atleta_no_entra_a_las_pantallas_de_staff(self):
         self.client.force_login(self.juan)
         self.assertEqual(self.client.get(reverse('resultados_evento', args=[self.evento.pk])).status_code, 404)
+
+    def test_carreras_del_staff_y_vista_previa_del_atleta(self):
+        imp = res.preparar(self.evento, TXT, 'prueba.racecheck', self.staff)
+        self.client.force_login(self.staff)
+        r = self.client.get(reverse('carreras'))
+        self.assertContains(r, 'Clementi Juan Igancio')
+        self.assertContains(r, 'Sin confirmar')
+        self.assertContains(r, f'?persona={self.juan.pk}')
+        self.assertContains(self.client.get(reverse('carreras'), {'imp': imp.pk, 'q': '999'}), 'Gomez Laura')
+        # vista previa: el staff ve la pantalla del atleta aunque no esté confirmada
+        r = self.client.get(reverse('mis_carreras'), {'persona': self.juan.pk})
+        self.assertContains(r, 'Vista previa')
+        self.assertContains(r, '01:14:59.027')
+        # un atleta no puede espiar a otro con ?persona
+        self.client.force_login(self.laura)
+        self.assertNotContains(self.client.get(reverse('mis_carreras'), {'persona': self.juan.pk}), 'Vista previa')
+        self.assertEqual(self.client.get(reverse('carreras')).status_code, 404)

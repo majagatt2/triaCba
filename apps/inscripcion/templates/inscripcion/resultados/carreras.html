@@ -1,0 +1,66 @@
+{% extends "base/index2.html" %}
+{% block content %}
+<div class="container-fluid py-3" style="max-width:1200px">
+  <h2 class="mb-1"><i class="bi bi-stopwatch"></i> Carreras</h2>
+  <p class="text-muted">Resultados cargados desde el cronometraje. Con <i class="bi bi-eye"></i> ves la pantalla “Mis carreras” tal como la ve ese atleta.</p>
+
+  {% if not importaciones %}
+    <div class="alert alert-info">Todavía no hay resultados cargados. Se cargan desde <a href="{% url 'lista_eventos' %}">Eventos</a>, con el botón <i class="bi bi-stopwatch"></i> de cada evento.</div>
+  {% else %}
+  <form method="get" class="d-flex flex-wrap gap-2 align-items-end mb-3">
+    <div>
+      <label class="form-label mb-0 small">Carrera</label>
+      <select name="imp" class="form-select" onchange="this.form.modalidad.value='';this.form.submit()">
+        {% for i in importaciones %}
+        <option value="{{ i.pk }}" {% if i == elegida %}selected{% endif %}>{{ i.evento.fechaEvento|date:"d/m/Y" }} · {{ i.evento.nombreEvento }}{% if not i.confirmada %} (sin confirmar){% endif %}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label mb-0 small">Modalidad</label>
+      <select name="modalidad" class="form-select" onchange="this.form.submit()">
+        <option value="">Todas</option>
+        {% for m in modalidades %}<option {% if m == modalidad %}selected{% endif %}>{{ m }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label mb-0 small">Buscar</label>
+      <input name="q" value="{{ buscar }}" class="form-control" placeholder="Nombre, dorsal o DNI">
+    </div>
+    <button class="btn btn-primary"><i class="bi bi-search"></i></button>
+  </form>
+
+  <div class="d-flex flex-wrap gap-3 mb-2 small">
+    <span><b>{{ elegida.filas }}</b> filas en el archivo</span>
+    <span><b>{{ elegida.vinculados }}</b> vinculadas con inscriptos</span>
+    {% if elegida.confirmada %}<span class="text-success"><i class="bi bi-check-circle"></i> Confirmada: los atletas ya la ven</span>
+    {% else %}<a href="{% url 'resultados_revisar' elegida.pk %}" class="text-warning"><i class="bi bi-exclamation-triangle"></i> Sin confirmar: los atletas todavía no la ven. Revisar y confirmar</a>{% endif %}
+  </div>
+
+  <div style="overflow-x:auto">
+  <table class="table table-sm table-hover align-middle">
+    <thead class="table-light"><tr>
+      <th>Pos.</th><th>Atleta</th><th>Dorsal</th><th>Modalidad</th><th>Categoría</th><th>Tiempo</th><th>Sexo</th><th>Cat.</th><th></th>
+    </tr></thead>
+    <tbody>
+    {% for r in resultados %}
+      <tr>
+        <td><b>{{ r.posicion|default:"—" }}</b></td>
+        <td>{{ r.nombre }}{% if not r.persona %} <span class="badge bg-secondary" title="No se encontró en los inscriptos">sin vincular</span>{% endif %}</td>
+        <td>{{ r.dorsal }}</td>
+        <td><small>{{ r.modalidad }}</small></td>
+        <td><small>{{ r.categoria }}</small></td>
+        <td><b>{{ r.tiempo_texto|default:"—" }}</b></td>
+        <td>{{ r.posicion_sexo|default:"" }}</td>
+        <td>{{ r.posicion_categoria|default:"" }}</td>
+        <td class="text-nowrap">{% if r.persona %}<a href="{% url 'mis_carreras' %}?persona={{ r.persona_id }}" class="btn btn-sm btn-outline-primary" title="Ver “Mis carreras” como {{ r.persona.first_name }}"><i class="bi bi-eye"></i></a>{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="9" class="text-muted">Sin resultados para ese filtro.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

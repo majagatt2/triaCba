@@ -7,6 +7,7 @@ from datetime import date
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -94,11 +95,41 @@ def resultados_revisar(request, pk):
 
 @login_required
 def mis_carreras(request):
-    mios = list(Resultado.objects.filter(persona=request.user, importacion__confirmada=True)
+    # el staff puede ver la pantalla de cualquier atleta (?persona=ID), incluso con resultados aún sin confirmar
+    atleta, vista_previa = request.user, False
+    if request.user.is_staff and request.GET.get('persona', '').isdigit():
+        from apps.usuarios.models import Persona
+        atleta, vista_previa = get_object_or_404(Persona, pk=request.GET['persona']), True
+    filtro = {} if vista_previa else {'importacion__confirmada': True}
+    mios = list(Resultado.objects.filter(persona=atleta, **filtro)
                 .select_related('evento', 'importacion').order_by('-evento__fechaEvento', 'modalidad'))
     tot = res.totales({r.importacion_id for r in mios})
     for r in mios:
         r.de_total = tot['modalidad'].get((r.importacion_id, r.modalidad))
         r.de_sexo = tot['sexo'].get((r.importacion_id, r.modalidad, r.sexo))
         r.de_categoria = tot['categoria'].get((r.importacion_id, r.modalidad, r.categoria))
-    return render(request, 'inscripcion/resultados/mis_carreras.html', {'resultados': mios})
+    return render(request, 'inscripcion/resultados/mis_carreras.html',
+                  {'resultados': mios, 'vista_previa': vista_previa, 'atleta': atleta})
+
+
+@_solo_staff
+def carreras(request):
+    """Resultados cargados de todas las carreras, para el staff; desde cada atleta se abre su "Mis carreras"."""
+    importaciones = list(ImportacionResultados.objects.select_related('evento')
+                         .order_by('-evento__fechaEvento', '-creado'))
+    elegida = None
+    if request.GET.get('imp', '').isdigit():
+        elegida = next((i for i in importaciones if i.pk == int(request.GET['imp'])), None)
+    elegida = elegida or next(iter(importaciones), None)
+    resultados, modalidades, modalidad, buscar = [], [], request.GET.get('modalidad', ''), request.GET.get('q', '').strip()
+    if elegida:
+        qs = elegida.resultados.select_related('persona').order_by('modalidad', 'posicion', 'nombre')
+        modalidades = sorted({m for m in qs.values_list('modalidad', flat=True)})
+        if modalidad:
+            qs = qs.filter(modalidad=modalidad)
+        if buscar:
+            qs = qs.filter(Q(nombre__icontains=buscar) | Q(dorsal=buscar) | Q(persona__dni=buscar))
+        resultados = list(qs)
+    return render(request, 'inscripcion/resultados/carreras.html', {
+        'importaciones': importaciones, 'elegida': elegida, 'resultados': resultados,
+        'modalidades': modalidades, 'modalidad': modalidad, 'buscar': buscar})
