@@ -54,20 +54,35 @@ def _solo_staff(vista):
 def resultados_evento(request, pk):
     """Subir el archivo de resultados de un evento y ver lo que ya está cargado."""
     evento = get_object_or_404(Eventos, pk=pk)
-    if request.method == 'POST':
+    if request.method == 'POST' and request.POST.get('enlace'):
+        from .resultados_enlace import EnlaceInvalido, descargar
+        enlace = request.POST['enlace'].strip()
+        try:
+            proveedor, contenido = descargar(enlace)
+            imp = res.preparar(evento, contenido, enlace, request.user, proveedor=proveedor)
+            return redirect('resultados_revisar', imp.pk)
+        except (EnlaceInvalido, ValueError) as e:
+            messages.error(request, str(e))
+        except Exception as e:                     # red caída, formato raro...
+            messages.error(request, f'No se pudo leer el enlace ({e.__class__.__name__}).')
+    elif request.method == 'POST':
         archivo = request.FILES.get('archivo')
         if not archivo:
             messages.error(request, 'Elegí el archivo de resultados.')
-        elif archivo.size > MAX_ARCHIVO:
-            messages.error(request, 'El archivo es demasiado grande para ser un TXT de resultados.')
+        elif archivo.size > MAX_ARCHIVO * 5:
+            messages.error(request, 'El archivo es demasiado grande para ser de resultados.')
         else:
             crudo = archivo.read()
+            proveedor = 'timecontrol'
+            if crudo[:2] == b'PK' or crudo[:4] == b'\xd0\xcf\x11\xe0':     # Excel (planilla de resultados)
+                texto, proveedor = crudo, 'planilla'
+            else:
+                try:
+                    texto = crudo.decode('utf-8-sig')
+                except UnicodeDecodeError:
+                    texto = crudo.decode('latin-1')
             try:
-                texto = crudo.decode('utf-8-sig')
-            except UnicodeDecodeError:
-                texto = crudo.decode('latin-1')
-            try:
-                imp = res.preparar(evento, texto, archivo.name, request.user)
+                imp = res.preparar(evento, texto, archivo.name, request.user, proveedor=proveedor)
                 return redirect('resultados_revisar', imp.pk)
             except ValueError as e:
                 messages.error(request, str(e))

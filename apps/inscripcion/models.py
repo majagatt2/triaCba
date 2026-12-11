@@ -403,7 +403,7 @@ class ImportacionResultados(models.Model):
 class Resultado(models.Model):
     """El resultado de un atleta en una carrera, tal como lo informa la empresa de cronometraje.
     Dorsal y chip son los del archivo (pueden diferir de los cargados en la acreditacion)."""
-    VINCULOS = [('nombre', 'Por nombre'), ('nombre_dorsal', 'Por nombre y dorsal/chip'),
+    VINCULOS = [('dni', 'Por DNI'), ('nombre', 'Por nombre'), ('nombre_dorsal', 'Por nombre y dorsal/chip'),
                 ('dorsal', 'Solo por dorsal/chip (revisar)'), ('manual', 'A mano'), ('', 'Sin vincular')]
     importacion = models.ForeignKey(ImportacionResultados, on_delete=models.CASCADE, related_name='resultados')
     evento = models.ForeignKey(Eventos, on_delete=models.CASCADE, related_name='resultados')
@@ -424,6 +424,10 @@ class Resultado(models.Model):
     posicion_sexo = models.PositiveIntegerField('Posición por sexo', null=True, blank=True)
     posicion_categoria = models.PositiveIntegerField('Posición en la categoría', null=True, blank=True)
     ritmo = models.CharField(max_length=30, blank=True)
+    # parciales en el orden de la carrera: [["Natación", "0:12:03"], ["Bici", "0:35:10"], ["Running", "0:21:40"]]
+    parciales = models.JSONField(default=list, blank=True)
+    ESTADOS = [('', 'Terminó'), ('dnf', 'No terminó (DNF)'), ('dsq', 'Descalificado (DSQ)'), ('dns', 'No largó (DNS)')]
+    estado = models.CharField(max_length=3, choices=ESTADOS, blank=True)
 
     class Meta:
         ordering = ['modalidad', 'posicion']

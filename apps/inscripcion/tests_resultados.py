@@ -150,6 +150,22 @@ class CronometrajeTests(TestCase):
         self.client.post(reverse('resultados_revisar', args=[nueva.pk]), {'confirmar': '1'})
         self.assertEqual(ImportacionResultados.objects.count(), 1)
 
+    def test_importar_time_control_online_y_planilla_con_parciales(self):
+        imp = res.preparar(self.evento, _html_timecontrol_online(), 'https://tc', self.staff, proveedor='timecontrol_online')
+        r = Resultado.objects.get(importacion=imp, persona=self.juan)
+        self.assertEqual(r.parciales[1], ['Bike', '0:40:00'])
+        laura = Resultado.objects.get(importacion=imp, persona=self.laura)
+        self.assertEqual(laura.estado, 'dnf')
+        self.client.force_login(self.staff)
+        pag = self.client.get(reverse('carreras'), {'evento': self.evento.pk})
+        self.assertContains(pag, 'DNF')
+        self.assertContains(pag, 'Bike <b>0:40:00</b>', html=True)
+        # planilla con DNI: vincula por DNI aunque el nombre esté incompleto
+        Persona.objects.filter(pk=self.juan.pk).update(dni='20111222')
+        imp = res.preparar(self.evento, _xlsx_planilla(), 'planilla.xlsx', self.staff, proveedor='planilla')
+        r = Resultado.objects.get(importacion=imp, nombre='Clementi Juan')
+        self.assertEqual((r.persona, r.vinculo), (self.juan, 'dni'))
+
     def test_atleta_no_entra_a_las_pantallas_de_staff(self):
         self.client.force_login(self.juan)
         self.assertEqual(self.client.get(reverse('resultados_evento', args=[self.evento.pk])).status_code, 404)
@@ -250,3 +266,95 @@ class CronometrajeTests(TestCase):
             'TRIATLON SPRINT · Varones · Varon 45/49'])
         r = self.client.get(reverse('carreras'), {'evento': otro.pk})
         self.assertEqual([f.nombre for s in r.context['secciones'] for f in s['filas']], ['Vargas Sol / Diaz Pedro'] * 2)
+
+
+def _html_timecontrol_online():
+    import json
+    datos = {
+        'event': {'name': 'TRIATLÓN - PRUEBA', 'date': '2026-11-15', 'partials': [
+            {'key': 'p0', 'columnName': 'Start', 'order': 0}, {'key': 'p1', 'columnName': 'Siwm + T1', 'order': 1},
+            {'key': 'p2', 'columnName': 'Bike', 'order': 2}, {'key': 'p3', 'columnName': 'T2 +Run', 'order': 3}]},
+        'modalities': [{'_id': 'm1', 'name': 'TRIATLON SPRINT'}],
+        'categories': [{'_id': 'c1', 'name': 'Varon 45/49'}, {'_id': 'c2', 'name': 'Mujer 30/34'}],
+        'registrations': [
+            {'modality': 'm1', 'category': 'c1', 'participants': [{'name': 'Clementi Juan Ignacio', 'sex': 'male'}],
+             'dorsal': 825, 'time': '01:14:59.027', 'partials': {'p1': '0:12:00', 'p2': '0:40:00', 'p3': '0:22:59',
+                                                                 'viejo': '0:01:00'},
+             'position': 1, 'posCategory': 1, 'posSex': 1, 'rowSex': 'male', 'pace': '$undefined'},
+            {'modality': 'm1', 'category': 'c2', 'participants': [{'name': 'Gomez Laura', 'sex': 'female'}],
+             'dorsal': 11, 'partials': {'p1': '0:15:00'}, 'raceOutcome': 'dnf', 'position': '$undefined',
+             'posCategory': '$undefined', 'posSex': '$undefined', 'rowSex': 'female'}],
+        'isLive': False}
+    linea = '7a:' + json.dumps(['$', 'div', None, {'children': datos}]) + '\n'
+    mitad = len(linea) // 2
+    push = lambda t: '<script>self.__next_f.push([1,' + json.dumps(t) + '])</script>'
+    return '<html>' + push('1:"$Sreact.fragment"\n') + push(linea[:mitad]) + push(linea[mitad:]) + '</html>'
+
+
+def _xlsx_planilla():
+    from datetime import time as dtime
+    from openpyxl import Workbook
+    wb = Workbook()
+    h = wb.active
+    h.title = 'Triatlon Sprint'
+    h.append(['RESULTADOS OFICIALES'])
+    h.append(['Pos General', 'Pos Categoria', 'Pos Sexo', 'Número', 'Apellido , Nombre', 'Documento', 'Sexo',
+              'Categoría', None, 'SWIM', 'BIKE', 'RUN'])
+    h.append([1, 1, 1, 825, 'Clementi, Juan', '20111222', 'M', 'Varon 45/49', dtime(1, 14, 59), dtime(0, 12, 1),
+              dtime(0, 40), dtime(0, 22, 58)])
+    h.append(['DNF', None, None, 11, 'Gomez, Laura', None, 'F', 'Mujer 30/34', None, dtime(0, 15), None, None])
+    c = wb.create_sheet('CAMPEONATO')
+    c.append(['DNI', 'PARTICIPANTE', 'PUNTOS'])
+    c.append(['1', 'Alguien', 10000])
+    b = BytesIO()
+    wb.save(b)
+    return b.getvalue()
+
+
+class LectoresDeResultadosTests(TestCase):
+
+    def test_time_control_online(self):
+        from apps.inscripcion.cronometraje import leer_timecontrol_online
+        titulo, filas = leer_timecontrol_online(_html_timecontrol_online())
+        self.assertEqual(titulo, 'TRIATLÓN - PRUEBA')
+        self.assertEqual(len(filas), 2)
+        juan, laura = filas
+        self.assertEqual((juan['dorsal'], juan['modalidad'], juan['categoria'], juan['sexo']),
+                         ('825', 'TRIATLON SPRINT', 'Varon 45/49', 'Masculino'))
+        self.assertEqual(juan['parciales'], [['Siwm + T1', '0:12:00'], ['Bike', '0:40:00'], ['T2 +Run', '0:22:59']])
+        self.assertEqual((juan['posicion'], juan['tiempo']), (1, timedelta(hours=1, minutes=14, seconds=59,
+                                                                             microseconds=27000)))
+        self.assertEqual((laura['estado'], laura['posicion'], laura['ritmo']), ('dnf', None, ''))
+
+    def test_planilla(self):
+        from apps.inscripcion.cronometraje import leer_planilla
+        _, filas = leer_planilla(_xlsx_planilla())
+        self.assertEqual(len(filas), 2)                          # la hoja CAMPEONATO no se lee
+        juan, laura = filas
+        self.assertEqual((juan['nombre'], juan['dni'], juan['dorsal'], juan['sexo'], juan['modalidad']),
+                         ('Clementi Juan', '20111222', '825', 'Masculino', 'Triatlon Sprint'))
+        self.assertEqual(juan['tiempo_texto'], '1:14:59')
+        self.assertEqual(juan['parciales'], [['Natación', '0:12:01'], ['Bici', '0:40:00'], ['Running', '0:22:58']])
+        self.assertEqual((laura['estado'], laura['posicion']), ('dnf', None))
+
+    def test_descarga_sigue_el_acortador_hasta_google(self):
+        from unittest import mock
+        from apps.inscripcion import resultados_enlace as re_
+
+        class R:
+            def __init__(self, url, content=b'', text=''):
+                self.url, self.content, self.text = url, content, text
+
+            def raise_for_status(self):
+                pass
+
+        def get(url, **kw):
+            if 'acortar' in url:
+                return R(url, text='<a href="https://docs.google.com/spreadsheets/d/ABC123/edit?usp=sharing">x</a>')
+            if 'export?format=xlsx' in url:
+                return R(url, content=b'PK\x03\x04resto')
+            raise AssertionError(url)
+        with mock.patch.object(re_.requests, 'get', side_effect=get):
+            self.assertEqual(re_.descargar('https://acortar.link/XYZ'), ('planilla', b'PK\x03\x04resto'))
+        with self.assertRaises(re_.EnlaceInvalido):
+            re_.descargar('hola')

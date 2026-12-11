@@ -4,6 +4,8 @@
   .carreras-tabla th { white-space: nowrap; }
   .carreras-tabla tr.seccion td { background: #1f2d3d; color: #fff; font-weight: 600; }
   .carreras-vistas .btn { min-width: 170px; }
+  .carreras-parciales { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: .74rem; color: #6c757d; white-space: nowrap; }
+  .carreras-parciales b { color: #343a40; font-weight: 600; }
 </style>
 <div class="container-fluid py-3" style="max-width:1200px">
   <h2 class="mb-1"><i class="bi bi-stopwatch"></i> Carreras</h2>
@@ -59,12 +61,12 @@
       <tr class="seccion"><td colspan="9">{{ s.titulo }} <span class="fw-normal">({{ s.filas|length }})</span></td></tr>
       {% for r in s.filas %}
       <tr>
-        <td>{% if r.posicion %}{{ r.posicion }}°{% else %}—{% endif %}</td>
+        <td>{% if r.posicion %}{{ r.posicion }}°{% elif r.estado %}<span class="badge bg-danger">{{ r.estado|upper }}</span>{% else %}—{% endif %}</td>
         <td>{{ r.nombre }}{% if not r.persona %} <span class="badge bg-secondary" title="No se encontró en los inscriptos">sin vincular</span>{% endif %}</td>
         <td>{{ r.sexo_letra }}</td>
         <td>{{ r.dorsal }}</td>
         <td><small>{{ r.categoria }}</small></td>
-        <td><b>{{ r.tiempo_texto|default:"—" }}</b></td>
+        <td><b>{{ r.tiempo_texto|default:"—" }}</b>{% if r.parciales %}<div class="carreras-parciales">{% for p in r.parciales %}<span>{{ p.0 }} <b>{{ p.1 }}</b></span>{% endfor %}</div>{% endif %}</td>
         <td>{% if r.posicion_sexo %}<b>{{ r.posicion_sexo }}°</b>{% endif %}</td>
         <td>{% if r.posicion_categoria %}<b>{{ r.posicion_categoria }}°</b>{% endif %}</td>
         <td class="text-nowrap">{% if r.persona %}<a href="{% url 'mis_carreras' %}?persona={{ r.persona_id }}" class="btn btn-sm btn-outline-primary" title="Ver “Mis carreras” como {{ r.persona.first_name }}"><i class="bi bi-eye"></i></a>{% endif %}</td>

@@ -16,8 +16,14 @@
       Subí el TXT <b>una sola vez</b>: se vincula con los inscriptos de todos los eventos de la fecha.</div>{% endif %}
     <form method="post" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-center" data-sin-control-archivos>
       {% csrf_token %}
-      <input type="file" name="archivo" accept=".racecheck,.txt,text/plain" class="form-control" style="max-width:420px" required>
+      <input type="file" name="archivo" accept=".racecheck,.txt,.xlsx,.xls,text/plain" class="form-control" style="max-width:420px" required>
       <button class="btn btn-primary"><i class="bi bi-search"></i> Leer y revisar</button>
+    </form>
+    <form method="post" class="d-flex flex-wrap gap-2 align-items-center mt-3">
+      {% csrf_token %}
+      <input type="url" name="enlace" class="form-control" style="max-width:520px" required
+             placeholder="…o pegá el enlace: Time Control online, Google Sheets, Drive o acortado">
+      <button class="btn btn-outline-primary"><i class="bi bi-link-45deg"></i> Traer desde el enlace</button>
     </form>
     {% for b in borradores %}<p class="mt-2 mb-0"><a href="{% url 'resultados_revisar' b.pk %}"><i class="bi bi-exclamation-triangle"></i> Archivo leído sin confirmar ({{ b.archivo }}): revisarlo</a></p>{% endfor %}
     <p class="text-muted mt-2 mb-0" style="font-size:.85rem">Un archivo nuevo reemplaza solo las modalidades que trae. Si Andrés manda un archivo por evento, subí cada uno y confirmalos: se suman.</p>

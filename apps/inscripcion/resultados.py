@@ -11,7 +11,7 @@ from .cronometraje import PROVEEDORES, vincular
 from .models import Eventos, ImportacionResultados, Inscripcion, Resultado
 
 CAMPOS = ['sexo', 'dorsal', 'chip', 'modalidad', 'categoria', 'tiempo', 'tiempo_texto', 'posicion',
-          'posicion_sexo', 'posicion_categoria', 'ritmo']
+          'posicion_sexo', 'posicion_categoria', 'ritmo', 'parciales', 'estado']
 
 
 def eventos_del_dia(evento):
@@ -46,6 +46,12 @@ def preparar(evento, texto, nombre_archivo='', usuario=None, proveedor='timecont
     usadas, nuevos = set(), []
     for fila in filas:
         datos = {c: fila.get(c) for c in CAMPOS}
+        datos['parciales'] = fila.get('parciales') or []
+        datos['estado'] = (fila.get('estado') or '')[:3]
+        datos['ritmo'] = (fila.get('ritmo') or '')[:30]
+        datos['tiempo_texto'] = (fila.get('tiempo_texto') or '')[:20]
+        datos['sexo'], datos['categoria'] = (fila.get('sexo') or '')[:20], (fila.get('categoria') or '')[:80]
+        datos['modalidad'] = (fila.get('modalidad') or '')[:80]
         datos['dorsal'], datos['chip'] = str(fila.get('dorsal') or '')[:20], (fila.get('chip') or '')[:30]
         # una posta trae los integrantes juntos: "Apellido Nombre / Apellido Nombre"
         integrantes = [n.strip() for n in fila['nombre'].split('/')] if '/' in fila['nombre'] else [fila['nombre']]
