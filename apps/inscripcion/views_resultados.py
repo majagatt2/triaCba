@@ -121,13 +121,20 @@ def carreras(request):
     """Resultados cargados de todas las carreras, para el staff; desde cada atleta se abre su "Mis carreras"."""
     importaciones = list(ImportacionResultados.objects.select_related('evento')
                          .order_by('-evento__fechaEvento', '-creado'))
+    # un mismo archivo puede cubrir varios eventos del día: el selector los nombra a todos
+    cubiertos = {}
+    for imp_id, nombre in (Resultado.objects.filter(importacion__in=importaciones, evento__isnull=False)
+                           .values_list('importacion_id', 'evento__nombreEvento').distinct()):
+        cubiertos.setdefault(imp_id, set()).add(nombre)
+    for i in importaciones:
+        i.eventos_cubiertos = sorted(cubiertos.get(i.pk) or {i.evento.nombreEvento})
     elegida = None
     if request.GET.get('imp', '').isdigit():
         elegida = next((i for i in importaciones if i.pk == int(request.GET['imp'])), None)
     elegida = elegida or next(iter(importaciones), None)
     resultados, modalidades, modalidad, buscar = [], [], request.GET.get('modalidad', ''), request.GET.get('q', '').strip()
     if elegida:
-        qs = elegida.resultados.select_related('persona').order_by('modalidad', 'posicion', 'nombre')
+        qs = elegida.resultados.select_related('persona', 'evento').order_by('modalidad', 'posicion', 'nombre')
         modalidades = sorted({m for m in qs.values_list('modalidad', flat=True)})
         if modalidad:
             qs = qs.filter(modalidad=modalidad)

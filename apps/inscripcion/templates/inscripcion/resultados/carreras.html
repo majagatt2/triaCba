@@ -12,7 +12,7 @@
       <label class="form-label mb-0 small">Carrera</label>
       <select name="imp" class="form-select" onchange="this.form.modalidad.value='';this.form.submit()">
         {% for i in importaciones %}
-        <option value="{{ i.pk }}" {% if i == elegida %}selected{% endif %}>{{ i.evento.fechaEvento|date:"d/m/Y" }} · {{ i.evento.nombreEvento }}{% if not i.confirmada %} (sin confirmar){% endif %}</option>
+        <option value="{{ i.pk }}" {% if i == elegida %}selected{% endif %}>{{ i.evento.fechaEvento|date:"d/m/Y" }} · {{ i.eventos_cubiertos|join:" + " }} ({{ i.archivo }}){% if not i.confirmada %} (sin confirmar){% endif %}</option>
         {% endfor %}
       </select>
     </div>
@@ -40,13 +40,14 @@
   <div style="overflow-x:auto">
   <table class="table table-sm table-hover align-middle">
     <thead class="table-light"><tr>
-      <th>Pos.</th><th>Atleta</th><th>Dorsal</th><th>Modalidad</th><th>Categoría</th><th>Tiempo</th><th>Sexo</th><th>Cat.</th><th></th>
+      <th>Pos.</th><th>Atleta</th>{% if elegida.eventos_cubiertos|length > 1 %}<th>Evento</th>{% endif %}<th>Dorsal</th><th>Modalidad</th><th>Categoría</th><th>Tiempo</th><th>Sexo</th><th>Cat.</th><th></th>
     </tr></thead>
     <tbody>
     {% for r in resultados %}
       <tr>
         <td><b>{{ r.posicion|default:"—" }}</b></td>
         <td>{{ r.nombre }}{% if not r.persona %} <span class="badge bg-secondary" title="No se encontró en los inscriptos">sin vincular</span>{% endif %}</td>
+        {% if elegida.eventos_cubiertos|length > 1 %}<td><small>{{ r.evento.nombreEvento }}</small></td>{% endif %}
         <td>{{ r.dorsal }}</td>
         <td><small>{{ r.modalidad }}</small></td>
         <td><small>{{ r.categoria }}</small></td>
@@ -56,7 +57,7 @@
         <td class="text-nowrap">{% if r.persona %}<a href="{% url 'mis_carreras' %}?persona={{ r.persona_id }}" class="btn btn-sm btn-outline-primary" title="Ver “Mis carreras” como {{ r.persona.first_name }}"><i class="bi bi-eye"></i></a>{% endif %}</td>
       </tr>
     {% empty %}
-      <tr><td colspan="9" class="text-muted">Sin resultados para ese filtro.</td></tr>
+      <tr><td colspan="10" class="text-muted">Sin resultados para ese filtro.</td></tr>
     {% endfor %}
     </tbody>
   </table>

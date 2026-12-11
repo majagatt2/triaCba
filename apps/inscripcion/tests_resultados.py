@@ -222,3 +222,14 @@ class CronometrajeTests(TestCase):
         self.assertContains(self.client.get(reverse('lista_eventos')), url)          # ya se corrió
         Eventos.objects.filter(pk=self.evento.pk).update(fechaEvento=date.today() + timedelta(days=2))
         self.assertNotContains(self.client.get(reverse('lista_eventos')), url)       # próximo
+
+    def test_carreras_nombra_todos_los_eventos_que_cubre_el_archivo(self):
+        otro = Eventos.objects.get(pk=self.evento.pk)
+        otro.pk, otro.nombreEvento = None, 'MTB Y POSTAS'
+        otro.save()
+        Inscripcion.objects.filter(pk__in=[self.i_sol.pk, self.i_pedro.pk]).update(eventoRelacionado=otro)
+        res.preparar(self.evento, TXT, 'todo.racecheck', self.staff)
+        self.client.force_login(self.staff)
+        r = self.client.get(reverse('carreras'))
+        self.assertContains(r, 'EVENTO DE PRUEBA + MTB Y POSTAS (todo.racecheck)')
+        self.assertContains(r, '<th>Evento</th>', html=True)
