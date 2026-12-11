@@ -71,10 +71,12 @@ def resultados_evento(request, pk):
                 return redirect('resultados_revisar', imp.pk)
             except ValueError as e:
                 messages.error(request, str(e))
-    vigente = evento.importaciones_resultados.filter(confirmada=True).first()
-    borrador = evento.importaciones_resultados.filter(confirmada=False).first()
+    del_dia = res.importaciones_del_dia(evento)
+    vigente = del_dia.filter(confirmada=True).first()
+    borrador = del_dia.filter(confirmada=False).first()
+    otros = [e for e in res.eventos_del_dia(evento) if e.pk != evento.pk]
     return render(request, 'inscripcion/resultados/evento.html',
-                  {'evento': evento, 'vigente': vigente, 'borrador': borrador,
+                  {'evento': evento, 'vigente': vigente, 'borrador': borrador, 'otros_del_dia': otros,
                    'resultados': vigente.resultados.select_related('persona') if vigente else []})
 
 

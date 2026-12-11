@@ -170,3 +170,23 @@ class CronometrajeTests(TestCase):
         self.client.force_login(self.laura)
         self.assertNotContains(self.client.get(reverse('mis_carreras'), {'persona': self.juan.pk}), 'Vista previa')
         self.assertEqual(self.client.get(reverse('carreras')).status_code, 404)
+
+    def test_un_txt_para_dos_eventos_del_mismo_dia(self):
+        # la posta está inscripta en otro evento de la misma fecha: el mismo TXT la vincula igual
+        otro = Eventos.objects.get(pk=self.evento.pk)
+        otro.pk, otro.nombreEvento = None, 'MTB Y POSTAS'
+        otro.save()
+        Inscripcion.objects.filter(pk__in=[self.i_sol.pk, self.i_pedro.pk]).update(eventoRelacionado=otro)
+        imp = res.preparar(self.evento, TXT, 'unico.racecheck', self.staff)
+        posta = Resultado.objects.filter(importacion=imp, modalidad__startswith='POSTA')
+        self.assertEqual({(r.persona, r.evento) for r in posta}, {(self.sol, otro), (self.pedro, otro)})
+        self.assertEqual(Resultado.objects.get(importacion=imp, persona=self.juan).evento, self.evento)
+        # subirlo desde el otro evento reemplaza el borrador, no lo duplica
+        imp2 = res.preparar(otro, TXT, 'unico.racecheck', self.staff)
+        self.assertEqual(ImportacionResultados.objects.count(), 1)
+        res.confirmar(imp2)
+        self.client.force_login(self.staff)
+        r = self.client.get(reverse('resultados_evento', args=[self.evento.pk]))
+        self.assertContains(r, 'una sola vez')
+        self.client.force_login(self.sol)
+        self.assertContains(self.client.get(reverse('mis_carreras')), 'MTB Y POSTAS')

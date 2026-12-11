@@ -11,6 +11,9 @@
     <h5 class="mb-2"><i class="bi bi-upload"></i> Cargar resultados de la carrera</h5>
     <p class="text-muted mb-2" style="font-size:.92rem">Subí el archivo de resultados que manda Time Control (el TXT, con extensión <code>.racecheck</code> o <code>.txt</code>).
       Antes de guardar vas a ver cómo se vinculó cada resultado con los inscriptos. Si ya había resultados cargados, se reemplazan al confirmar.</p>
+    {% if otros_del_dia %}<div class="alert alert-info py-2 mb-2" style="font-size:.92rem"><i class="bi bi-info-circle"></i>
+      Ese día también está {% for e in otros_del_dia %}<b>{{ e.nombreEvento }}</b>{% if not forloop.last %}, {% endif %}{% endfor %}.
+      Subí el TXT <b>una sola vez</b>: se vincula con los inscriptos de todos los eventos de la fecha.</div>{% endif %}
     <form method="post" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-center" data-sin-control-archivos>
       {% csrf_token %}
       <input type="file" name="archivo" accept=".racecheck,.txt,text/plain" class="form-control" style="max-width:420px" required>

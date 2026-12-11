@@ -8,10 +8,22 @@ from django.db import transaction
 from django.db.models import Count
 
 from .cronometraje import PROVEEDORES, vincular
-from .models import ImportacionResultados, Inscripcion, Resultado
+from .models import Eventos, ImportacionResultados, Inscripcion, Resultado
 
 CAMPOS = ['sexo', 'dorsal', 'chip', 'modalidad', 'categoria', 'tiempo', 'tiempo_texto', 'posicion',
           'posicion_sexo', 'posicion_categoria', 'ritmo']
+
+
+def eventos_del_dia(evento):
+    """Una misma carrera puede estar cargada como varios eventos el mismo día (ej. Sprint y Supersprint por un lado
+    y MTB por otro): el TXT de la cronometradora trae todo junto, así que se vincula con todos ellos."""
+    if not evento.fechaEvento:
+        return [evento]
+    return list(Eventos.objects.filter(fechaEvento=evento.fechaEvento))
+
+
+def importaciones_del_dia(evento):
+    return ImportacionResultados.objects.filter(evento__in=eventos_del_dia(evento))
 
 
 @transaction.atomic
@@ -20,10 +32,12 @@ def preparar(evento, texto, nombre_archivo='', usuario=None, proveedor='timecont
     titulo, filas = PROVEEDORES[proveedor]['leer'](texto)
     if not filas:
         raise ValueError('El archivo no tiene resultados que se puedan leer. ¿Es el TXT de resultados de la carrera?')
-    ImportacionResultados.objects.filter(evento=evento, confirmada=False).delete()
+    del_dia = eventos_del_dia(evento)
+    ImportacionResultados.objects.filter(evento__in=del_dia, confirmada=False).delete()
     imp = ImportacionResultados.objects.create(evento=evento, proveedor=proveedor, archivo=nombre_archivo[:200],
                                                titulo=titulo[:200], creado_por=usuario, filas=len(filas))
-    inscripciones = list(Inscripcion.objects.filter(eventoRelacionado=evento).select_related('persona'))
+    inscripciones = list(Inscripcion.objects.filter(eventoRelacionado__in=del_dia)
+                         .select_related('persona', 'eventoRelacionado'))
     usadas, nuevos = set(), []
     for fila in filas:
         datos = {c: fila.get(c) for c in CAMPOS}
@@ -36,7 +50,7 @@ def preparar(evento, texto, nombre_archivo='', usuario=None, proveedor='timecont
             if insc:
                 usadas.add(insc.pk)
                 alguno = True
-                nuevos.append(Resultado(importacion=imp, evento=evento, inscripcion=insc, persona=insc.persona,
+                nuevos.append(Resultado(importacion=imp, evento=insc.eventoRelacionado, inscripcion=insc, persona=insc.persona,
                                         vinculo=vinculo, nombre=fila['nombre'][:150], **datos))
         if not alguno:
             nuevos.append(Resultado(importacion=imp, evento=evento, nombre=fila['nombre'][:150], **datos))
@@ -49,7 +63,7 @@ def preparar(evento, texto, nombre_archivo='', usuario=None, proveedor='timecont
 @transaction.atomic
 def confirmar(imp):
     """La importación pasa a ser la vigente del evento (reemplaza a la anterior confirmada)."""
-    ImportacionResultados.objects.filter(evento=imp.evento).exclude(pk=imp.pk).delete()
+    importaciones_del_dia(imp.evento).exclude(pk=imp.pk).delete()
     imp.confirmada = True
     imp.save(update_fields=['confirmada'])
 
@@ -69,7 +83,7 @@ def revision(imp):
         if (r.dorsal and str(i.numero or '') != r.dorsal) or (chip_archivo and chip_portal != chip_archivo):
             cambios.append((r, i))
     con_resultado = {r.inscripcion_id for r in resultados if r.inscripcion_id}
-    no_corrieron = (Inscripcion.objects.filter(eventoRelacionado=imp.evento, confirm_pago=True)
+    no_corrieron = (Inscripcion.objects.filter(eventoRelacionado__in=eventos_del_dia(imp.evento), confirm_pago=True)
                     .exclude(pk__in=con_resultado).select_related('persona').order_by('persona__last_name'))
     return {
         'resultados': resultados, 'sin_vincular': sin_vincular, 'a_revisar': a_revisar, 'cambios': cambios,
