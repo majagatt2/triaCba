@@ -17,6 +17,7 @@ from django.contrib import admin
 from django.conf import settings
 from django.conf.urls.static import static
 from django.urls import path, include
+from apps.inscripcion import views_resultados
 from django.views.generic import TemplateView
 
 from apps.registro import views_app
@@ -30,6 +31,7 @@ urlpatterns = [
     path('registro/', include('apps.registro.urls')),
     path('asociado/', include('apps.socio.urls')),
     path('inscripcion/', include('apps.inscripcion.urls')),
+    path('resultados/', views_resultados.resultados_publico, name='resultados_publico'),
     path('', include('apps.usuarios.urls')),
     path('cuentas/', include('apps.usuarios.urls_social')),
     path('manifest.webmanifest', views_app.manifest, name='app_manifest'),

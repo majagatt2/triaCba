@@ -1,0 +1,93 @@
+{% load static estaticos %}<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if elegido %}Resultados · {{ elegido.nombre }} · {{ elegido.fecha|date:"d/m/Y" }}{% else %}Resultados{% endif %} · Triatlón Córdoba</title>
+  <meta name="description" content="Resultados oficiales de las carreras de la Asociación Cordobesa de Triatlón: tiempos, parciales y posiciones general y por categoría.">
+  <link rel="icon" href="{% static 'registro/img/favicon2.png' %}">
+  <link rel="stylesheet" href="{% static 'inscripcion/css/resultados_publico.css' %}?v={% version_estaticos %}">
+</head>
+<body>
+<header class="rp-cabecera">
+  <a href="https://triatloncordoba.org" class="rp-logo"><img src="{% static 'registro/logo_triatloncba_relieve.png' %}" alt="Triatlón Córdoba"></a>
+  <div class="rp-tag">#hacemostriatlon</div>
+</header>
+
+<main class="rp">
+  <h1 class="rp-titulo">Resultados oficiales</h1>
+
+  {% if not eventos %}
+    <p class="rp-vacio">Todavía no hay resultados publicados.</p>
+  {% else %}
+  <form method="get" class="rp-filtros">
+    <input type="hidden" name="vista" value="{{ vista }}">
+    <label class="rp-campo rp-campo-evento">
+      <span>Carrera</span>
+      <select name="evento" onchange="this.form.modalidad.value='';this.form.q.value='';this.form.submit()">
+        {% for e in eventos %}
+        <option value="{{ e.pk }}" {% if e.pk == elegido.pk %}selected{% endif %}>{{ e.fecha|date:"d/m/Y" }} · {{ e.nombre }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="rp-campo">
+      <span>Modalidad</span>
+      <select name="modalidad" onchange="this.form.submit()">
+        <option value="">Todas</option>
+        {% for m in modalidades %}<option {% if m == modalidad %}selected{% endif %}>{{ m }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="rp-campo rp-campo-buscar">
+      <span>Buscar</span>
+      <input name="q" value="{{ buscar }}" placeholder="Nombre o dorsal" type="search">
+    </label>
+    <button class="rp-btn-buscar" aria-label="Buscar">Buscar</button>
+  </form>
+
+  <nav class="rp-vistas" aria-label="Vista">
+    <a class="{% if vista == 'general' %}activa{% endif %}" href="?evento={{ elegido.pk }}&vista=general&modalidad={{ modalidad|urlencode }}&q={{ buscar|urlencode }}">Resultado general</a>
+    <a class="{% if vista == 'categoria' %}activa{% endif %}" href="?evento={{ elegido.pk }}&vista=categoria&modalidad={{ modalidad|urlencode }}&q={{ buscar|urlencode }}">Por categorías</a>
+  </nav>
+
+  <h2 class="rp-evento">{{ elegido.nombre }} <small>{{ elegido.fecha|date:"l j \d\e F \d\e Y" }}</small></h2>
+
+  {% for s in secciones %}
+  <section class="rp-seccion">
+    <h3><span class="rp-mod">{{ s.modalidad }}</span><span class="rp-sexo {% if s.sexo == 'Mujeres' %}f{% else %}m{% endif %}">{{ s.sexo }}</span>{% if s.categoria %}<span class="rp-cat">{{ s.categoria }}</span>{% endif %}<span class="rp-n">{{ s.filas|length }} atleta{{ s.filas|length|pluralize }}</span></h3>
+    <table class="rp-tabla">
+      <colgroup><col style="width:7%"><col style="width:25%"><col style="width:6%"><col style="width:8%"><col style="width:17%"><col style="width:23%"><col style="width:7%"><col style="width:7%"></colgroup>
+      <thead><tr>
+        <th>Pos.<br>Gral.</th><th class="rp-col-atleta">Atleta</th><th>Sexo</th><th>Dorsal</th><th>Categoría</th><th>Tiempo</th>
+        <th>Pos.<br>sexo</th><th>Pos.<br>cat.</th>
+      </tr></thead>
+      <tbody>
+      {% for r in s.filas %}
+      <tr class="{% if vista == 'general' and r.posicion_sexo and r.posicion_sexo <= 3 %}podio p{{ r.posicion_sexo }}{% elif vista == 'categoria' and r.posicion_categoria and r.posicion_categoria <= 3 %}podio p{{ r.posicion_categoria }}{% endif %}">
+        <td class="rp-pos" data-t="Pos. Gral.">{% if r.posicion %}{{ r.posicion }}°{% elif r.estado %}<span class="rp-estado">{{ r.estado|upper }}</span>{% else %}—{% endif %}</td>
+        <td class="rp-col-atleta" data-t="Atleta"><b>{{ r.nombre }}</b>
+          <small class="rp-movil">{{ r.sexo_letra }}{% if r.dorsal %} · Dorsal {{ r.dorsal }}{% endif %}{% if r.categoria %} · {{ r.categoria }}{% endif %}{% if r.posicion_sexo %} · {{ r.posicion_sexo }}° sexo{% endif %}{% if r.posicion_categoria %} · {{ r.posicion_categoria }}° cat.{% endif %}</small></td>
+        <td data-t="Sexo">{{ r.sexo_letra }}</td>
+        <td data-t="Dorsal">{{ r.dorsal }}</td>
+        <td data-t="Categoría">{{ r.categoria }}</td>
+        <td class="rp-tiempo" data-t="Tiempo"><b>{{ r.tiempo_texto|default:"—" }}</b>
+          {% if r.parciales %}<span class="rp-parciales">{% for p in r.parciales %}<span>{{ p.0 }} <b>{{ p.1 }}</b></span>{% endfor %}</span>{% endif %}</td>
+        <td data-t="Pos. sexo">{% if r.posicion_sexo %}{{ r.posicion_sexo }}°{% endif %}</td>
+        <td data-t="Pos. cat.">{% if r.posicion_categoria %}{{ r.posicion_categoria }}°{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% empty %}
+    <p class="rp-vacio">No hay resultados para esa búsqueda.</p>
+  {% endfor %}
+  {% endif %}
+</main>
+
+<footer class="rp-pie">
+  <span>Asociación Cordobesa de Triatlón y Duatlón</span>
+  <a href="https://triatloncordoba.org">triatloncordoba.org</a>
+  <a href="{% url 'mis_carreras' %}">Mis carreras (ingresá con tu cuenta)</a>
+</footer>
+</body>
+</html>

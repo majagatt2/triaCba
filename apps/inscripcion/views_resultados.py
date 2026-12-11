@@ -140,12 +140,15 @@ def _num(n):
     return n if n is not None else 10 ** 6          # sin posición (no terminó) al final
 
 
-@_solo_staff
-def carreras(request):
-    """Resultados por evento, para el staff. Dos vistas: general (sexo y tiempo) y por categorías
-    (sexo, categoría y tiempo). Desde cada atleta se abre su "Mis carreras"."""
-    filas = (Resultado.objects.values('evento_id', 'evento__nombreEvento', 'evento__fechaEvento',
-                                      'importacion__confirmada')
+def armar_resultados(request, solo_confirmados=False):
+    """Lo que muestran Carreras (staff) y la página pública de resultados: eventos con resultados, el elegido
+    (por defecto el más reciente), y sus resultados en secciones según la vista:
+      general:   modalidad > sexo (mujeres, varones) > tiempo
+      categoria: modalidad > sexo > categoría > tiempo"""
+    base = Resultado.objects.all()
+    if solo_confirmados:
+        base = base.filter(importacion__confirmada=True)
+    filas = (base.values('evento_id', 'evento__nombreEvento', 'evento__fechaEvento', 'importacion__confirmada')
              .annotate(n=Count('id')).order_by('-evento__fechaEvento', 'evento__nombreEvento'))
     eventos = {}
     for f in filas:
@@ -160,8 +163,7 @@ def carreras(request):
     modalidad, buscar = request.GET.get('modalidad', ''), request.GET.get('q', '').strip()
     secciones, modalidades, borradores = [], [], []
     if elegido:
-        qs = Resultado.objects.filter(evento_id=elegido['pk']).select_related('persona', 'importacion')
-        todos = list(qs)
+        todos = list(base.filter(evento_id=elegido['pk']).select_related('persona', 'importacion'))
         # si una modalidad está en un archivo confirmado y en otro nuevo sin confirmar, se muestra el más nuevo
         ultimo = {}
         for r in todos:
@@ -175,7 +177,7 @@ def carreras(request):
         if buscar:
             b = buscar.lower()
             todos = [r for r in todos if b in r.nombre.lower() or r.dorsal == buscar
-                     or (r.persona_id and r.persona.dni == buscar)]
+                     or (not solo_confirmados and r.persona_id and r.persona.dni == buscar)]
         orden_sexo = {'F': 0, 'M': 1}
         for r in todos:
             r.sexo_letra = _sexo(r)
@@ -191,8 +193,19 @@ def carreras(request):
             g = grupo(r)
             if not secciones or secciones[-1]['clave'] != g:
                 sexo = {'F': 'Mujeres', 'M': 'Varones'}.get(g[1], 'Sin sexo')
-                secciones.append({'clave': g, 'titulo': ' · '.join(x for x in (g[0], sexo, g[2]) if x), 'filas': []})
+                secciones.append({'clave': g, 'modalidad': g[0], 'sexo': sexo, 'categoria': g[2],
+                                  'titulo': ' · '.join(x for x in (g[0], sexo, g[2]) if x), 'filas': []})
             secciones[-1]['filas'].append(r)
-    return render(request, 'inscripcion/resultados/carreras.html', {
-        'eventos': eventos, 'elegido': elegido, 'vista': vista, 'secciones': secciones, 'borradores': borradores,
-        'modalidades': modalidades, 'modalidad': modalidad, 'buscar': buscar})
+    return {'eventos': eventos, 'elegido': elegido, 'vista': vista, 'secciones': secciones,
+            'borradores': borradores, 'modalidades': modalidades, 'modalidad': modalidad, 'buscar': buscar}
+
+
+@_solo_staff
+def carreras(request):
+    """Resultados por evento, para el staff (incluye lo sin confirmar). Desde cada atleta se abre su "Mis carreras"."""
+    return render(request, 'inscripcion/resultados/carreras.html', armar_resultados(request))
+
+
+def resultados_publico(request):
+    """Página pública de resultados: solo lo confirmado. Por defecto, la última carrera."""
+    return render(request, 'inscripcion/resultados/publico.html', armar_resultados(request, solo_confirmados=True))

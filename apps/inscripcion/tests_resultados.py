@@ -361,3 +361,25 @@ class LectoresDeResultadosTests(TestCase):
             self.assertEqual(re_.descargar('https://acortar.link/XYZ'), ('planilla', b'PK\x03\x04resto'))
         with self.assertRaises(re_.EnlaceInvalido):
             re_.descargar('hola')
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage')
+class ResultadosPublicoTests(TestCase):
+    """La página pública: sin login, solo lo confirmado, la última carrera por defecto."""
+    setUpTestData = CronometrajeTests.__dict__['setUpTestData']
+
+    def test_publica_solo_confirmados_y_sin_datos_privados(self):
+        url = reverse('resultados_publico')
+        self.assertContains(self.client.get(url), 'Todavía no hay resultados publicados')
+        imp = res.preparar(self.evento, TXT, 'x.txt', self.staff)
+        self.assertContains(self.client.get(url), 'Todavía no hay resultados publicados')    # sin confirmar
+        res.confirmar(imp)
+        r = self.client.get(url)
+        self.assertEqual(r.context['elegido']['pk'], self.evento.pk)
+        self.assertContains(r, 'Clementi Juan Igancio')
+        self.assertContains(r, 'Desconocido Fulano')            # los no vinculados también salen
+        self.assertNotContains(r, self.juan.dni)
+        self.assertNotContains(r, '?persona=')
+        self.assertNotContains(self.client.get(url, {'q': self.juan.dni}), 'Clementi')   # no se busca por DNI
+        r = self.client.get(url, {'evento': self.evento.pk, 'vista': 'categoria'})
+        self.assertIn('TRIATLON SPRINT · Mujeres · Mujer 30/34', [x['titulo'] for x in r.context['secciones']])

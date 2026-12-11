@@ -1,0 +1,78 @@
+/* Resultados oficiales (página pública). Identidad del sitio: negro, rojo y azul del logo, Barlow. */
+@font-face { font-family: 'Barlow'; font-weight: 400; font-display: swap; src: url('../../registro/fonts/barlow-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 600; font-display: swap; src: url('../../registro/fonts/barlow-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-display: swap; src: url('../../registro/fonts/barlow-condensed-latin-700-normal.woff2') format('woff2'); }
+
+:root { --negro: #0d0d0f; --rojo: #e2231a; --azul: #1f5fae; --cian: #19b5d6; --magenta: #d6307e; --gris: #6b7280; --linea: #e6e7ea; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif; color: #15171a; background: #f4f5f7; }
+
+.rp-cabecera { background: var(--negro); display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; border-bottom: 4px solid var(--rojo); }
+.rp-logo img { height: 48px; display: block; }
+.rp-tag { color: #fff; font-family: 'Barlow Condensed', sans-serif; font-size: 1.05rem; letter-spacing: .04em; opacity: .85; }
+
+.rp { max-width: 1180px; margin: 0 auto; padding: 18px 16px 40px; }
+.rp-titulo { font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; font-size: 2rem; margin: 6px 0 14px; letter-spacing: .02em; }
+.rp-titulo::after { content: ''; display: block; width: 64px; height: 4px; background: var(--rojo); margin-top: 6px; }
+
+.rp-filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; background: #fff; padding: 12px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.rp-campo { display: flex; flex-direction: column; gap: 3px; font-size: .78rem; color: var(--gris); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+.rp-campo select, .rp-campo input { font: inherit; font-size: 1rem; text-transform: none; letter-spacing: 0; color: #15171a; font-weight: 400;
+  padding: 9px 10px; border: 1px solid #cfd3d9; border-radius: 8px; background: #fff; min-width: 170px; }
+.rp-campo-evento { flex: 1 1 320px; } .rp-campo-evento select { width: 100%; }
+.rp-campo-buscar { flex: 0 1 220px; }
+.rp-btn-buscar { font: inherit; font-weight: 600; background: var(--rojo); color: #fff; border: 0; border-radius: 8px; padding: 10px 18px; cursor: pointer; }
+
+.rp-vistas { display: flex; gap: 6px; margin: 16px 0 6px; }
+.rp-vistas a { flex: 0 0 auto; text-decoration: none; color: var(--negro); border: 2px solid var(--negro); border-radius: 999px; padding: 7px 18px; font-weight: 600; }
+.rp-vistas a.activa { background: var(--negro); color: #fff; }
+
+.rp-evento { font-family: 'Barlow Condensed', sans-serif; font-size: 1.5rem; text-transform: uppercase; margin: 14px 0 6px; }
+.rp-evento small { display: block; font-family: 'Barlow', sans-serif; text-transform: none; font-size: .95rem; color: var(--gris); font-weight: 400; }
+
+.rp-seccion { background: #fff; border-radius: 12px; overflow: hidden; margin: 14px 0; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.rp-seccion h3 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: var(--negro); color: #fff;
+  font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; font-size: 1.08rem; letter-spacing: .03em; }
+.rp-sexo { padding: 1px 10px; border-radius: 999px; font-size: .9rem; }
+.rp-sexo.f { background: var(--magenta); } .rp-sexo.m { background: var(--azul); }
+.rp-cat { color: var(--cian); }
+.rp-n { margin-left: auto; font-family: 'Barlow', sans-serif; font-size: .8rem; opacity: .7; }
+
+.rp-tabla { width: 100%; border-collapse: collapse; font-size: .93rem; table-layout: fixed; }
+.rp-tabla th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--gris); padding: 8px 10px; border-bottom: 1px solid var(--linea); line-height: 1.15; }
+.rp-tabla td { padding: 8px 10px; border-bottom: 1px solid var(--linea); vertical-align: top; }
+.rp-tabla tbody tr:last-child td { border-bottom: 0; }
+.rp-pos { font-weight: 700; font-family: 'Barlow Condensed', sans-serif; font-size: 1.05rem; white-space: nowrap; }
+.rp-tiempo { white-space: nowrap; }
+.rp-parciales { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: .74rem; color: var(--gris); white-space: nowrap; }
+.rp-parciales b { color: #3b3f45; font-weight: 600; }
+.rp-estado { background: var(--rojo); color: #fff; border-radius: 4px; padding: 0 6px; font-size: .8rem; }
+tr.podio td:first-child { box-shadow: inset 4px 0 0 #c9a227; }
+tr.podio.p2 td:first-child { box-shadow: inset 4px 0 0 #a5adb6; }
+tr.podio.p3 td:first-child { box-shadow: inset 4px 0 0 #b0703b; }
+.rp-movil { display: none; }
+.rp-vacio { background: #fff; border-radius: 12px; padding: 24px; text-align: center; color: var(--gris); }
+
+.rp-pie { background: var(--negro); color: #c8cbd0; display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: center; padding: 18px; font-size: .88rem; }
+.rp-pie a { color: #fff; }
+
+/* Celular: cada atleta es una tarjeta compacta */
+@media (max-width: 720px) {
+  .rp-logo img { height: 38px; }
+  .rp-titulo { font-size: 1.6rem; }
+  .rp-campo, .rp-campo-buscar { flex: 1 1 100%; } .rp-campo select, .rp-campo input { width: 100%; }
+  .rp-btn-buscar { width: 100%; }
+  .rp-vistas a { flex: 1 1 0; text-align: center; padding: 8px 6px; }
+  .rp-tabla thead, .rp-tabla colgroup { display: none; }
+  .rp-tabla { table-layout: auto; }
+  .rp-tabla, .rp-tabla tbody, .rp-tabla tr, .rp-tabla td { display: block; }
+  .rp-tabla tr { display: grid; grid-template-columns: 46px 1fr auto; padding: 9px 12px; border-bottom: 1px solid var(--linea); column-gap: 8px; }
+  .rp-tabla td { border: 0; padding: 0; }
+  .rp-tabla td:not(.rp-pos):not(.rp-col-atleta):not(.rp-tiempo) { display: none; }
+  .rp-tabla td.rp-pos { font-size: 1.3rem; align-self: center; }
+  .rp-tabla td.rp-tiempo { text-align: right; }
+  .rp-tabla td.rp-tiempo .rp-parciales { flex-direction: column; align-items: flex-end; gap: 0; }
+  .rp-movil { display: block; font-size: .78rem; color: var(--gris); margin-top: 1px; }
+  tr.podio { box-shadow: inset 4px 0 0 #c9a227; } tr.podio.p2 { box-shadow: inset 4px 0 0 #a5adb6; } tr.podio.p3 { box-shadow: inset 4px 0 0 #b0703b; }
+  tr.podio td:first-child { box-shadow: none; }
+}
