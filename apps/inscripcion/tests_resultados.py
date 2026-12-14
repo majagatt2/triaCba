@@ -152,18 +152,32 @@ Femenino|Abandono Eva|TC00006|6|DUATLON SPRINT|Mujer 30/34|DNF||||
         self.assertContains(self.client.get(reverse('resultados_revisar', args=[imp.pk])),
                             'Posiciones corregidas según los tiempos (2)')
 
+    def test_respeta_la_numeracion_de_toda_la_carrera(self):
+        # Time Control numera general y sexo sobre toda la carrera: 3° y 21° dentro de "Participativo" está bien
+        txt = """1|Crono
+;1|CRONO
+;SEXO|NOMBRE|CHIP|DORSAL|MODALIDAD|CATEGORIA|TIEMPO|POSICION|POS.SEX.|POS.CAT.|RITMO
+Masculino|Uno Ana|TC1|1|CRONO Participativo|Varones|01:11:30.000|3|3|1|
+Masculino|Dos Beto|TC2|2|CRONO Participativo|Varones|01:24:12.000|21|19|2|
+Masculino|Tres Ciro|TC3|3|CRONO Participativo|Varones|01:20:00.000|22|20|3|
+"""
+        imp = res.preparar(self.evento, txt, 'crono.racecheck', self.staff)
+        pos = {r.nombre: (r.posicion, r.posicion_sexo, r.posicion_categoria) for r in imp.resultados.all()}
+        self.assertEqual(pos, {'Uno Ana': (3, 3, 1), 'Tres Ciro': (21, 19, 2), 'Dos Beto': (22, 20, 3)})
+
     def test_comando_recalcula_resultados_ya_cargados(self):
         imp = res.preparar(self.evento, TXT, 'prueba.racecheck', self.staff)
-        laura = imp.resultados.get(nombre='Gomez Laura')
-        Resultado.objects.filter(pk=laura.pk).update(posicion_sexo=2)        # como venía mal en el archivo
+        juan = imp.resultados.get(persona=self.juan)
+        imp.resultados.filter(pk=juan.pk).update(posicion_sexo=2)            # como venía mal en el archivo:
+        imp.resultados.filter(nombre='Desconocido Fulano').update(posicion_sexo=1)   # invertidos
         out = StringIO()
         call_command('recalcular_posiciones', evento=self.evento.pk, stdout=out)
         self.assertIn('sexo 2→1', out.getvalue())
-        laura.refresh_from_db()
-        self.assertEqual(laura.posicion_sexo, 2)                             # sin --aplicar no guarda
+        juan.refresh_from_db()
+        self.assertEqual(juan.posicion_sexo, 2)                              # sin --aplicar no guarda
         call_command('recalcular_posiciones', evento=self.evento.pk, aplicar=True, stdout=StringIO())
-        laura.refresh_from_db()
-        self.assertEqual((laura.posicion_sexo, laura.posiciones_archivo), (1, {'posicion_sexo': 2}))
+        juan.refresh_from_db()
+        self.assertEqual((juan.posicion_sexo, juan.posiciones_archivo), (1, {'posicion_sexo': 2}))
         # la posta cuenta una vez: sus dos integrantes quedan 1° de su modalidad
         self.assertEqual({r.posicion for r in imp.resultados.filter(modalidad__startswith='POSTA')}, {1})
 
