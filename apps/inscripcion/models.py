@@ -428,6 +428,9 @@ class Resultado(models.Model):
     parciales = models.JSONField(default=list, blank=True)
     ESTADOS = [('', 'Terminó'), ('dnf', 'No terminó (DNF)'), ('dsq', 'Descalificado (DSQ)'), ('dns', 'No largó (DNS)')]
     estado = models.CharField(max_length=3, choices=ESTADOS, blank=True)
+    # posiciones que traía el archivo y no coincidían con los tiempos: {"posicion_sexo": 2, ...}.
+    # Las posiciones guardadas arriba son las recalculadas por tiempo.
+    posiciones_archivo = models.JSONField('Posiciones del archivo (corregidas)', default=dict, blank=True)
 
     class Meta:
         ordering = ['modalidad', 'posicion']

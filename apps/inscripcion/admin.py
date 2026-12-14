@@ -183,7 +183,7 @@ class ResultadoAdmin(admin.ModelAdmin):
     list_filter = ('vinculo', 'evento')
     search_fields = ('nombre', 'dorsal', 'persona__last_name', 'persona__first_name', 'persona__dni')
     raw_id_fields = ('inscripcion', 'persona')
-    readonly_fields = ('importacion', 'evento')
+    readonly_fields = ('importacion', 'evento', 'posiciones_archivo')
 
     def save_model(self, request, obj, form, change):
         if obj.inscripcion_id and (not obj.persona_id or 'inscripcion' in form.changed_data):

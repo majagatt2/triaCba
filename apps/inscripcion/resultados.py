@@ -2,7 +2,7 @@
 Importación de resultados de carrera: lee el archivo de la empresa de cronometraje, vincula cada fila con la
 inscripción del atleta (primero por nombre; dorsal y chip desempatan) y lo deja para revisar antes de confirmar.
 """
-from collections import Counter
+from collections import Counter, defaultdict
 
 from django.db import transaction
 from django.db.models import Count
@@ -73,10 +73,73 @@ def preparar(evento, texto, nombre_archivo='', usuario=None, proveedor='timecont
     for r in nuevos:
         if not r.inscripcion_id and _mod(r.modalidad) in por_modalidad:
             r.evento = por_modalidad[_mod(r.modalidad)].most_common(1)[0][0]
+    recalcular_posiciones(nuevos)
     Resultado.objects.bulk_create(nuevos)
     imp.vinculados = sum(1 for r in nuevos if r.inscripcion_id)
     imp.save(update_fields=['vinculados'])
     return imp
+
+
+POSICIONES = ('posicion', 'posicion_sexo', 'posicion_categoria')
+
+
+def _letra_sexo(r):
+    s = (r.sexo or (r.persona.sexo if r.persona_id and r.persona else '') or '').strip().upper()[:1]
+    return {'V': 'M', 'H': 'M', 'W': 'F', 'D': 'F'}.get(s, s)
+
+
+def recalcular_posiciones(resultados):
+    """Control de las posiciones del archivo: las vuelve a calcular con los tiempos, dentro de cada modalidad
+    (general), modalidad + sexo y modalidad + sexo + categoría. Si el archivo traía otra, se guarda la calculada
+    y la del archivo queda en posiciones_archivo. Cambia los objetos en memoria y devuelve los que cambiaron,
+    cada uno con r.correccion = {campo: (del archivo, calculada)}.
+    - Solo cuentan los que terminaron (sin DNF/DSQ/DNS) y tienen tiempo.
+    - Con el mismo tiempo se respeta el orden del archivo (puede desempatar por milésimas que no vemos).
+    - Una posta (un resultado por integrante) cuenta una sola vez.
+    - Si en una modalidad alguien terminó con posición pero sin tiempo, esa modalidad no se toca."""
+    por_modalidad = defaultdict(list)
+    for r in resultados:
+        por_modalidad[_mod(r.modalidad)].append(r)
+    cambiados = []
+    for filas in por_modalidad.values():
+        terminaron = [r for r in filas if not r.estado and (r.tiempo is not None or r.posicion)]
+        if not terminaron or any(r.tiempo is None for r in terminaron):
+            continue
+        unidades = {}
+        for r in terminaron:
+            unidades.setdefault((r.nombre, r.dorsal, r.tiempo), []).append(r)
+        orden = sorted(unidades.values(), key=lambda g: (g[0].tiempo, _orden(g[0].posicion), g[0].nombre))
+        cuenta = Counter()
+        for grupo in orden:
+            r0 = grupo[0]
+            sexo, cat = _letra_sexo(r0), _mod(r0.categoria)
+            cuenta['general'] += 1
+            calculadas = {'posicion': cuenta['general']}
+            if sexo:
+                cuenta['s', sexo] += 1
+                calculadas['posicion_sexo'] = cuenta['s', sexo]
+                if cat:
+                    cuenta['c', sexo, cat] += 1
+                    calculadas['posicion_categoria'] = cuenta['c', sexo, cat]
+            for r in grupo:
+                correccion = {}
+                for campo, valor in calculadas.items():
+                    actual = getattr(r, campo)
+                    if actual == valor:
+                        continue
+                    if actual is not None:
+                        original = (r.posiciones_archivo or {}).get(campo, actual)
+                        correccion[campo] = (original, valor)
+                        r.posiciones_archivo = dict(r.posiciones_archivo or {}, **{campo: original})
+                    setattr(r, campo, valor)
+                if correccion:
+                    r.correccion = correccion
+                    cambiados.append(r)
+    return cambiados
+
+
+def _orden(n):
+    return n if n is not None else 10 ** 6
 
 
 def _mod(m):
@@ -118,11 +181,13 @@ def revision(imp):
     con_resultado = {r.inscripcion_id for r in resultados if r.inscripcion_id}
     # "no corrieron": solo de los eventos que cubre este archivo (si Andrés manda uno por evento, el otro no cuenta)
     eventos_archivo = {r.evento_id for r in resultados if r.inscripcion_id} or {imp.evento_id}
+    corregidas = sorted((r for r in resultados if r.posiciones_archivo),
+                        key=lambda r: (r.modalidad, r.categoria, r.posicion_categoria or 0))
     no_corrieron = (Inscripcion.objects.filter(eventoRelacionado__in=eventos_archivo, confirm_pago=True)
                     .exclude(pk__in=con_resultado).select_related('persona').order_by('persona__last_name'))
     return {
         'resultados': resultados, 'sin_vincular': sin_vincular, 'a_revisar': a_revisar, 'cambios': cambios,
-        'no_corrieron': no_corrieron,
+        'no_corrieron': no_corrieron, 'corregidas': corregidas,
         'por_modalidad': sorted(Counter(r.modalidad for r in resultados).items()),
     }
 

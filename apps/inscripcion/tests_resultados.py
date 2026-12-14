@@ -3,7 +3,7 @@ Cronometraje: Excel para Time Control, importación del TXT de resultados y "Mis
 Correr con:  LOCAL_SYNCDB=1 python manage.py test apps.inscripcion.tests_resultados
 """
 from datetime import date, timedelta
-from io import BytesIO
+from io import BytesIO, StringIO
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
@@ -124,6 +124,48 @@ class CronometrajeTests(TestCase):
         self.assertEqual(len(rev['sin_vincular']), 1)
         self.assertEqual([i for _, i in rev['cambios']], [self.i_laura])
         self.assertEqual(list(rev['no_corrieron']), [self.i_nocorrio])
+
+    def test_corrige_posiciones_que_no_coinciden_con_los_tiempos(self):
+        # Caso real (Rumipal 12/12): el TXT pone 2a en sexo y categoría a quien tiene el mejor tiempo.
+        txt = """1|Duatlon Prueba
+;1|DUATLON SPRINT
+;SEXO|NOMBRE|CHIP|DORSAL|MODALIDAD|CATEGORIA|TIEMPO|POSICION|POS.SEX.|POS.CAT.|RITMO
+Masculino|Rapido Juan|TC00001|1|DUATLON SPRINT|Varon 30/34|00:50:00.000|1|1|1|
+Femenino|Otra Ana|TC00002|2|DUATLON SPRINT|Mujer 18/24|00:58:00.000|3|1|1|
+Femenino|Ureta Manuela|TC00003|3|DUATLON SPRINT|Mujer 18/24|00:57:00.000|2|2|2|
+Femenino|Empate Uno|TC00004|4|DUATLON SPRINT|Mujer 30/34|01:05:00.000|5|4|2|
+Femenino|Empate Dos|TC00005|5|DUATLON SPRINT|Mujer 30/34|01:05:00.000|4|3|1|
+Femenino|Abandono Eva|TC00006|6|DUATLON SPRINT|Mujer 30/34|DNF||||
+"""
+        imp = res.preparar(self.evento, txt, 'duatlon.racecheck', self.staff)
+        pos = {r.nombre: (r.posicion, r.posicion_sexo, r.posicion_categoria) for r in imp.resultados.all()}
+        self.assertEqual(pos['Ureta Manuela'], (2, 1, 1))
+        self.assertEqual(pos['Otra Ana'], (3, 2, 2))
+        self.assertEqual(pos['Rapido Juan'], (1, 1, 1))
+        # con el mismo tiempo se respeta el orden del archivo
+        self.assertEqual((pos['Empate Dos'], pos['Empate Uno']), ((4, 3, 1), (5, 4, 2)))
+        self.assertEqual(pos['Abandono Eva'], (None, None, None))
+        manuela = imp.resultados.get(nombre='Ureta Manuela')
+        self.assertEqual(manuela.posiciones_archivo, {'posicion_sexo': 2, 'posicion_categoria': 2})
+        self.assertEqual({r.nombre for r in res.revision(imp)['corregidas']}, {'Ureta Manuela', 'Otra Ana'})
+        self.client.force_login(self.staff)
+        self.assertContains(self.client.get(reverse('resultados_revisar', args=[imp.pk])),
+                            'Posiciones corregidas según los tiempos (2)')
+
+    def test_comando_recalcula_resultados_ya_cargados(self):
+        imp = res.preparar(self.evento, TXT, 'prueba.racecheck', self.staff)
+        laura = imp.resultados.get(nombre='Gomez Laura')
+        Resultado.objects.filter(pk=laura.pk).update(posicion_sexo=2)        # como venía mal en el archivo
+        out = StringIO()
+        call_command('recalcular_posiciones', evento=self.evento.pk, stdout=out)
+        self.assertIn('sexo 2→1', out.getvalue())
+        laura.refresh_from_db()
+        self.assertEqual(laura.posicion_sexo, 2)                             # sin --aplicar no guarda
+        call_command('recalcular_posiciones', evento=self.evento.pk, aplicar=True, stdout=StringIO())
+        laura.refresh_from_db()
+        self.assertEqual((laura.posicion_sexo, laura.posiciones_archivo), (1, {'posicion_sexo': 2}))
+        # la posta cuenta una vez: sus dos integrantes quedan 1° de su modalidad
+        self.assertEqual({r.posicion for r in imp.resultados.filter(modalidad__startswith='POSTA')}, {1})
 
     def test_pantallas_de_staff_y_mis_carreras(self):
         self.client.force_login(self.staff)
