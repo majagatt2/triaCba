@@ -174,3 +174,61 @@ class EmmacRegistroTests(TestCase):
         self.assertEqual(EmmacCambio.objects.get().motivo, 'Migrado del carnet')
         mig.deshacer(django_apps, None)
         self.assertEqual(Emmac.objects.count(), 0)
+
+
+class CargarFormularioTests(TestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.tipo = AsociadoTipo.objects.create(tipoAsociado='Activo', duracion=365)
+        turno = EntrenamientoTurno.objects.create(nombre='M', cupo_turno=1, desde='07:00', hasta='08:00')
+        EntrenadoresKempe.objects.create(id=12, nombre='Sin entrenador', turno=turno, habilitado=True)
+        cls.ebole = EntrenadoresKempe.objects.create(nombre='Matias Ebole', turno=turno, habilitado=True)
+
+    def archivo(self, filas):
+        import tempfile
+        f = tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False, encoding='utf-8')
+        f.write('dni,vencimiento,entrenador,orden\n' + '\n'.join(filas) + '\n')
+        f.close()
+        return f.name
+
+    def correr(self, ruta, *extra):
+        from io import StringIO
+        from django.core.management import call_command
+        out = StringIO()
+        call_command('cargar_emmac_formulario', '--archivo', ruta, *extra, stdout=out)
+        return out.getvalue()
+
+    def test_prueba_y_aplicar(self):
+        a = persona(30)
+        Asociado.objects.create(persona=a, tipoAsociado=self.tipo, obra_social='-', entrenador=self.ebole,
+                                fecha_emision_emmac=date(2025, 6, 1))
+        b = persona(31)
+        ruta = self.archivo([f'{a.dni},2027-03-02,Matías Ébole,1', f'{b.dni},2026-01-10,Lucas Cocha,2',
+                             f'{a.dni},2027-03-02,Alejandro González,5', '99999999,2027-01-01,X,9'])
+        salida = self.correr(ruta)
+        self.assertIn('EMMAC a cargar: 2', salida)
+        self.assertIn('DNI que no está en el sistema: 1', salida)
+        self.assertIn('Repetidos en el archivo, misma fecha (se carga una vez): 1', salida)
+        self.assertIn('PRUEBA', salida)
+        self.assertFalse(Emmac.objects.filter(origen=Emmac.ORIGEN_FORMULARIO).exists())
+
+        salida = self.correr(ruta, '--aplicar')
+        self.assertIn('Grabados 2 EMMAC.', salida)
+        e = srv.emmac_actual(a)
+        self.assertEqual((e.vencimiento, e.origen, e.fuente_vencimiento, e.detalle_origen),
+                         (date(2027, 3, 2), Emmac.ORIGEN_FORMULARIO, Emmac.FUENTE_FORMULARIO, 'Formulario Asociación 12/2026'))
+        self.assertEqual(a.emmacs.count(), 2)                       # el anterior queda en el historial
+        self.assertIn('Ya cargados antes (se saltean): 2', self.correr(ruta, '--aplicar'))   # no duplica
+        self.assertEqual(Emmac.objects.filter(origen=Emmac.ORIGEN_FORMULARIO).count(), 2)
+
+    def test_conflicto_no_se_carga(self):
+        a = persona(32)
+        salida = self.correr(self.archivo([f'{a.dni},2027-03-02,,1', f'{a.dni},2027-04-02,,2']), '--aplicar')
+        self.assertIn('dos vencimientos distintos (no se carga): 1', salida)
+        self.assertFalse(a.emmacs.exists())
+
+    def test_dni_con_puntos(self):
+        from apps.socio.management.commands.cargar_emmac_formulario import normalizar_dni
+        self.assertEqual(normalizar_dni('33.415.282'), normalizar_dni('33415282'))
+        self.assertEqual(normalizar_dni('Fw988177'), 'FW988177')
