@@ -28,3 +28,24 @@ class AppInstalableTests(TestCase):
         self.assertContains(r, 'Instalá la app')
         self.assertContains(r, 'Agregar a inicio')
         self.assertContains(self.client.get(reverse('login')), 'rel="manifest"')
+
+
+class RutasSueltasTests(TestCase):
+    """La raiz, robots.txt y los iconos que piden los navegadores ya no dan 404."""
+
+    def test_raiz_va_al_inicio(self):
+        r = self.client.get('/', secure=True)
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(r['Location'], '/registro/index')
+
+    def test_robots(self):
+        r = self.client.get('/robots.txt', secure=True)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('Disallow: /', r.content.decode())
+        self.assertIn('Allow: /resultados/', r.content.decode())
+
+    def test_iconos(self):
+        for url in ('/favicon.ico', '/apple-touch-icon.png', '/apple-touch-icon-precomposed.png'):
+            r = self.client.get(url, secure=True)
+            self.assertEqual(r.status_code, 302, url)
+            self.assertIn('/static/registro/', r['Location'])

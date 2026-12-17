@@ -18,13 +18,36 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.urls import path, include
 from apps.inscripcion import views_resultados
-from django.views.generic import TemplateView
+from django.http import HttpResponse
+from django.templatetags.static import static as static_url
+from django.views.generic import RedirectView, TemplateView
 
 from apps.registro import views_app
 
 
 
+ROBOTS = 'User-agent: *\nAllow: /resultados/\nDisallow: /\n'   # el portal es privado salvo resultados
+
+
+def robots_txt(request):
+    return HttpResponse(ROBOTS, content_type='text/plain')
+
+
+class IconoView(RedirectView):
+    """/favicon.ico y /apple-touch-icon*.png: los piden los navegadores solos (antes daban 404 en el log)."""
+    archivo = ''
+
+    def get_redirect_url(self, *args, **kwargs):
+        return static_url(self.archivo)
+
+
 urlpatterns = [
+    # la raiz no tenia pagina (404 en el log): va al inicio, que pide ingresar si no hay sesion
+    path('', RedirectView.as_view(pattern_name='index', permanent=False), name='raiz'),
+    path('robots.txt', robots_txt),
+    path('favicon.ico', IconoView.as_view(archivo='registro/img/favicon2.png')),
+    path('apple-touch-icon.png', IconoView.as_view(archivo='registro/app/apple-touch-icon.png')),
+    path('apple-touch-icon-precomposed.png', IconoView.as_view(archivo='registro/app/apple-touch-icon.png')),
     path('admin/', admin.site.urls),
 
     path('escuela/', include('apps.escuela.urls')),
