@@ -107,12 +107,10 @@ class ResumenViewsEscuela(ListView):
 
     def get_context_data(self, **kwargs):
         context = super(ResumenViewsEscuela, self).get_context_data(**kwargs)
-        context['escuela'] = Asociado.objects.filter(
-            estado=True, entrenador=1).select_related('tipoAsociado')
-        context['escuela_no_asisten'] = Asociado.objects.filter(
-            estado=True, entrenador=1,asiste=False)
-        context['escuela_asisten'] = Asociado.objects.filter(
-            estado=True, entrenador=1, asiste=True)
+        base = Asociado.objects.select_related('persona', 'tipoAsociado').prefetch_related('persona__emmacs')
+        context['escuela'] = base.filter(estado=True, entrenador=1)
+        context['escuela_no_asisten'] = base.filter(estado=True, entrenador=1, asiste=False)
+        context['escuela_asisten'] = base.filter(estado=True, entrenador=1, asiste=True)
 
         # cantidad, pesos y alumnos distintos por año y forma de pago, en UNA consulta
         # (antes: una consulta por año y forma de pago, y otra por cada pago para ver el alumno)
@@ -138,7 +136,7 @@ class ResumenViewsEscuela(ListView):
         menores = 0
         intermedio = 0
         mayores = 0
-        for a in Asociado.objects.filter(estado=True, entrenador=1, asiste=True).select_related('persona'):
+        for a in Asociado.objects.filter(estado=True, entrenador=1, asiste=True).select_related('persona').prefetch_related('persona__emmacs'):
             if a.persona.get_edad >0 and a.persona.get_edad <= 8:
                 menores += 1
             elif a.persona.get_edad > 8 and a.persona.get_edad <= 12:
@@ -151,7 +149,7 @@ class ResumenViewsEscuela(ListView):
         context['mayores'] = mayores
 
         lista_x_edad = []
-        for a in Asociado.objects.filter(estado=True, entrenador=1).select_related('persona'):
+        for a in Asociado.objects.filter(estado=True, entrenador=1).select_related('persona').prefetch_related('persona__emmacs'):
             lista_x_edad.append({'edad':a.persona.get_edad,'asociado':a.persona})
         context['edades'] = lista_x_edad
 
@@ -238,7 +236,7 @@ class ExportarSociosMixin:
 
 class SociosList(ExportarSociosMixin, ListView):
     model = Asociado
-    queryset = Asociado.objects.filter(estado=True).select_related('persona', 'tipoAsociado', 'entrenador')
+    queryset = Asociado.objects.filter(estado=True).select_related('persona', 'tipoAsociado', 'entrenador').prefetch_related('persona__emmacs')
     template_name = 'administrador/lista_asociados.html'
     nombre_excel = 'socios-activos'
 
@@ -256,7 +254,7 @@ class SociosListAsamblea(ExportarSociosMixin, ListView):
 
     def get_queryset(self):
         socios = (Asociado.objects.filter(estado=True)
-                  .select_related('persona', 'tipoAsociado', 'entrenador')
+                  .select_related('persona', 'tipoAsociado', 'entrenador').prefetch_related('persona__emmacs')
                   .order_by('persona__last_name', 'persona__first_name'))
         return [a for a in socios if a.persona and a.persona.get_edad >= 18]
 
@@ -267,14 +265,14 @@ class SociosListAsamblea(ExportarSociosMixin, ListView):
 
 class AsociadosPublicoList(ListView):
     model = Asociado
-    queryset = Asociado.objects.filter(estado=True).select_related('persona', 'tipoAsociado', 'entrenador')
+    queryset = Asociado.objects.filter(estado=True).select_related('persona', 'tipoAsociado', 'entrenador').prefetch_related('persona__emmacs')
     ordering = ["persona",]
     template_name = 'administrador/lista_asociados_publico.html'
 
 
 class AsociadosEscuelaList(ListView):
     model = Asociado
-    queryset = Asociado.objects.filter(entrenador=1, estado=True).select_related('persona', 'tipoAsociado', 'entrenador')
+    queryset = Asociado.objects.filter(entrenador=1, estado=True).select_related('persona', 'tipoAsociado', 'entrenador').prefetch_related('persona__emmacs')
     template_name = 'administrador/lista_escuela.html'
 
 
@@ -284,7 +282,7 @@ def _pagos_con_asociados(pagos):
     vueltas), y eso hacia muy lentas las listas de pagos y la cuenta corriente."""
     pagos = list(pagos)
     por_persona = defaultdict(list)
-    for a in Asociado.objects.select_related('persona', 'tipoAsociado'):
+    for a in Asociado.objects.select_related('persona', 'tipoAsociado').prefetch_related('persona__emmacs'):
         por_persona[a.persona_id].append(a)
     for c in pagos:
         c.asociados_match = por_persona.get(c.personaAsociada_id, [])
@@ -367,7 +365,7 @@ class AsociadoPagosEscuelaList_mensual(ListView):
         context = super(AsociadoPagosEscuelaList_mensual,
                         self).get_context_data(**kwargs)
         bonos = list(EscuelaFormasPago.objects.all())
-        asociados = list(Asociado.objects.filter(estado=True, entrenador=1, asiste=True).select_related('persona'))
+        asociados = list(Asociado.objects.filter(estado=True, entrenador=1, asiste=True).select_related('persona').prefetch_related('persona__emmacs'))
         # celdas de cada fila armadas aca (antes el template recorria asociados x pagos x bonos)
         celdas = defaultdict(list)
         for c in context['object_list']:
@@ -412,7 +410,7 @@ class EntrenadoresList(ExportarSociosMixin, ListView):
 
     def get_queryset(self):
         qs = (Asociado.objects.filter(estado=True)
-              .select_related('persona', 'tipoAsociado', 'entrenador')
+              .select_related('persona', 'tipoAsociado', 'entrenador').prefetch_related('persona__emmacs')
               .order_by('entrenador__nombre', 'persona__last_name', 'persona__first_name'))
         if self.entrenador_elegido():
             qs = qs.filter(entrenador_id=self.entrenador_elegido())
@@ -638,7 +636,7 @@ class EventosList(ListView):
 
 class SeguroListAsociados(ListView):
     model = Asociado
-    queryset = Asociado.objects.filter(estado=True).select_related('persona', 'tipoAsociado', 'entrenador')
+    queryset = Asociado.objects.filter(estado=True).select_related('persona', 'tipoAsociado', 'entrenador').prefetch_related('persona__emmacs')
     template_name = 'seguro/lista_seguro_asociados.html'
     ordering = ['persona',]
 
@@ -665,13 +663,13 @@ class SeguroListInscriptos(ListView):
 
 class KempesList(ListView):
     model = Asociado
-    queryset = Asociado.objects.filter(estado=True).exclude(entrenador=12).select_related('persona', 'tipoAsociado', 'entrenador')
+    queryset = Asociado.objects.filter(estado=True).exclude(entrenador=12).select_related('persona', 'tipoAsociado', 'entrenador').prefetch_related('persona__emmacs')
     template_name = 'administrador/lista_kempes.html'
     ordering = ['persona', ]
 
 class AgenciaList(ListView):
     model = Asociado
-    queryset = Asociado.objects.filter(estado=True).exclude(entrenador=12).select_related('persona', 'tipoAsociado', 'entrenador')
+    queryset = Asociado.objects.filter(estado=True).exclude(entrenador=12).select_related('persona', 'tipoAsociado', 'entrenador').prefetch_related('persona__emmacs')
     template_name = 'administrador/lista_agencia.html'
     ordering = ['persona', ]
 

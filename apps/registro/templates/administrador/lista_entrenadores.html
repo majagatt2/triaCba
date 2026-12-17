@@ -42,7 +42,7 @@
                 <td>{{ edad }}</td>
                 <td>{% if s.persona.email %}<a href="mailto:{{ s.persona.email|lower }}">{{ s.persona.email|lower }}</a>{% endif %}</td>
                 <td><span class="estado-tag {{ sit.1 }}">{{ sit.0 }}</span></td>
-                <td data-content="{{ s.get_vencimiento_emmac|date:'Ymd' }}">{% if s.fecha_emision_emmac %}{{ s.get_vencimiento_emmac|date:"d/m/Y" }}{% else %}<span style="color:#B01E1E">Sin EMMAC</span>{% endif %}</td>
+                <td data-content="{{ s.get_vencimiento_emmac|date:'Ymd' }}">{% if s.fecha_emision_emmac or s.emmac_actual %}{{ s.get_vencimiento_emmac|date:"d/m/Y" }}{% else %}<span style="color:#B01E1E">Sin EMMAC</span>{% endif %}</td>
                 <td>{{ s.tipoAsociado }}</td>
                 <td>{% if edad >= 18 %}<span class="text-muted">Mayor</span>{% elif s.responsable_tutor %}{{ s.responsable_tutor }}{% if s.telefono_responsable %} · {{ s.telefono_responsable }}{% endif %}{% else %}<b style="color:#B01E1E">Pedir urgente</b>{% endif %}</td>
                 <td>{% if s.emmac_file and s.emmac_file.name != 'media/emmac/FALTA_EMMAC.png' %}<a href="{{ s.emmac_file.url }}" target="_blank" rel="noopener" title="Ver EMMAC"><i class="bi bi-file-earmark-image" style="font-size:1.25rem"></i></a>{% else %}<span style="color:#B01E1E">Falta</span>{% endif %}</td>

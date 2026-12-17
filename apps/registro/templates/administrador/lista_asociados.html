@@ -42,7 +42,7 @@
                 <td data-content="{{ s.persona.fechaNacimiento|date:'Ymd' }}">{{ s.persona.fechaNacimiento|date:"d/m/Y" }}</td>
                 <td>{% if s.persona.email %}<a href="mailto:{{ s.persona.email|lower }}">{{ s.persona.email|lower }}</a>{% endif %}</td>
                 <td><span class="estado-tag {{ sit.1 }}">{{ sit.0 }}</span></td>
-                <td data-content="{{ s.get_vencimiento_emmac|date:'Ymd' }}">{% if s.fecha_emision_emmac %}{{ s.get_vencimiento_emmac|date:"d/m/Y" }}{% else %}<span style="color:#B01E1E">Sin EMMAC</span>{% endif %}</td>
+                <td data-content="{{ s.get_vencimiento_emmac|date:'Ymd' }}">{% if s.fecha_emision_emmac or s.emmac_actual %}{{ s.get_vencimiento_emmac|date:"d/m/Y" }}{% else %}<span style="color:#B01E1E">Sin EMMAC</span>{% endif %}</td>
                 <td data-content="{{ s.get_vencimiento|date:'Ymd' }}">{{ s.get_vencimiento|date:"d/m/Y" }}</td>
                 <td>{{ s.tipoAsociado }}</td>
                 <td>{{ s.entrenador }}</td>

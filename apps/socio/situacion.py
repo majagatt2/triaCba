@@ -48,7 +48,7 @@ class Situacion:
     @property
     def emmac_vencido(self):
         a = self.actual
-        return bool(a and self.es_socio and (not a.fecha_emision_emmac or not a.get_sit_emmac))
+        return bool(a and self.es_socio and ((not a.fecha_emision_emmac and not a.emmac_actual) or not a.get_sit_emmac))
 
     @property
     def alumno_escuela(self):
@@ -67,6 +67,8 @@ def situacion_de(persona, hoy=None):
     if not getattr(persona, 'pk', None):
         return Situacion('nunca')
     carnets = list(Asociado.objects.filter(persona=persona).select_related('tipoAsociado').order_by('id'))
+    for c in carnets:
+        c.persona = persona          # evita volver a leer la persona (el EMMAC se busca por ella)
     if not carnets:
         return Situacion('nunca')
     ultimo = carnets[-1]

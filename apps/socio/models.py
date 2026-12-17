@@ -119,9 +119,25 @@ class Asociado(models.Model):
             return self.emmac_file.url
         return ''
 
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        # el EMMAC declarado en el carnet pasa al registro propio (apps/socio/emmac.py).
+        # Quien lo carga: la vista o el admin lo dejan en _usuario_emmac antes de guardar.
+        from apps.socio.emmac import desde_asociado
+        desde_asociado(self, usuario=getattr(self, '_usuario_emmac', None))
+
+    @property
+    def emmac_actual(self):
+        """El EMMAC vigente de la persona (registro propio). None si nunca se cargo uno."""
+        from apps.socio.emmac import emmac_actual
+        return emmac_actual(self.persona) if self.persona_id else None
+
     @property
     def get_vencimiento_emmac(self):
-        # Sin fecha de emision cargada se toma como vencido (antes la pagina daba error 500)
+        e = self.emmac_actual
+        if e:
+            return e.vencimiento
+        # Sin registro ni fecha de emision se toma como vencido (antes la pagina daba error 500)
         if not self.fecha_emision_emmac:
             return date(2000, 1, 1)
         vencimiento = self.fecha_emision_emmac + timedelta(days=365)
@@ -129,6 +145,8 @@ class Asociado(models.Model):
 
     @property
     def get_emmac_no_presentado(self):
+        if self.emmac_actual:
+            return False
         if self.fecha_emision_emmac == date(2000,1,1):
             return True
 
@@ -266,3 +284,95 @@ class AsociadoPagos(models.Model):
 
 
 
+
+
+# ---------------------------------------------------------------------------------------------
+# EMMAC como registro propio (17/12/2026). Antes solo existia Asociado.fecha_emision_emmac y el
+# vencimiento se calculaba como emision + 365. Desde 2026 el EMMAC nuevo vence cerca del primer
+# cumpleanios posterior a la emision (no exacto: la fecha real esta en el QR del certificado).
+# Cada registro guarda su vencimiento explicito, de donde salio, y un historial de cambios.
+# Es dato de salud: solo staff.
+# ---------------------------------------------------------------------------------------------
+class Emmac(models.Model):
+    ORIGEN_ATLETA = 'atleta'
+    ORIGEN_ASOCIACION = 'asociacion'
+    ORIGEN_FORMULARIO = 'formulario'
+    ORIGEN_MIGRACION = 'migracion'
+    ORIGENES = [
+        (ORIGEN_ATLETA, 'Lo subió el atleta'),
+        (ORIGEN_ASOCIACION, 'Lo cargó la Asociación'),
+        (ORIGEN_FORMULARIO, 'Formulario de la Asociación (sin comprobante)'),
+        (ORIGEN_MIGRACION, 'Migrado del carnet (emisión + 365)'),
+    ]
+    FUENTE_QR = 'qr'
+    FUENTE_CUMPLE = 'cumple'
+    FUENTE_365 = '365'
+    FUENTE_FORMULARIO = 'formulario'
+    FUENTE_MANUAL = 'manual'
+    FUENTES_VENCIMIENTO = [
+        (FUENTE_QR, 'Leído del QR del certificado'),
+        (FUENTE_CUMPLE, 'Estimado: primer cumpleaños después de la emisión'),
+        (FUENTE_365, 'Estimado: emisión + 365 días (régimen anterior)'),
+        (FUENTE_FORMULARIO, 'Declarado en formulario de la Asociación'),
+        (FUENTE_MANUAL, 'Cargado o corregido a mano por el staff'),
+    ]
+
+    persona = models.ForeignKey(Persona, on_delete=models.CASCADE, related_name='emmacs')
+    asociado = models.ForeignKey(Asociado, on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name='emmacs', help_text='Carnet con el que se presentó, si corresponde.')
+    fecha_emision = models.DateField('Emisión', null=True, blank=True)
+    vencimiento = models.DateField('Vencimiento')
+    fuente_vencimiento = models.CharField('De dónde sale el vencimiento', max_length=12,
+                                          choices=FUENTES_VENCIMIENTO, default=FUENTE_MANUAL)
+    numero = models.CharField('Número', max_length=30, blank=True, default='')
+    archivo = models.FileField(upload_to='media/emmac', null=True, blank=True, validators=[validate_field_size])
+    origen = models.CharField(max_length=12, choices=ORIGENES, default=ORIGEN_ASOCIACION)
+    detalle_origen = models.CharField(max_length=80, blank=True, default='',
+                                      help_text='Por ejemplo: "Formulario Asociación 12/2026".')
+    verificado = models.BooleanField('Verificado por el staff', default=False)
+    verificado_por = models.ForeignKey(Persona, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    verificado_en = models.DateTimeField(null=True, blank=True)
+    registrado = models.DateTimeField('Registrado', default=timezone.now,
+                                      help_text='Ordena los EMMAC de la persona: el más reciente es el vigente.')
+    creado_por = models.ForeignKey(Persona, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    modificado_por = models.ForeignKey(Persona, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    modificado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'EMMAC'
+        verbose_name_plural = 'EMMAC'
+        ordering = ['-registrado', '-id']
+
+    def __str__(self):
+        return f"EMMAC {self.persona} vence {self.vencimiento:%d/%m/%Y}"
+
+    @property
+    def vigente(self):
+        return self.vencimiento >= date.today()
+
+    @property
+    def tiene_comprobante(self):
+        return bool(self.archivo)
+
+    @property
+    def vencimiento_estimado(self):
+        return self.fuente_vencimiento in (self.FUENTE_CUMPLE, self.FUENTE_365)
+
+
+class EmmacCambio(models.Model):
+    """Historial: quién cambió qué dato de un EMMAC y cuándo."""
+    emmac = models.ForeignKey(Emmac, on_delete=models.CASCADE, related_name='cambios')
+    fecha = models.DateTimeField(auto_now_add=True)
+    usuario = models.ForeignKey(Persona, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    campo = models.CharField(max_length=40)
+    antes = models.CharField(max_length=120, blank=True, default='')
+    despues = models.CharField(max_length=120, blank=True, default='')
+    motivo = models.CharField(max_length=200, blank=True, default='')
+
+    class Meta:
+        verbose_name = 'cambio de EMMAC'
+        verbose_name_plural = 'cambios de EMMAC'
+        ordering = ['-fecha', '-id']
+
+    def __str__(self):
+        return f"{self.campo}: {self.antes} → {self.despues}"

@@ -19,6 +19,54 @@ class AsociadoAdmin(admin.ModelAdmin):
     def emmac_foto(self, obj):
         return miniatura_html(obj.emmac_file)
 
+    def save_model(self, request, obj, form, change):
+        obj._usuario_emmac = request.user          # el EMMAC del carnet queda con quien lo cargo
+        super().save_model(request, obj, form, change)
+
+
+class EmmacCambioInline(admin.TabularInline):
+    model = EmmacCambio
+    extra = 0
+    can_delete = False
+    fields = ('fecha', 'usuario', 'campo', 'antes', 'despues', 'motivo')
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+class EmmacAdmin(admin.ModelAdmin):
+    """Los cambios se guardan con apps.socio.emmac.actualizar, asi quedan en el historial."""
+    list_display = ('persona', 'vencimiento', 'fuente_vencimiento', 'origen', 'verificado', 'archivo_foto', 'registrado')
+    list_filter = ('origen', 'fuente_vencimiento', 'verificado')
+    search_fields = ('persona__last_name', 'persona__first_name', 'persona__dni')
+    autocomplete_fields = ()
+    raw_id_fields = ('persona', 'asociado')
+    readonly_fields = ('creado_por', 'modificado_por', 'modificado_en', 'verificado_por', 'verificado_en')
+    inlines = [EmmacCambioInline]
+    list_per_page = 25
+
+    def archivo_foto(self, obj):
+        return miniatura_html(obj.archivo) if obj.archivo else '—'
+    archivo_foto.short_description = 'Comprobante'
+
+    def save_model(self, request, obj, form, change):
+        from apps.socio import emmac as srv
+        if not change:
+            obj.creado_por = obj.modificado_por = request.user
+            super().save_model(request, obj, form, change)
+            EmmacCambio.objects.create(emmac=obj, usuario=request.user, campo='alta',
+                                       despues=f'vence {obj.vencimiento:%d/%m/%Y}', motivo='Alta desde el admin')
+            return
+        original = Emmac.objects.get(pk=obj.pk)
+        campos = {c: form.cleaned_data[c] for c in form.changed_data if c in srv.CAMPOS_EDITABLES}
+        for c in campos:                      # se aplican desde el original para registrar el "antes"
+            setattr(obj, c, getattr(original, c))
+        otros = [c for c in form.changed_data if c not in srv.CAMPOS_EDITABLES]
+        if otros:
+            super().save_model(request, obj, form, change)
+        srv.actualizar(obj, usuario=request.user, motivo='Editado desde el admin', **campos)
+
 
 class AsociadoTipoAdmin(admin.ModelAdmin):
     list_display = ['tipoAsociado','duracion']
@@ -84,3 +132,4 @@ admin.site.register(AsociadoCosto, AsociadoCostoAdmin)
 admin.site.register(EntrenamientoTurno, EntrenamientoTurnoAdmin)
 admin.site.register(EntrenadoresKempe, EntrenadorAdmin)
 admin.site.register(AsociadoRequisitos, AsociadoRequisitosAdmin)
+admin.site.register(Emmac, EmmacAdmin)

@@ -165,6 +165,7 @@ class AsociadoCreate(LoginRequiredMixin, SuccessMessageMixin, CreateView):
                 nuevo.emmac_file = anterior.emmac_file      # renovacion: si no sube otro, queda el EMMAC que ya tenia
             # renueva antes de vencer: el periodo nuevo empieza el dia siguiente al vencimiento; si no, el dia del pago
             nuevo.inicio = inicio_nuevo_periodo(persona, pago.fechaPago)
+            nuevo._usuario_emmac = request.user       # queda en el historial del EMMAC
             nuevo.save()
             pago.save()
 
@@ -207,6 +208,7 @@ class AsociadoEditar(LoginRequiredMixin, SuccessMessageMixin, UpdateView):
 
     def form_valid(self, form):
         form.instance.asociado = self.request.user
+        form.instance._usuario_emmac = self.request.user     # queda en el historial del EMMAC
         return super().form_valid(form)
 
 
@@ -304,7 +306,7 @@ def datos_carnet(asociado):
         estado, estado_texto = 'pendiente', 'Pendiente de activación'
     else:
         estado, estado_texto = 'vigente', 'Vigente'
-    emmac_presentado = bool(asociado.fecha_emision_emmac) and not asociado.get_emmac_no_presentado
+    emmac_presentado = bool(asociado.emmac_actual) or (bool(asociado.fecha_emision_emmac) and not asociado.get_emmac_no_presentado)
     persona = asociado.persona
     foto = ''
     if persona.fotoPerfil and 'Default_1234' not in persona.fotoPerfil.name:

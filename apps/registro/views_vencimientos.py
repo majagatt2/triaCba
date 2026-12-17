@@ -32,7 +32,7 @@ def vencimientos_del_mes(primero):
     """Un renglon por persona cuyo periodo vence en el mes (el periodo mas nuevo que vence ese mes)."""
     ultimo_dia = date(primero.year, primero.month, monthrange(primero.year, primero.month)[1])
     por_persona = {}
-    for a in (Asociado.objects.select_related('persona', 'tipoAsociado', 'entrenador')
+    for a in (Asociado.objects.select_related('persona', 'tipoAsociado', 'entrenador').prefetch_related('persona__emmacs')
               .exclude(persona=None).order_by('id')):
         por_persona.setdefault(a.persona_id, []).append(a)
     filas = []

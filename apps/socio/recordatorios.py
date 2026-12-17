@@ -37,7 +37,7 @@ def candidatos(hoy=None):
     hoy = hoy or hoy_cordoba()
     hasta = hoy + timedelta(days=DIAS_AVISO_RENOVACION)
     ultimos = {}
-    for a in Asociado.objects.select_related('persona', 'tipoAsociado').exclude(persona=None).order_by('id'):
+    for a in Asociado.objects.select_related('persona', 'tipoAsociado').prefetch_related('persona__emmacs').exclude(persona=None).order_by('id'):
         ultimos[a.persona_id] = a
     salida = [a for a in ultimos.values()
               if a.estado and a.recordatorio_enviado is None and hoy <= a.get_vencimiento <= hasta
