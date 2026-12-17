@@ -232,3 +232,32 @@ class CargarFormularioTests(TestCase):
         from apps.socio.management.commands.cargar_emmac_formulario import normalizar_dni
         self.assertEqual(normalizar_dni('33.415.282'), normalizar_dni('33415282'))
         self.assertEqual(normalizar_dni('Fw988177'), 'FW988177')
+
+    def test_control_por_nombre(self):
+        otro = persona(40)                                   # apellido A40
+        gemelo1, gemelo2 = persona(41), persona(42)
+        Persona.objects.filter(pk__in=[gemelo1.pk, gemelo2.pk]).update(dni='46036676')
+        Persona.objects.filter(pk=gemelo1.pk).update(last_name='Moyano Giacomelli', first_name='Giuliano')
+        Persona.objects.filter(pk=gemelo2.pk).update(last_name='Moyano Giacomelli', first_name='Vitto')
+        dup1, dup2 = persona(43), persona(44)
+        Persona.objects.filter(pk__in=[dup1.pk, dup2.pk]).update(dni='45697080', last_name='Sayavedra')
+        Asociado.objects.create(persona=dup2, tipoAsociado=self.tipo, obra_social='-')
+        ruta = self.archivo_nombre([f'{otro.dni},2027-01-02,X,1,Balaguer Conti Mateu',
+                                    '46036676,2027-01-03,X,2,Moyano Giacomelli Vitto',
+                                    '45697080,2027-01-04,X,3,Sayavedra Nahuel'])
+        salida = self.correr(ruta, '--aplicar')
+        self.assertIn('El DNI es de otra persona en el sistema (no se carga): 1', salida)
+        self.assertNotIn('DNI repetido en el sistema', salida)
+        self.assertEqual(srv.emmac_actual(gemelo2).vencimiento, date(2027, 1, 3))   # hermanos: decide el nombre
+        self.assertFalse(gemelo1.emmacs.exists())
+        self.assertIn('se usa la que tiene carnet', salida)
+        self.assertFalse(otro.emmacs.exists())
+        self.assertEqual(srv.emmac_actual(dup2).vencimiento, date(2027, 1, 4))
+        self.assertFalse(dup1.emmacs.exists())
+
+    def archivo_nombre(self, filas):
+        import tempfile
+        f = tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False, encoding='utf-8')
+        f.write('dni,vencimiento,entrenador,orden,nombre\n' + '\n'.join(filas) + '\n')
+        f.close()
+        return f.name

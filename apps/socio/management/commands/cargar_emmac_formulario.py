@@ -1,6 +1,8 @@
 """Carga vencimientos de EMMAC declarados en los formularios de la Asociacion (Anexo de la Agencia).
 
-CSV con encabezado: dni,vencimiento[,entrenador,orden]   (vencimiento en AAAA-MM-DD)
+CSV con encabezado: dni,vencimiento[,entrenador,orden,nombre]   (vencimiento en AAAA-MM-DD)
+Con nombre: se controla que el apellido coincida (el DNI solo no alcanza: hay DNI mal cargados
+y cuentas duplicadas) y se usa para elegir entre personas con el mismo DNI.
 El archivo tiene datos de salud: va a /tmp, nunca al repo, y se borra despues.
 
   manage.py cargar_emmac_formulario --archivo /tmp/f.csv                 # prueba: muestra que haria
@@ -48,6 +50,7 @@ def planificar(filas, detalle, hoy=None):
             por_dni[normalizar_dni(p.dni)].append(p)
 
     plan = {'altas': [], 'sin_persona': [], 'dni_repetido_en_sistema': [], 'conflictos': [],
+            'nombre_distinto': [], 'cuenta_duplicada': [],
             'ya_cargados': [], 'repetidos_en_archivo': [], 'entrenador_distinto': []}
     vistos = {}
     for n, fila in enumerate(filas, start=2):
@@ -57,13 +60,29 @@ def planificar(filas, detalle, hoy=None):
         except ValueError:
             raise CommandError(f'Línea {n}: vencimiento inválido "{fila["vencimiento"]}"')
         ref = f"línea {n} ({fila.get('entrenador', '')} #{fila.get('orden', '')})"
+        nombre = (fila.get('nombre') or '').strip()
         personas = por_dni.get(dni, [])
         if not personas:
-            plan['sin_persona'].append(ref)
+            plan['sin_persona'].append(f'{ref} {nombre}'.strip())
             continue
+        if nombre:
+            coinciden = [p for p in personas if nombre_coincide(nombre, p)]
+            if not coinciden:
+                plan['nombre_distinto'].append(f"{ref}: formulario {nombre}, sistema {', '.join(str(p) for p in personas)}")
+                continue
+            personas = coinciden
+            if len(personas) > 1:          # mismo apellido y DNI (hermanos): decide el nombre de pila
+                por_nombre = [p for p in personas if _palabras(p.first_name or '') & _palabras(nombre)]
+                if len(por_nombre) == 1:
+                    personas = por_nombre
         if len(personas) > 1:
-            plan['dni_repetido_en_sistema'].append(f"{ref}: {', '.join(str(p) for p in personas)}")
-            continue
+            con_carnet = [p for p in personas if Asociado.objects.filter(persona=p).exists()]
+            if len(con_carnet) == 1:
+                plan['cuenta_duplicada'].append(f"{ref}: {con_carnet[0]} ({len(personas)} cuentas con el DNI; se usa la que tiene carnet)")
+                personas = con_carnet
+            else:
+                plan['dni_repetido_en_sistema'].append(f"{ref}: {', '.join(str(p) for p in personas)}")
+                continue
         p = personas[0]
         if p.pk in vistos:
             if vistos[p.pk] != vence:
@@ -93,6 +112,15 @@ def planificar(filas, detalle, hoy=None):
 
 def _sin_acentos(texto):
     return ''.join(c for c in unicodedata.normalize('NFD', texto.lower()) if unicodedata.category(c) != 'Mn')
+
+
+def _palabras(texto):
+    return {w for w in re.split(r'[^a-z]+', _sin_acentos(texto)) if len(w) > 2}
+
+
+def nombre_coincide(nombre_formulario, persona):
+    """Alguna palabra del apellido del sistema esta en el nombre del formulario."""
+    return bool(_palabras(persona.last_name or '') & _palabras(nombre_formulario))
 
 
 def _apellido(nombre):
@@ -133,7 +161,9 @@ class Command(BaseCommand):
         w(f'  Pasan de vencido a vigente: {pasa_vigente}  ·  de vigente a vencido: {pasa_vencido}'
           f'  ·  vencidos según el formulario: {quedan_vencidos}')
         for clave, titulo in [('sin_persona', 'DNI que no está en el sistema'),
+                              ('nombre_distinto', 'El DNI es de otra persona en el sistema (no se carga)'),
                               ('dni_repetido_en_sistema', 'DNI repetido en el sistema (no se carga)'),
+                              ('cuenta_duplicada', 'Cuentas duplicadas con el mismo DNI (se carga en la que tiene carnet)'),
                               ('conflictos', 'Misma persona con dos vencimientos distintos (no se carga)'),
                               ('repetidos_en_archivo', 'Repetidos en el archivo, misma fecha (se carga una vez)'),
                               ('ya_cargados', 'Ya cargados antes (se saltean)'),
