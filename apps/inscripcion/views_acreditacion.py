@@ -41,6 +41,11 @@ def puede_acreditar(user):
 solo_acreditadores = user_passes_test(puede_acreditar)
 
 
+def base_para(user):
+    """El staff ve la pantalla con el menu de Administracion; los voluntarios de la mesa, con el suyo."""
+    return 'base/index2.html' if user.is_staff else 'base/index3.html'
+
+
 def _archivo_cargado(archivo, default):
     """True si el FileField tiene un archivo real (no el valor por defecto del modelo)."""
     nombre = getattr(archivo, 'name', '') or ''
@@ -117,7 +122,8 @@ def acreditacion_inicio(request):
                          n_aprobados=Count('inscripcion', filter=Q(inscripcion__confirm_pago=True)),
                          n_acreditados=Count('inscripcion', filter=Q(inscripcion__acreditacion=True)))
                .order_by('fechaEvento'))
-    return render(request, 'inscripcion/acreditacion/inicio.html', {'eventos': eventos, 'hoy': hoy})
+    return render(request, 'inscripcion/acreditacion/inicio.html',
+                  {'eventos': eventos, 'hoy': hoy, 'base_acreditacion': base_para(request.user)})
 
 
 def _buscar(evento, q):
@@ -285,5 +291,6 @@ def acreditacion_evento(request, pk):
         'ficha': ficha(elegida) if elegida else None,
         'resumen': filas,
         'total': total,
+        'base_acreditacion': base_para(request.user),
     }
     return render(request, 'inscripcion/acreditacion/evento.html', contexto)

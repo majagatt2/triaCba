@@ -218,3 +218,33 @@ class TemporadaEnAcreditacionTests(TestCase):
         self.assertEqual(t['corridas'], 1)
         self.assertTrue(t['fechas'][1]['detalle']['sin_llegada'])
         self.assertContains(r, 'acreditado, sin llegada')
+
+
+@override_settings(SECURE_SSL_REDIRECT=False,
+                   STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage')
+class AcreditacionMenuTests(TestCase):
+    """El staff entra desde Administracion y sigue viendo ese menu; el voluntario ve el suyo."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import Group
+        call_command('datos_prueba', verbosity=0)
+        cls.staff = Persona.objects.create_user(
+            cuil='20999888777', username='staffm', password='x', dni='99988877', first_name='A', last_name='S',
+            email='s@x.com', domicilio='-', ciudad='Cba', telefono='351', fechaNacimiento=date(1980, 1, 1), is_staff=True)
+        cls.voluntario = Persona.objects.create_user(
+            cuil='20999888776', username='volm', password='x', dni='99988876', first_name='V', last_name='M',
+            email='v@x.com', domicilio='-', ciudad='Cba', telefono='351', fechaNacimiento=date(1980, 1, 1))
+        cls.voluntario.groups.add(Group.objects.get_or_create(name='Acreditador')[0])
+
+    def test_staff_ve_menu_de_administracion(self):
+        self.client.force_login(self.staff)
+        r = self.client.get(reverse('acreditacion'))
+        self.assertContains(r, 'menu-secciones')
+        self.assertContains(r, 'Volver a mi cuenta')
+
+    def test_voluntario_ve_su_menu(self):
+        self.client.force_login(self.voluntario)
+        r = self.client.get(reverse('acreditacion'))
+        self.assertNotContains(r, 'menu-secciones')
+        self.assertContains(r, 'Mis inscripciones')

@@ -1,4 +1,4 @@
-{% extends "base/index3.html" %}
+{% extends base_acreditacion|default:"base/index3.html" %}
 {% load static estaticos %}
 {% block content %}
 <link rel="stylesheet" href="{% static 'inscripcion/css/acreditacion.css' %}?v={% version_estaticos %}">
