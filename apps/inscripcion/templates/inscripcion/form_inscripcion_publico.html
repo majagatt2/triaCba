@@ -199,10 +199,8 @@
                                         <div>{{form2.obra_social}}</div>
                                 </div>
                                 <br>
-                                <div class="row-item"> {#Archivo Emmac#}
-                                    <label> {{form2.emmac_file.label}}</label>
-                                    <div class="error-campo">{{form2.emmac_file.errors}}</div>
-                                    <div>{{form2.emmac_file}}</div>
+                                <div class="row-item"> {#Archivo Emmac: queda en el historial del atleta#}
+                                    {% include "socio/_emmac_campos.html" with archivo=form2.emmac_file emision=form2.emmac_emision vencimiento=form2.emmac_vencimiento %}
                                 </div>
                                 <br><br>
 
@@ -405,5 +403,13 @@
 <script src="{% static 'inscripcion/js/pagos.js' %}"></script>
 <script src="{% static 'inscripcion/js/menores.js' %}"></script>
 
+<script src="{% static 'socio/js/emmac_vence.js' %}"></script>
+<style>
+  .emmac-fechas { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width:560px) { .emmac-fechas { grid-template-columns:1fr; } }
+  .emmac-campo { margin-bottom:8px; }
+  .emmac-nota { display:block; color:#8A5A00; margin-top:4px; }
+  .emmac-nota[hidden] { display:none; }
+</style>
 {% endblock %}
 

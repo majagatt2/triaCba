@@ -1,0 +1,71 @@
+{% extends "base/index2.html" %}
+{% block content %}
+<style>
+  .ver-fila { background: #fff; border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; box-shadow: 0 3px 14px -9px rgba(14,42,71,.5); display: grid; grid-template-columns: 1fr auto; gap: 12px; }
+  @media (max-width: 760px) { .ver-fila { grid-template-columns: 1fr; } }
+  .ver-nombre { font-weight: 700; color: #0E2A47; font-size: 1.05rem; }
+  .ver-sub { color: #5B6776; font-size: .88rem; }
+  .ver-acciones { display: flex; flex-direction: column; gap: 8px; min-width: 300px; }
+  .ver-acciones form { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .ver-acciones input[type=date] { max-width: 160px; }
+  .ver-acciones form.ver-rechazo { display: none; }
+  .ver-acciones form.ver-rechazo.abierto { display: flex; }
+  .ver-vacio { background: #E3F4EA; color: #1E7044; border-radius: 12px; padding: 16px; font-weight: 600; }
+</style>
+
+<div class="lista-acciones" style="margin-top:0">
+  <h3 style="margin:0">EMMAC a verificar {% if pendientes %}<span class="badge bg-danger rounded-pill">{{ pendientes|length }}</span>{% endif %}</h3>
+</div>
+<p class="ver-sub">Los subieron los atletas desde su cuenta o al inscribirse. Mirá el certificado y verificalo (corregí el vencimiento si no coincide con el QR) o rechazalo con el motivo: el atleta lo ve en su cuenta, le llega un email y sube otro.</p>
+
+{% for e in pendientes %}
+<div class="ver-fila" id="e{{ e.pk }}">
+  <div>
+    <div class="ver-nombre">{{ e.persona.last_name|title }}, {{ e.persona.first_name|title }}</div>
+    <div class="ver-sub">DNI {{ e.persona.dni }} · subido el {{ e.registrado|date:"d/m/Y H:i" }}{% if e.detalle_origen %} · {{ e.detalle_origen }}{% endif %}</div>
+    <div class="mt-1">Emisión <b>{{ e.fecha_emision|date:"d/m/Y"|default:"—" }}</b> · Vencimiento declarado <b>{{ e.vencimiento|date:"d/m/Y" }}</b> <span class="ver-sub">({{ e.fuente_corta }})</span></div>
+    {% if e.archivo %}<a class="btn btn-sm btn-outline-primary mt-2" href="{{ e.archivo.url }}" target="_blank" rel="noopener"><i class="bi bi-eye"></i> Ver certificado</a>
+    {% else %}<span class="badge bg-warning text-dark mt-2">Sin archivo</span>{% endif %}
+  </div>
+  <div class="ver-acciones">
+    <form method="post" action="{% url 'emmac_revisar' e.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="accion" value="verificar">
+      <label class="ver-sub m-0">Vence</label>
+      <input type="date" name="vencimiento" value="{{ e.vencimiento|date:'Y-m-d' }}" class="form-control form-control-sm">
+      <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check-lg"></i> Verificar</button>
+    </form>
+    <button type="button" class="btn btn-sm btn-outline-danger" onclick="this.nextElementSibling.classList.toggle('abierto'); this.nextElementSibling.querySelector('input[name=motivo]').focus()"><i class="bi bi-x-lg"></i> Rechazar…</button>
+    <form method="post" action="{% url 'emmac_revisar' e.pk %}" class="ver-rechazo">
+      {% csrf_token %}
+      <input type="hidden" name="accion" value="rechazar">
+      <input type="text" name="motivo" class="form-control form-control-sm" maxlength="200" required placeholder="Motivo (lo ve el atleta). Ej: la foto no se lee" style="flex:1">
+      <button type="submit" class="btn btn-sm btn-danger">Rechazar</button>
+    </form>
+  </div>
+</div>
+{% empty %}
+<div class="ver-vacio"><i class="bi bi-check-circle-fill"></i> No hay EMMAC pendientes de verificar.</div>
+{% endfor %}
+
+{% if revisados %}
+<h5 class="mt-4">Revisados últimamente</h5>
+<div style="overflow-x:auto;">
+<table class="table table-sm">
+  <thead><tr class="table-info"><th>Atleta</th><th>Vence</th><th>Resultado</th><th>Por</th><th>Cuándo</th><th></th></tr></thead>
+  <tbody>
+  {% for e in revisados %}
+  <tr>
+    <td>{{ e.persona.last_name|title }}, {{ e.persona.first_name|title }}</td>
+    <td>{{ e.vencimiento|date:"d/m/Y" }}</td>
+    <td>{% if e.rechazado %}<span class="text-danger fw-bold">Rechazado</span>: {{ e.motivo_rechazo }}{% else %}<span class="text-success fw-bold">Verificado</span>{% endif %}</td>
+    <td>{% if e.rechazado %}{{ e.rechazado_por.first_name|default:e.rechazado_por.username }}{% else %}{{ e.verificado_por.first_name|default:e.verificado_por.username }}{% endif %}</td>
+    <td>{% if e.rechazado %}{{ e.rechazado_en|date:"d/m H:i" }}{% else %}{{ e.verificado_en|date:"d/m H:i" }}{% endif %}</td>
+    <td>{% if e.archivo %}<a href="{{ e.archivo.url }}" target="_blank" rel="noopener">ver</a>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endblock %}

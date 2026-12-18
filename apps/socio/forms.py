@@ -141,3 +141,62 @@ class EditSocioForm(forms.ModelForm):
 
 
 
+
+
+# ---------------------------------------------------------------------------------------------
+# EMMAC que sube el atleta (desde "Mis certificados medicos" o al inscribirse). 18/12/2026.
+# ---------------------------------------------------------------------------------------------
+from datetime import timedelta as _td
+
+LIMITE_MB = 2
+
+EMMAC_EXTENSIONES = ('.jpg', '.jpeg', '.png', '.webp', '.pdf')
+EMMAC_ACCEPT = 'image/jpeg,image/png,image/webp,application/pdf'
+
+
+def validar_archivo_emmac(archivo):
+    nombre = (getattr(archivo, 'name', '') or '').lower()
+    if not nombre.endswith(EMMAC_EXTENSIONES):
+        raise forms.ValidationError('Subí una foto (jpg o png) o un PDF del certificado.')
+    tam = getattr(archivo, 'size', None) or 0
+    if tam > LIMITE_MB * 1024 * 1024:
+        raise forms.ValidationError(f'El tamaño máximo es de {LIMITE_MB} MB y el archivo pesa {tam / 1024 / 1024:.1f} MB.'.replace('.', ',', 1))
+
+
+def validar_fechas_emmac(emision, vencimiento, hoy):
+    """Errores por campo (dict) de las fechas que declara el atleta."""
+    errores = {}
+    if emision and emision > hoy:
+        errores['emision'] = 'La fecha de emisión no puede ser posterior a hoy.'
+    if emision and vencimiento:
+        if vencimiento <= emision:
+            errores['vencimiento'] = 'El vencimiento tiene que ser posterior a la emisión.'
+        elif vencimiento > emision + _td(days=400):
+            errores['vencimiento'] = 'El EMMAC vale como máximo un año: revisá el vencimiento.'
+    if vencimiento and vencimiento < hoy and 'vencimiento' not in errores:
+        errores['vencimiento'] = 'Este certificado ya está vencido: hace falta uno vigente.'
+    return errores
+
+
+class _Fecha(forms.DateInput):
+    input_type = 'date'
+
+    def __init__(self, **kw):
+        super().__init__(format='%Y-%m-%d', attrs={'class': 'form-control', **kw})
+
+
+class EmmacAtletaForm(forms.Form):
+    archivo = forms.FileField(label='Foto o PDF del certificado (EMMAC)',
+                              widget=forms.FileInput(attrs={'class': 'form-control', 'accept': EMMAC_ACCEPT}),
+                              validators=[validar_archivo_emmac])
+    emision = forms.DateField(label='Fecha de emisión', widget=_Fecha(**{'data-emmac': 'emision'}))
+    vencimiento = forms.DateField(label='Vencimiento (el que figura en el certificado)',
+                                  widget=_Fecha(**{'data-emmac': 'vencimiento'}),
+                                  help_text='Te lo proponemos con tu cumpleaños: corregilo con lo que dice el certificado.')
+
+    def clean(self):
+        datos = super().clean()
+        from apps.socio.situacion import hoy_cordoba
+        for campo, error in validar_fechas_emmac(datos.get('emision'), datos.get('vencimiento'), hoy_cordoba()).items():
+            self.add_error(campo, error)
+        return datos

@@ -1,0 +1,50 @@
+{% comment %}
+  Campanita de la barra de arriba (18/12/2026): tareas del staff (EMMAC a verificar) y avisos personales.
+  El mismo total se pone en el icono de la app instalada (Badging API) y se actualiza al volver a la app.
+{% endcomment %}
+{% with c=campanita %}
+<li class="nav-item dropdown campanita">
+  <a class="nav-link nav-icon" href="#" data-bs-toggle="dropdown" aria-label="Avisos{% if c.total %}: {{ c.total }} pendientes{% endif %}">
+    <i class="bi bi-bell{% if c.total %}-fill{% endif %}"></i>
+    <span class="campanita-numero" id="campanita-numero"{% if not c.total %} hidden{% endif %}>{{ c.total }}</span>
+  </a>
+  <ul class="dropdown-menu dropdown-menu-end dropdown-menu-arrow notifications">
+    <li class="dropdown-header">
+      {% if c.total %}Tenés {{ c.total }} pendiente{{ c.total|pluralize }}{% else %}No tenés avisos nuevos{% endif %}
+      <a href="{% url 'mis_avisos' %}"><span class="badge rounded-pill bg-primary p-2 ms-2">Ver todos</span></a>
+    </li>
+    {% for t in c.tareas %}
+    <li><hr class="dropdown-divider"></li>
+    <li class="notification-item no-leido">
+      <a href="{{ t.enlace }}"><i class="bi {{ t.icono }} text-danger"></i>
+        <div><h4>{{ t.titulo }}</h4><p>Tarea del staff</p></div></a>
+    </li>
+    {% endfor %}
+    {% for a in c.avisos %}
+    <li><hr class="dropdown-divider"></li>
+    <li class="notification-item{% if not a.leido %} no-leido{% endif %}">
+      <a href="{% url 'abrir_aviso' a.pk %}"><i class="bi {{ a.icono }}"></i>
+        <div><h4>{{ a.titulo }}</h4>{% if a.texto %}<p>{{ a.texto|truncatechars:110 }}</p>{% endif %}<p>{{ a.creado|timesince }}</p></div></a>
+    </li>
+    {% endfor %}
+  </ul>
+</li>
+<script>
+  (function () {
+    // Numero en el icono de la app instalada (Android/Chrome y computadora; iPhone con iOS 16.4+ y permiso).
+    function poner(n) {
+      var el = document.getElementById('campanita-numero');
+      if (el) { el.textContent = n; el.hidden = !n; }
+      if (!('setAppBadge' in navigator)) return;
+      try { (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(function () {}); } catch (e) {}
+    }
+    poner({{ c.total|default:0 }});
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState !== 'visible') return;
+      fetch('{% url "avisos_contador" %}', {credentials: 'same-origin', cache: 'no-store'})
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) { if (d) poner(d.total); }).catch(function () {});
+    });
+  })();
+</script>
+{% endwith %}

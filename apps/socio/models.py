@@ -309,12 +309,14 @@ class Emmac(models.Model):
     FUENTE_365 = '365'
     FUENTE_FORMULARIO = 'formulario'
     FUENTE_MANUAL = 'manual'
+    FUENTE_ATLETA = 'declarado'
     FUENTES_VENCIMIENTO = [
         (FUENTE_QR, 'Leído del QR del certificado'),
         (FUENTE_CUMPLE, 'Estimado: primer cumpleaños después de la emisión'),
         (FUENTE_365, 'Estimado: emisión + 365 días (régimen anterior)'),
         (FUENTE_FORMULARIO, 'Declarado en formulario de la Asociación'),
         (FUENTE_MANUAL, 'Cargado o corregido a mano por el staff'),
+        (FUENTE_ATLETA, 'Declarado por el atleta (lo que dice su certificado)'),
     ]
 
     persona = models.ForeignKey(Persona, on_delete=models.CASCADE, related_name='emmacs')
@@ -332,6 +334,13 @@ class Emmac(models.Model):
     verificado = models.BooleanField('Verificado por el staff', default=False)
     verificado_por = models.ForeignKey(Persona, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     verificado_en = models.DateTimeField(null=True, blank=True)
+    # Revision del staff (18/12/2026): lo que sube el atleta desde su cuenta o en una inscripcion
+    # queda "a verificar" hasta que alguien del staff lo verifica o lo rechaza con motivo.
+    a_verificar = models.BooleanField('Pendiente de revisión', default=False,
+                                      help_text='Lo subió el atleta y el staff todavía no lo revisó.')
+    rechazado_en = models.DateTimeField(null=True, blank=True)
+    rechazado_por = models.ForeignKey(Persona, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    motivo_rechazo = models.CharField('Motivo del rechazo', max_length=200, blank=True, default='')
     registrado = models.DateTimeField('Registrado', default=timezone.now,
                                       help_text='Ordena los EMMAC de la persona: el más reciente es el vigente.')
     creado_por = models.ForeignKey(Persona, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
@@ -355,7 +364,39 @@ class Emmac(models.Model):
         return bool(self.archivo)
 
     FUENTES_CORTAS = {FUENTE_QR: 'QR', FUENTE_CUMPLE: 'Estimado (cumpleaños)', FUENTE_365: 'Estimado (+365)',
-                      FUENTE_FORMULARIO: 'Formulario', FUENTE_MANUAL: 'Manual'}
+                      FUENTE_FORMULARIO: 'Formulario', FUENTE_MANUAL: 'Manual', FUENTE_ATLETA: 'Declarado por el atleta'}
+
+    DIAS_VENCE_PRONTO = 30
+
+    @property
+    def rechazado(self):
+        return self.rechazado_en is not None
+
+    @property
+    def pendiente(self):
+        """Lo subio el atleta y el staff todavia no lo verifico ni lo rechazo."""
+        return self.a_verificar and not self.verificado and not self.rechazado
+
+    @property
+    def revision(self):
+        if self.rechazado:
+            return 'rechazado'
+        if self.verificado:
+            return 'verificado'
+        return 'pendiente' if self.a_verificar else ''
+
+    @property
+    def dias_para_vencer(self):
+        from apps.socio.situacion import hoy_cordoba
+        return (self.vencimiento - hoy_cordoba()).days
+
+    @property
+    def vigencia(self):
+        """'vigente', 'vence_pronto' o 'vencido' (con la fecha de Cordoba)."""
+        d = self.dias_para_vencer
+        if d < 0:
+            return 'vencido'
+        return 'vence_pronto' if d <= self.DIAS_VENCE_PRONTO else 'vigente'
 
     @property
     def fuente_corta(self):

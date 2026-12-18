@@ -55,9 +55,33 @@ def ficha(inscripcion):
     pago_ok = inscripcion.confirm_pago
     if not pago_ok:
         alertas.append('Inscripción NO aprobada (falta revisar pago, certificado y datos).')
-    certificado_ok = _archivo_cargado(inscripcion.emmac_file, 'emmac_file')
+    # EMMAC (18/12/2026): manda el historial de la persona (lo que subio en su cuenta o en la inscripcion).
+    # Si no tiene uno vigente el dia del evento, vale el archivo de la inscripcion salvo que se haya rechazado.
+    from apps.socio.emmac import emmac_actual
+    emmac = emmac_actual(p)
+    fecha = inscripcion.eventoRelacionado.fechaEvento
+    emmac_ok = bool(emmac and emmac.vencimiento >= fecha)
+    archivo_insc = _archivo_cargado(inscripcion.emmac_file, 'emmac_file')
+    if archivo_insc:
+        rechazados = set(p.emmacs.filter(rechazado_en__isnull=False).values_list('archivo', flat=True))
+        archivo_insc = inscripcion.emmac_file.name not in rechazados
+    certificado_ok = emmac_ok or (archivo_insc and emmac is None)
+    if emmac_ok and emmac.archivo:
+        certificado_url = emmac.archivo.url
+    elif archivo_insc:
+        certificado_url = inscripcion.emmac_file.url
+    else:
+        certificado_url = ''
     if not certificado_ok:
-        alertas.append('Falta certificado médico / EMMAC.')
+        if emmac and not emmac_ok:
+            alertas.append(f'El EMMAC venció el {emmac.vencimiento:%d/%m/%Y}: tiene que subir uno nuevo.')
+        else:
+            alertas.append('Falta certificado médico / EMMAC.')
+    elif emmac_ok and emmac.pendiente:
+        alertas.append('EMMAC declarado por el atleta, todavía sin verificar.')
+    ultimo_rechazo = p.emmacs.filter(rechazado_en__isnull=False).order_by('-rechazado_en').first()
+    if ultimo_rechazo and (not emmac or ultimo_rechazo.registrado > emmac.registrado):
+        alertas.append(f'EMMAC rechazado: {ultimo_rechazo.motivo_rechazo}')
     menor = edad < 18
     if menor and not (inscripcion.responsable_tutor and inscripcion.telefono_responsable):
         alertas.append('Es menor y faltan datos del responsable.')
@@ -70,7 +94,8 @@ def ficha(inscripcion):
         'menor': menor,
         'pago_ok': pago_ok,
         'certificado_ok': certificado_ok,
-        'certificado_url': inscripcion.emmac_file.url if certificado_ok else '',
+        'certificado_url': certificado_url,
+        'emmac': emmac if emmac_ok else None,
         'dni_url': p.fotoDni.url if _archivo_cargado(p.fotoDni, 'foto Dni') else '',
         'comprobante_url': (inscripcion.comprobPago.url
                             if _archivo_cargado(inscripcion.comprobPago, 'media/pagos/sin_costo.jpg') else ''),

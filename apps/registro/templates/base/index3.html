@@ -226,6 +226,8 @@
 
         </li><!-- End Messages Nav --> {% endcomment %}
 
+        {% include "base/_campanita.html" %}
+
         <li class="nav-item dropdown pe-3">
 
           <a class="nav-link nav-profile d-flex align-items-center pe-0" href="#" data-bs-toggle="dropdown">
@@ -1031,8 +1033,8 @@
   {% for message in messages %}
       <script src="https://unpkg.com/sweetalert/dist/sweetalert.min.js"></script>
       <script>
-        var m = "{{message}}";
-        swal("Genial !", m, "success");</script>
+        var m = "{{ message|escapejs }}";
+        {% if message.level_tag == 'error' or message.level_tag == 'warning' %}swal("Atención", m, "warning");{% else %}swal("Genial !", m, "success");{% endif %}</script>
   {% endfor %}
   {% endif %}
 

@@ -166,13 +166,29 @@
 
     <div class="acr-controles">
       <span class="acr-tag {% if ficha.pago_ok %}si{% else %}no{% endif %}">Inscripción {% if ficha.pago_ok %}aprobada ✔{% else %}NO aprobada ✘{% endif %}</span>
-      {% if ficha.certificado_ok %}<a class="acr-tag si" href="{{ ficha.certificado_url }}" target="_blank" rel="noopener">Certificado / EMMAC ✔ ver</a>
-      {% else %}<span class="acr-tag no">Sin certificado ✘</span>{% endif %}
+      {% if ficha.certificado_ok %}{% if ficha.certificado_url %}<a class="acr-tag si" href="{{ ficha.certificado_url }}" target="_blank" rel="noopener">{% else %}<span class="acr-tag si">{% endif %}EMMAC ✔{% if ficha.emmac %} vence {{ ficha.emmac.vencimiento|date:"d/m/y" }}{% if ficha.emmac.verificado %} · verificado{% elif ficha.emmac.pendiente %} · sin verificar{% endif %}{% endif %}{% if ficha.certificado_url %} · ver</a>{% else %}</span>{% endif %}
+      {% else %}<span class="acr-tag no">Sin EMMAC vigente ✘</span>{% endif %}
       {% if ficha.comprobante_url %}<a class="acr-tag neutro" href="{{ ficha.comprobante_url }}" target="_blank" rel="noopener">Comprobante de pago · ver</a>{% endif %}
       {% if ficha.dni_url %}<a class="acr-tag neutro" href="{{ ficha.dni_url }}" target="_blank" rel="noopener">Foto DNI · ver</a>{% endif %}
       {% if ficha.menor %}<span class="acr-tag no">Menor de edad</span>{% endif %}
     </div>
 
+    {% if request.user.is_staff and ficha.emmac and not ficha.emmac.verificado %}
+    <div class="acr-emmac">
+      <b>EMMAC sin verificar</b> (vence {{ ficha.emmac.vencimiento|date:"d/m/Y" }}).
+      <form method="post" action="{% url 'emmac_revisar' ficha.emmac.pk %}" class="d-inline">
+        {% csrf_token %}<input type="hidden" name="accion" value="verificar"><input type="hidden" name="volver" value="{{ request.get_full_path }}">
+        <button type="submit" class="btn btn-sm btn-outline-success">Verificar</button>
+      </form>
+      <button type="button" class="btn btn-sm btn-outline-danger" onclick="this.nextElementSibling.hidden=!this.nextElementSibling.hidden">Rechazar…</button>
+      <form method="post" action="{% url 'emmac_revisar' ficha.emmac.pk %}" class="acr-emmac-rechazo" hidden>
+        {% csrf_token %}<input type="hidden" name="accion" value="rechazar"><input type="hidden" name="volver" value="{{ request.get_full_path }}">
+        <input type="text" name="motivo" class="form-control form-control-sm" maxlength="200" required placeholder="Motivo (lo ve el atleta)">
+        <button type="submit" class="btn btn-sm btn-danger">Rechazar</button>
+      </form>
+    </div>
+    <style>.acr-emmac{background:#FDF1D8;border-radius:10px;padding:8px 12px;margin:8px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.acr-emmac-rechazo{display:flex;gap:6px;flex:1 1 100%}.acr-emmac-rechazo[hidden]{display:none}</style>
+    {% endif %}
     {% if ficha.alertas and not i.acreditacion %}
     <div class="acr-alertas"><ul>{% for a in ficha.alertas %}<li>{{ a }}</li>{% endfor %}</ul>
       {% if not ficha.pago_ok and request.user.is_staff %}

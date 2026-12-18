@@ -6,6 +6,7 @@ from apps.inscripcion.models import  Eventos
 
 from django.forms.fields import DateField, ImageField
 from apps.inscripcion.validators import validar_cuil
+from apps.socio.forms import EMMAC_ACCEPT, validar_archivo_emmac, validar_fechas_emmac
 
 
 
@@ -27,8 +28,15 @@ class InscripcionForm(forms.ModelForm):
     comprobPago = forms.FileField(widget=forms.FileInput(
         attrs={'accept': 'application/pdf,image/jpg,image/jpeg,image/png', 'class': 'form-control'}), label="Comprobante de pago* (foto jpg o png, o PDF de hasta 2 MB)", required=True)
 
+    # EMMAC (18/12/2026): si el atleta ya tiene uno vigente el dia del evento no se le pide; si sube uno,
+    # declara emision y vencimiento y queda en su historial ("Mis certificados medicos"), a verificar.
     emmac_file = forms.FileField(widget=forms.FileInput(attrs={
-        'class': 'form-control','accept': 'image/jpg,image/jpeg,image/png'}), label="Foto del Emmac o certificado médico* (jpg o png)", required=True,)
+        'class': 'form-control', 'accept': EMMAC_ACCEPT}), label="Foto o PDF del EMMAC o certificado médico",
+        required=True, validators=[validar_archivo_emmac])
+    emmac_emision = forms.DateField(label='Fecha de emisión del EMMAC', required=False,
+                                    widget=forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date', 'class': 'form-control', 'data-emmac': 'emision'}))
+    emmac_vencimiento = forms.DateField(label='Vencimiento del EMMAC (el que figura en el certificado)', required=False,
+                                        widget=forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date', 'class': 'form-control', 'data-emmac': 'vencimiento'}))
 
 
     class Meta:
@@ -106,8 +114,14 @@ class InscripcionForm(forms.ModelForm):
         'telefono_responsable': 'Teléfono del responsable*',
     }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, emmac_vigente=None, fecha_evento=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.emmac_vigente = emmac_vigente
+        self.fecha_evento = fecha_evento
+        if 'emmac_file' in self.fields:
+            pedir = emmac_vigente is None
+            for campo in ('emmac_file', 'emmac_emision', 'emmac_vencimiento'):
+                self.fields[campo].required = pedir
         for campo, etiqueta in self.ETIQUETAS_RESPONSABLE.items():
             if campo in self.fields:
                 self.fields[campo].label = etiqueta
@@ -115,6 +129,23 @@ class InscripcionForm(forms.ModelForm):
             self.fields['relacion'].widget.attrs['placeholder'] = 'Ej: abuela, tío, tutor legal'
         if 'telefono_responsable' in self.fields:
             self.fields['telefono_responsable'].widget.attrs.setdefault('inputmode', 'tel')
+
+    def clean(self):
+        datos = super().clean()
+        if 'emmac_file' not in self.fields or not datos.get('emmac_file'):
+            return datos
+        emision, vence = datos.get('emmac_emision'), datos.get('emmac_vencimiento')
+        if not emision and 'emmac_emision' not in self.errors:
+            self.add_error('emmac_emision', 'Cargá la fecha de emisión que figura en el certificado.')
+        if not vence and 'emmac_vencimiento' not in self.errors:
+            self.add_error('emmac_vencimiento', 'Cargá el vencimiento que figura en el certificado.')
+        from apps.inscripcion.models import hoy_cordoba
+        errores = validar_fechas_emmac(emision, vence, hoy_cordoba())
+        if vence and self.fecha_evento and vence < self.fecha_evento and 'vencimiento' not in errores:
+            errores['vencimiento'] = f'Este EMMAC vence antes del evento ({self.fecha_evento:%d/%m/%Y}): hace falta uno vigente ese día.'
+        for campo, error in errores.items():
+            self.add_error('emmac_' + campo, error)
+        return datos
 
 
 class EventosForm(forms.ModelForm):

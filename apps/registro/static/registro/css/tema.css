@@ -167,6 +167,20 @@ img.rounded-circle, img.foto-perfil { aspect-ratio: 1 / 1; object-fit: cover; }
   background: #FDE8E9; color: #B8242D;
 }
 .menu-vivo .sidebar-nav .nav-link .menu-aviso-info { background: #E4ECF3; color: #17466A; }
+/* numerito rojo (pendientes del staff, como mensajes sin leer) */
+.menu-vivo .sidebar-nav .nav-link .menu-numero {
+  margin-left: auto; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; font-size: 12px; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center; background: #E02F3A; color: #fff; line-height: 1;
+}
+/* campanita de la barra de arriba */
+.campanita .nav-icon { position: relative; font-size: 22px; color: #0E2A47; }
+.campanita .campanita-numero { position: absolute; top: 2px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: #E02F3A; color: #fff; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+.campanita .notifications { width: 340px; max-width: calc(100vw - 20px); }
+.campanita .notification-item a { display: flex; gap: 10px; color: inherit; text-decoration: none; align-items: flex-start; }
+.campanita .notification-item.no-leido { background: #F2F7FC; }
+.campanita .notification-item h4 { font-size: 14px; margin: 0 0 2px; font-weight: 700; color: #0E2A47; }
+.campanita .notification-item p { font-size: 12.5px; margin: 0; color: #5B6776; }
 
 @media (prefers-reduced-motion: reduce) {
   .menu-vivo .sidebar-nav .nav-link, .menu-vivo .sidebar-nav .nav-link > i:first-child { transition: none; }

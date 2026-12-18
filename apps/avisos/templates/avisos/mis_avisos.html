@@ -1,0 +1,23 @@
+{% extends "base/index3.html" %}
+{% block content %}
+<style>
+  .av-pagina { max-width: 720px; margin: 0 auto; }
+  .av-item { display: flex; gap: 12px; background: #fff; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; box-shadow: 0 3px 14px -10px rgba(14,42,71,.5); color: inherit; text-decoration: none; }
+  .av-item.nuevo { border-left: 5px solid #E02F3A; }
+  .av-item i { font-size: 1.3rem; }
+  .av-item h6 { margin: 0 0 2px; font-weight: 700; color: #0E2A47; }
+  .av-item p { margin: 0; color: #5B6776; font-size: .9rem; }
+</style>
+<div class="av-pagina">
+  <h3 class="mb-3" style="color:#0E2A47;font-weight:700"><i class="bi bi-bell-fill"></i> Avisos</h3>
+  {% for t in tareas %}
+  <a class="av-item nuevo" href="{{ t.enlace }}"><i class="bi {{ t.icono }} text-danger"></i><div><h6>{{ t.titulo }}</h6><p>Tarea del staff</p></div></a>
+  {% endfor %}
+  {% for a in avisos %}
+  <a class="av-item{% if not a.leido %} nuevo{% endif %}" href="{% url 'abrir_aviso' a.pk %}"><i class="bi {{ a.icono }}"></i>
+    <div><h6>{{ a.titulo }}</h6>{% if a.texto %}<p>{{ a.texto }}</p>{% endif %}<p><small>{{ a.creado|date:"d/m/Y H:i" }}</small></p></div></a>
+  {% empty %}
+  {% if not tareas %}<p class="text-muted">No tenés avisos.</p>{% endif %}
+  {% endfor %}
+</div>
+{% endblock %}

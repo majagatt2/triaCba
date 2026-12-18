@@ -113,9 +113,16 @@
                 </div>
                 <br>
                 <div class="row-item">
-                    <label> {{form.emmac_file.label}}</label>
-                    <div class="error-campo">{{form.emmac_file.errors}}</div>
-                    <div>{{form.emmac_file}}</div>
+                    {% if emmac_vigente %}
+                    <div class="emmac-ok" id="emmac-ok">
+                        <i class="bi bi-check-circle-fill"></i>
+                        <div><b>Tu EMMAC ya está cargado:</b> vence el {{ emmac_vigente.vencimiento|date:"d/m/Y" }}{% if emmac_vigente.verificado %} (verificado por la Asociación){% endif %}. No hace falta subirlo de nuevo.
+                        <br><a href="#" onclick="document.getElementById('emmac-nuevo').hidden=false; this.parentNode.removeChild(this); return false;">Subir otro EMMAC igual</a></div>
+                    </div>
+                    {% endif %}
+                    <div id="emmac-nuevo"{% if emmac_vigente and not form.emmac_file.errors and not form.emmac_emision.errors and not form.emmac_vencimiento.errors %} hidden{% endif %}>
+                    {% include "socio/_emmac_campos.html" with archivo=form.emmac_file emision=form.emmac_emision vencimiento=form.emmac_vencimiento %}
+                    </div>
                 </div>
                 <br>
 
@@ -356,6 +363,16 @@
 {# archivos.js ya lo carga base/index3.html #}
 <script src="{% static 'inscripcion/js/categorias.js' %}"></script>
 <script src="{% static 'inscripcion/js/pagos.js' %}"></script>
+<script src="{% static 'socio/js/emmac_vence.js' %}"></script>
+<style>
+  .row-item .emmac-ok { display:flex; flex-direction:row; align-items:flex-start; gap:10px; background:#E3F4EA; color:#1E7044; border-radius:10px; padding:10px 12px; margin-bottom:8px; }
+  .emmac-ok i { font-size:1.3rem; }
+  .emmac-fechas { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width:560px) { .emmac-fechas { grid-template-columns:1fr; } }
+  .emmac-campo { margin-bottom:8px; }
+  .emmac-nota { display:block; color:#8A5A00; margin-top:4px; }
+  .emmac-nota[hidden], #emmac-nuevo[hidden] { display:none; }
+</style>
 
 {% endblock %}
 

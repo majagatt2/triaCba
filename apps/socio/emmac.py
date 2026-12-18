@@ -11,6 +11,7 @@ Reglas (decididas con Mariano el 17/12/2026):
 from datetime import date, timedelta
 
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.socio.models import Emmac, EmmacCambio
@@ -48,17 +49,33 @@ def vencimiento_sugerido(emision, nacimiento=None):
 
 
 def emmac_actual(persona):
-    """El EMMAC vigente de la persona: el registrado mas recientemente.
+    """El EMMAC vigente de la persona: el registrado mas recientemente que no fue rechazado.
     Usa el prefetch de persona.emmacs si esta (ver con_emmac); si no, hace una consulta."""
     if persona is None:
         return None
     cache = getattr(persona, '_prefetched_objects_cache', {})
     if 'emmacs' in cache:
-        regs = list(cache['emmacs'])
+        regs = [e for e in cache['emmacs'] if e.rechazado_en is None]
         if not regs:
             return None
         return max(regs, key=lambda e: (e.registrado, e.id))
-    return persona.emmacs.order_by('-registrado', '-id').first()
+    return persona.emmacs.filter(rechazado_en__isnull=True).order_by('-registrado', '-id').first()
+
+
+def emmac_vigente_al(persona, fecha):
+    """El EMMAC actual si sigue vigente en esa fecha (por ejemplo, el dia del evento); si no, None."""
+    e = emmac_actual(persona)
+    return e if e and e.vencimiento >= fecha else None
+
+
+def pendientes():
+    """EMMAC que subieron los atletas y el staff todavia no reviso (lo mas viejo primero)."""
+    return (Emmac.objects.filter(a_verificar=True, verificado=False, rechazado_en__isnull=True)
+            .select_related('persona').order_by('registrado', 'id'))
+
+
+def cantidad_pendientes():
+    return Emmac.objects.filter(a_verificar=True, verificado=False, rechazado_en__isnull=True).count()
 
 
 def con_emmac(queryset, campo_persona='persona'):
@@ -128,8 +145,74 @@ def actualizar(emmac, *, usuario=None, motivo='', **campos):
     return cambios
 
 
-def verificar(emmac, usuario, motivo='Verificado contra el certificado'):
-    return actualizar(emmac, usuario=usuario, motivo=motivo, verificado=True)
+def verificar(emmac, usuario, motivo='Verificado contra el certificado', vencimiento=None, avisar=True):
+    """Verifica el EMMAC (y corrige el vencimiento si se indica). Le deja un aviso al atleta."""
+    if emmac.rechazado:                    # el staff cambio de opinion: se deshace el rechazo
+        EmmacCambio.objects.create(emmac=emmac, usuario=usuario, campo='rechazo', antes='rechazado',
+                                   despues='', motivo='Se deshizo el rechazo')
+        emmac.rechazado_en, emmac.rechazado_por, emmac.motivo_rechazo = None, None, ''
+        emmac.save(update_fields=['rechazado_en', 'rechazado_por', 'motivo_rechazo'])
+    campos = {'verificado': True}
+    if vencimiento and vencimiento != emmac.vencimiento:
+        campos['vencimiento'] = vencimiento
+    cambios = actualizar(emmac, usuario=usuario, motivo=motivo, **campos)
+    if avisar and emmac.a_verificar and usuario != emmac.persona:
+        from apps.avisos import servicio as avisos
+        texto = f'Vence el {emmac.vencimiento:%d/%m/%Y}.'
+        if 'vencimiento' in campos:
+            texto = f'La Asociación corrigió el vencimiento: vence el {emmac.vencimiento:%d/%m/%Y}.'
+        avisos.crear(emmac.persona, avisos.TIPO_EMMAC_VERIFICADO, 'Tu EMMAC fue verificado', texto,
+                     enlace=reverse('mis_emmac'))
+    return cambios
+
+
+@transaction.atomic
+def subir_atleta(persona, archivo, fecha_emision, vencimiento, *, usuario=None, detalle_origen='Desde su cuenta'):
+    """EMMAC que declara el atleta (desde su cuenta o al inscribirse): queda a verificar por el staff.
+    La fuente es 'cumple' si coincide con la estimacion; si no, 'declarado' (lo que dice el certificado)."""
+    sugerido, fuente = vencimiento_sugerido(fecha_emision, getattr(persona, 'fechaNacimiento', None))
+    fuente = fuente if sugerido == vencimiento else Emmac.FUENTE_ATLETA
+    e = registrar(persona, vencimiento, usuario=usuario or persona, origen=Emmac.ORIGEN_ATLETA, fuente=fuente,
+                  fecha_emision=fecha_emision, archivo=archivo, detalle_origen=detalle_origen[:80],
+                  motivo='Subido por el atleta')
+    e.a_verificar = True
+    e.save(update_fields=['a_verificar'])
+    return e
+
+
+@transaction.atomic
+def rechazar(emmac, usuario, motivo, avisar=True):
+    """Rechaza el EMMAC con motivo: deja de contar como vigente y el atleta ve el motivo para subir otro.
+    Le llega un aviso en su cuenta y un email."""
+    motivo = (motivo or '').strip()
+    if not motivo:
+        raise ValueError('Hace falta el motivo del rechazo.')
+    if emmac.rechazado:
+        return False
+    emmac.rechazado_en = timezone.now()
+    emmac.rechazado_por = usuario
+    emmac.motivo_rechazo = motivo[:200]
+    emmac.verificado = False
+    emmac.modificado_por = usuario
+    emmac.save()
+    EmmacCambio.objects.create(emmac=emmac, usuario=usuario, campo='rechazo', despues='rechazado',
+                               motivo=motivo[:200])
+    if avisar:
+        transaction.on_commit(lambda: _avisar_rechazo(emmac))
+    return True
+
+
+def _avisar_rechazo(emmac):
+    from apps.avisos import servicio as avisos
+    from apps.registro.correo import enviar_html
+    from django.conf import settings
+    persona = emmac.persona
+    enlace = reverse('mis_emmac')
+    avisos.crear(persona, avisos.TIPO_EMMAC_RECHAZADO, 'Tu EMMAC fue rechazado',
+                 f'Motivo: {emmac.motivo_rechazo}. Subí uno nuevo desde "Mis certificados médicos".', enlace=enlace)
+    base = getattr(settings, 'SITIO_URL', 'https://portal.triatloncordoba.org').rstrip('/')
+    enviar_html('Tu EMMAC fue rechazado: subí uno nuevo', 'email/emmac_rechazado.html',
+                {'persona': persona, 'emmac': emmac, 'url': base + enlace}, [persona.email])
 
 
 def desde_asociado(asociado, usuario=None):

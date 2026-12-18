@@ -29,6 +29,7 @@
     <li class="nav-heading">Personas y socios</li>
     <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'lista_personas' %}"><i class="bi bi-people-fill"></i><span>Personas</span></a></li>
     <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'lista_asociados' %}"><i class="bi bi-person-badge-fill"></i><span>Asociados</span></a></li>
+    <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'emmac_a_verificar' %}"><i class="bi bi-file-earmark-medical-fill"></i><span>EMMAC a verificar</span>{% if emmac_a_verificar %}<span class="menu-numero">{{ emmac_a_verificar }}</span>{% endif %}</a></li>
     <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'asociados_a_vencer' %}"><i class="bi bi-hourglass-split"></i><span>Asociados a vencer</span></a></li>
     <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'lista_asociados_asamblea' %}"><i class="bi bi-people"></i><span>Asociados asamblea +18</span></a></li>
     <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'lista_entrenadores' %}"><i class="bi bi-stopwatch-fill"></i><span>Entrenadores</span></a></li>
@@ -53,6 +54,11 @@
     <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'anexo_agencia' %}"><i class="bi bi-file-earmark-pdf-fill"></i><span>Anexo Agencia (PDF)</span></a></li>
     <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'lista_inscriptos_publico' %}"><i class="bi bi-globe2"></i><span>Inscriptos Andrés</span></a></li>
     <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'lista_asociados_publico' %}"><i class="bi bi-globe2"></i><span>Personas Asociadas Activas</span></a></li>
+    {% endif %}
+
+    {% if request.user.is_staff and request.user.groups.all.0.name != 'Admin' %}
+    <li class="nav-heading">Revisión</li>
+    <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'emmac_a_verificar' %}"><i class="bi bi-file-earmark-medical-fill"></i><span>EMMAC a verificar</span>{% if emmac_a_verificar %}<span class="menu-numero">{{ emmac_a_verificar }}</span>{% endif %}</a></li>
     {% endif %}
 
     {% if request.user|puede_tesoreria %}

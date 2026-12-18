@@ -6,6 +6,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.auth.decorators import login_required
 from django.views.generic import RedirectView
+from apps.socio import views_emmac
 
 
 urlpatterns = [
@@ -23,6 +24,10 @@ urlpatterns = [
     
     path('verificar/<str:token>/', views.verificar_carnet, name='verificar_carnet'),
     path('carnet/', login_required(AsociadoCertifList.as_view()), name='carnet'),
+    # EMMAC: historial del atleta y revision del staff (18/12/2026)
+    path('emmac/', views_emmac.mis_emmac, name='mis_emmac'),
+    path('emmac/a-verificar/', views_emmac.a_verificar, name='emmac_a_verificar'),
+    path('emmac/<int:pk>/revisar/', views_emmac.revisar, name='emmac_revisar'),
     
    
 

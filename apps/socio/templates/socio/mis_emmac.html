@@ -1,0 +1,104 @@
+{% extends "base/index3.html" %}
+{% load static estaticos %}
+{% block content %}
+<style>
+  .emmac-pagina { max-width: 760px; margin: 0 auto; }
+  .emmac-pagina h3 { color: #0E2A47; font-weight: 700; }
+  .emmac-tarjeta { background: #fff; border-radius: 14px; padding: 16px 18px; box-shadow: 0 4px 18px -10px rgba(14,42,71,.45); margin-bottom: 14px; border-left: 6px solid #2E9E5B; }
+  .emmac-tarjeta.vence_pronto { border-left-color: #E8A317; }
+  .emmac-tarjeta.vencido, .emmac-tarjeta.rechazado { border-left-color: #D2343D; }
+  .emmac-tarjeta.historial { border-left-color: #C7D0DA; box-shadow: none; border: 1px solid #E3E8EE; border-left-width: 6px; }
+  .emmac-cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+  .emmac-vence { font-size: 1.25rem; font-weight: 700; color: #0E2A47; }
+  .emmac-sub { color: #5B6776; font-size: .9rem; }
+  .emmac-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .emmac-chip { border-radius: 999px; padding: 3px 10px; font-size: .78rem; font-weight: 700; background: #EEF2F6; color: #34495E; }
+  .emmac-chip.ok { background: #E3F4EA; color: #1E7044; }
+  .emmac-chip.aviso { background: #FDF1D8; color: #8A5A00; }
+  .emmac-chip.mal { background: #FDE8E9; color: #B8242D; }
+  .emmac-motivo { background: #FDE8E9; color: #8F1D24; border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-size: .92rem; }
+  .emmac-form { background: #F6F9FC; border-radius: 14px; padding: 16px 18px; margin-bottom: 18px; border: 1px dashed #9DB3C8; }
+  .emmac-fechas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 560px) { .emmac-fechas { grid-template-columns: 1fr; } }
+  .emmac-campo { margin-bottom: 10px; }
+  .emmac-campo label { font-weight: 600; color: #0E2A47; font-size: .92rem; }
+  .emmac-nota { display: block; color: #8A5A00; margin-top: 4px; }
+  .emmac-nota[hidden] { display: none; }
+  .error-campo ul { margin: 0; padding-left: 16px; color: #B8242D; font-size: .85rem; }
+</style>
+
+<div class="emmac-pagina">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h3 class="m-0"><i class="bi bi-file-earmark-medical-fill"></i> Mis certificados médicos (EMMAC)</h3>
+    {% if not abrir_form %}<a class="btn btn-danger btn-sm" href="?subir=1#subir"><i class="bi bi-upload"></i> Subir EMMAC nuevo</a>{% endif %}
+  </div>
+
+  {% if rechazado %}
+  <div class="emmac-tarjeta rechazado">
+    <div class="emmac-vence"><i class="bi bi-x-circle-fill text-danger"></i> La Asociación rechazó el EMMAC que subiste</div>
+    <div class="emmac-motivo"><b>Motivo:</b> {{ rechazado.motivo_rechazo }}</div>
+    <div class="emmac-sub mt-2">Subí uno nuevo acá abajo.</div>
+  </div>
+  {% endif %}
+
+  {% if actual %}
+  <div class="emmac-tarjeta {{ actual.vigencia }}">
+    <div class="emmac-cabeza">
+      <div>
+        <div class="emmac-sub">Tu EMMAC {% if actual.vigencia == 'vencido' %}más reciente{% else %}vigente{% endif %}</div>
+        <div class="emmac-vence">{% if actual.vigencia == 'vencido' %}Venció el{% else %}Vence el{% endif %} {{ actual.vencimiento|date:"d/m/Y" }}</div>
+        <div class="emmac-sub">{% if actual.fecha_emision %}Emitido el {{ actual.fecha_emision|date:"d/m/Y" }} · {% endif %}{{ actual.get_origen_display }}</div>
+      </div>
+      {% if actual.archivo %}<a class="btn btn-outline-primary btn-sm" href="{{ actual.archivo.url }}" target="_blank" rel="noopener"><i class="bi bi-eye"></i> Ver certificado</a>{% endif %}
+    </div>
+    <div class="emmac-chips">
+      {% if actual.vigencia == 'vigente' %}<span class="emmac-chip ok">Vigente</span>
+      {% elif actual.vigencia == 'vence_pronto' %}<span class="emmac-chip aviso">Vence {% if actual.dias_para_vencer == 0 %}hoy{% elif actual.dias_para_vencer == 1 %}mañana{% else %}en {{ actual.dias_para_vencer }} días{% endif %}</span>
+      {% else %}<span class="emmac-chip mal">Vencido</span>{% endif %}
+      {% if actual.verificado %}<span class="emmac-chip ok"><i class="bi bi-patch-check-fill"></i> Verificado por la Asociación</span>
+      {% elif actual.a_verificar %}<span class="emmac-chip aviso">Declarado por vos · sin verificar</span>
+      {% elif actual.origen == 'formulario' or actual.origen == 'asociacion' %}<span class="emmac-chip">Cargado por la Asociación</span>
+      {% else %}<span class="emmac-chip">Sin verificar</span>{% endif %}
+      {% if actual.vencimiento_estimado %}<span class="emmac-chip">Vencimiento estimado</span>{% endif %}
+    </div>
+  </div>
+  {% elif not rechazado %}
+  <div class="emmac-tarjeta vencido">
+    <div class="emmac-vence">Todavía no tenés un EMMAC cargado</div>
+    <div class="emmac-sub">Lo necesitás para asociarte, entrenar en el Kempes e inscribirte en los eventos.</div>
+  </div>
+  {% endif %}
+
+  <div id="subir" class="emmac-form"{% if not abrir_form %} hidden{% endif %}>
+    <h5 class="mb-2" style="color:#0E2A47;font-weight:700">Subir EMMAC nuevo</h5>
+    <p class="emmac-sub mb-3">Sacale una foto nítida al certificado (o subí el PDF) y cargá las fechas que figuran. Queda como <b>declarado por vos</b> hasta que la Asociación lo verifique.</p>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {% include "socio/_emmac_campos.html" with archivo=form.archivo emision=form.emision vencimiento=form.vencimiento %}
+      <button type="submit" class="btn btn-danger"><i class="bi bi-upload"></i> Subir EMMAC</button>
+      {% if actual and not rechazado %}<a class="btn btn-link" href="{% url 'mis_emmac' %}">Cancelar</a>{% endif %}
+    </form>
+  </div>
+
+  {% if otros %}
+  <h5 class="mt-4 mb-2" style="color:#0E2A47;font-weight:700">Historial</h5>
+  {% for e in otros %}
+  <div class="emmac-tarjeta historial">
+    <div class="emmac-cabeza">
+      <div>
+        <div style="font-weight:700;color:#0E2A47">Vence{% if e.vigencia == 'vencido' %}ió{% endif %} el {{ e.vencimiento|date:"d/m/Y" }}</div>
+        <div class="emmac-sub">{% if e.fecha_emision %}Emitido el {{ e.fecha_emision|date:"d/m/Y" }} · {% endif %}{{ e.get_origen_display }} · cargado el {{ e.registrado|date:"d/m/Y" }}</div>
+      </div>
+      {% if e.archivo %}<a class="btn btn-outline-secondary btn-sm" href="{{ e.archivo.url }}" target="_blank" rel="noopener">Ver</a>{% endif %}
+    </div>
+    <div class="emmac-chips">
+      {% if e.rechazado %}<span class="emmac-chip mal">Rechazado</span>{% elif e.verificado %}<span class="emmac-chip ok">Verificado</span>{% endif %}
+      {% if e.vigencia == 'vencido' %}<span class="emmac-chip">Vencido</span>{% endif %}
+    </div>
+    {% if e.rechazado %}<div class="emmac-motivo"><b>Motivo del rechazo:</b> {{ e.motivo_rechazo }}</div>{% endif %}
+  </div>
+  {% endfor %}
+  {% endif %}
+</div>
+<script src="{% static 'socio/js/emmac_vence.js' %}?v={% version_estaticos %}"></script>
+{% endblock %}

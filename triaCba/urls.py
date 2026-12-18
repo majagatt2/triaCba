@@ -65,6 +65,7 @@ urlpatterns = [
     #path('accounts/', include('django.contrib.auth.urls')),
     path('emails/', include('apps.emails.urls')),
     path('tesoreria/', include('apps.tesoreria.urls')),
+    path('avisos/', include('apps.avisos.urls')),
     path('ckeditor', include('ckeditor_uploader.urls')),
 
 

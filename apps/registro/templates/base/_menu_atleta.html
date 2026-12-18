@@ -41,7 +41,8 @@
     <li class="nav-item m-azul"><a class="nav-link collapsed" href="{% url 'historico_pagos' %}"><i class="bi bi-wallet-fill"></i><span>Histórico de pagos</span></a></li>
 
     <li class="nav-heading">Asociado</li>
-    <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'carnet' %}"><i class="bi bi-postcard-fill"></i><span>Mi carnet federado</span>{% if sit_socio.emmac_vencido %}<span class="menu-aviso">EMMAC vencido</span>{% endif %}</a></li>
+    <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'carnet' %}"><i class="bi bi-postcard-fill"></i><span>Mi carnet federado</span></a></li>
+    <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'mis_emmac' %}"><i class="bi bi-file-earmark-medical-fill"></i><span>Mis certificados médicos (EMMAC)</span>{% if sit_socio.emmac_vencido %}<span class="menu-aviso">Vencido</span>{% endif %}</a></li>
     {% if sit_socio.mostrar_asociarme %}
     <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'asociarse' %}"><i class="bi bi-person-plus-fill"></i><span>Asociarme</span></a></li>
     {% elif sit_socio.mostrar_renovar %}
@@ -62,6 +63,9 @@
     <li class="nav-heading">Staff</li>
     {% if request.user.is_staff or request.user.groups.all.0.name == 'Inscripciones' %}
     <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'index2' %}"><i class="bi bi-grid-fill"></i><span>Administración</span></a></li>
+    {% endif %}
+    {% if request.user.is_staff %}
+    <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'emmac_a_verificar' %}"><i class="bi bi-file-earmark-medical-fill"></i><span>EMMAC a verificar</span>{% if emmac_a_verificar %}<span class="menu-numero">{{ emmac_a_verificar }}</span>{% endif %}</a></li>
     {% endif %}
     {% if request.user|puede_acreditar %}
     <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'acreditacion' %}"><i class="bi bi-person-check-fill"></i><span>Acreditación</span></a></li>

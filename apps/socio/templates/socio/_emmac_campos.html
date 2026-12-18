@@ -1,0 +1,24 @@
+{% comment %}
+  Campos para subir un EMMAC (foto o PDF, emision y vencimiento). Los usan "Mis certificados" y los
+  formularios de inscripcion. Espera: archivo, emision, vencimiento (campos de formulario).
+{% endcomment %}
+<div class="emmac-caja" data-emmac-caja data-nacimiento="{{ emmac_nacimiento|default:'' }}" data-cumple-desde="{{ emmac_cumple_desde|default:'2026-06-01' }}">
+  <div class="emmac-campo">
+    <label for="{{ archivo.id_for_label }}">{{ archivo.label }}{% if archivo.field.required %} *{% endif %}</label>
+    <div class="error-campo">{{ archivo.errors }}</div>
+    {{ archivo }}
+  </div>
+  <div class="emmac-fechas">
+    <div class="emmac-campo">
+      <label for="{{ emision.id_for_label }}">{{ emision.label }}{% if emision.field.required %} *{% endif %}</label>
+      <div class="error-campo">{{ emision.errors }}</div>
+      {{ emision }}
+    </div>
+    <div class="emmac-campo">
+      <label for="{{ vencimiento.id_for_label }}">{{ vencimiento.label }}{% if vencimiento.field.required %} *{% endif %}</label>
+      <div class="error-campo">{{ vencimiento.errors }}</div>
+      {{ vencimiento }}
+      <small class="emmac-nota" data-emmac="nota" hidden><i class="bi bi-info-circle"></i> Te lo propusimos con tu cumpleaños. Revisá que coincida con el certificado (está en el QR o en el texto).</small>
+    </div>
+  </div>
+</div>

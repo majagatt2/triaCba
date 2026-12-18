@@ -3,7 +3,7 @@ Pruebas del proceso de inscripcion.
 Correr con (PowerShell):  $env:LOCAL_SYNCDB="1"; python manage.py test apps.inscripcion
 (usan una base temporal: no tocan la base local ni produccion)
 """
-from datetime import date
+from datetime import date, timedelta
 
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -11,7 +11,7 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from apps.inscripcion.models import EventoCosto, Eventos, Inscripcion
+from apps.inscripcion.models import EventoCosto, Eventos, Inscripcion, hoy_cordoba
 from apps.usuarios.models import Persona
 
 CUIL_NUEVO = '20301112220'
@@ -38,6 +38,8 @@ class InscripcionTests(TestCase):
             'distancia': 'Sprint', 'bici': 'Ruta', 'obra_social': 'OSDE', 'formaPago': str(self.costo.id),
             'montoDebeAbonar': self.costo.precio, 'montoAbonado': self.costo.precio, 'fechaPago': '2026-10-20',
             'emmac_file': archivo('emmac.png', 300), 'comprobPago': archivo('pago.pdf', 200, 'application/pdf'),
+            'emmac_emision': (hoy_cordoba() - timedelta(days=10)).isoformat(),
+            'emmac_vencimiento': (hoy_cordoba() + timedelta(days=300)).isoformat(),
         }
         d.update(cambios)
         return d
@@ -133,7 +135,7 @@ class InscripcionTests(TestCase):
         Inscripcion.objects.create(persona=self.atleta, eventoRelacionado=self.evento, formaPago='1', montoDebeAbonar=1,
                                    fechaPago=date(2026, 10, 1), obra_social='x')
         self.client.force_login(self.atleta)
-        with self.assertNumQueries(9):  # sesion + usuario + estado de socio, EMMAC y eventos abiertos (menu) + 3 grupos (menu) + inscripciones
+        with self.assertNumQueries(10):  # sesion + usuario + campanita + estado de socio, EMMAC y eventos abiertos (menu) + 3 grupos (menu) + inscripciones
             r = self.client.get(reverse('mis_inscripciones'))
         self.assertEqual(r.status_code, 200)
 

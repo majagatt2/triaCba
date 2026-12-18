@@ -97,6 +97,7 @@ INSTALLED_APPS = [
     'apps.usuarios',
     'apps.emails',
     'apps.tesoreria',
+    'apps.avisos',
     'crispy_forms',
     'crispy_bootstrap4',
     'import_export',
@@ -146,6 +147,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'apps.socio.context_processors.menu_atleta',  # estado de socio y eventos abiertos para el menu
+                'apps.avisos.context_processors.campanita',   # campanita y numero del icono de la app
             ],
         },
     },

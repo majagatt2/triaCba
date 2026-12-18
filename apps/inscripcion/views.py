@@ -2,6 +2,8 @@ from django.urls import reverse_lazy
 from django.http import HttpResponse, HttpResponseRedirect
 from apps.inscripcion.models import EventoCosto, Inscripcion, ModalidadEventos
 from apps.inscripcion.forms import InscripcionForm, EventosForm, PersonaForm
+from apps.inscripcion.models import hoy_cordoba
+from apps.socio.emmac import EMMAC_CUMPLE_DESDE
 from apps.inscripcion.models import Eventos, EventoDistancia, EventoModalidade, EventoCategoria
 from apps.usuarios.models import Persona
 from django.shortcuts import render, redirect, get_object_or_404
@@ -83,6 +85,22 @@ def faltan_datos_menor(form):
     if not (datos.get('telefono_responsable') or '').strip():
         form.add_error('telefono_responsable', 'Completá un teléfono del adulto responsable.'); faltan = True
     return faltan
+
+
+def guardar_emmac_inscripcion(persona, nuevo, form):
+    """El EMMAC de la inscripcion pasa al historial del atleta (18/12/2026).
+    - Si subio uno: queda en "Mis certificados medicos", declarado por el atleta y a verificar.
+    - Si no subio porque ya tenia uno vigente: la inscripcion apunta a ese archivo (para el Admin y la mesa)."""
+    from apps.socio import emmac as srv_emmac
+    datos = getattr(form, 'cleaned_data', {}) or {}
+    if datos.get('emmac_file') and datos.get('emmac_emision') and datos.get('emmac_vencimiento'):
+        return srv_emmac.subir_atleta(persona, nuevo.emmac_file.name, datos['emmac_emision'], datos['emmac_vencimiento'],
+                                      detalle_origen=f'Inscripción: {nuevo.eventoRelacionado}')
+    vigente = getattr(form, 'emmac_vigente', None)
+    if vigente and vigente.archivo:
+        nuevo.emmac_file = vigente.archivo.name
+        nuevo.save(update_fields=['emmac_file'])
+    return vigente
 
 
 DESTINATARIOS_ADMIN = ['triatloncba@gmail.com', 'triatloncba.infantojuvenil@gmail.com', 'admtriacba@gmail.com']
@@ -170,6 +188,15 @@ class InscripcionEventoCreate(LoginRequiredMixin, SuccessMessageMixin,CreateView
     form_class = InscripcionForm
     success_url = reverse_lazy('mis_inscripciones')
 
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        from apps.socio.emmac import emmac_vigente_al
+        evento = Eventos.objects.filter(id=self.kwargs.get('pk')).first()
+        fecha = evento.fechaEvento if evento else hoy_cordoba()
+        kwargs['fecha_evento'] = fecha
+        kwargs['emmac_vigente'] = emmac_vigente_al(self.request.user, max(fecha, hoy_cordoba()))
+        return kwargs
+
     def get_form(self, form_class=None):
         form = super().get_form(form_class)
         evento = Eventos.objects.filter(id=self.kwargs.get('pk')).first()
@@ -193,6 +220,9 @@ class InscripcionEventoCreate(LoginRequiredMixin, SuccessMessageMixin,CreateView
         evento = Eventos.objects.filter(id=filtro).first()
         edad = edad_al(self.request.user.fechaNacimiento, evento.fechaEvento if evento else None)
         context['es_menor'] = edad is not None and edad < 18
+        from apps.socio.views_emmac import datos_js
+        context.update(datos_js(self.request.user))
+        context['emmac_vigente'] = getattr(context.get('form'), 'emmac_vigente', None)
         # context['distancia'] = EventoDistancia.objects.all()
         # context['categoria'] = EventoCategoria.objects.all()
         return context
@@ -217,6 +247,7 @@ class InscripcionEventoCreate(LoginRequiredMixin, SuccessMessageMixin,CreateView
 
         nuevo = form.save(commit=False)
         nuevo.save()
+        guardar_emmac_inscripcion(persona, nuevo, form)
 
         self.request.session['email_inscripcion_ok'] = enviar_emails_inscripcion(persona, nuevo)
         self.object = nuevo
@@ -244,18 +275,20 @@ class InscripcionPublicoEventoCreate(SuccessMessageMixin, CreateView):
         if 'form' not in context:
             context['form'] = self.form_class()
         if 'form2' not in context:
-            context['form2'] = self.second_form()
+            evento = Eventos.objects.filter(id=filtro).first()
+            context['form2'] = self.second_form(fecha_evento=evento.fechaEvento if evento else None)
         context['evento_id'] = filtro
+        context['emmac_cumple_desde'] = EMMAC_CUMPLE_DESDE.isoformat()
+
         return context
 
 
     def post(self, request, *args, **kwargs ):
         self.object = self.get_object
         form = PersonaForm(request.POST, request.FILES)
-        form2 = InscripcionForm(request.POST, request.FILES)
-
         filtro = self.kwargs.get('pk', None)
         evento = Eventos.objects.filter(id=filtro).first()
+        form2 = InscripcionForm(request.POST, request.FILES, fecha_evento=evento.fechaEvento if evento else None)
         validos = form.is_valid() and form2.is_valid()
         edad = edad_al(form.cleaned_data.get('fechaNacimiento') if hasattr(form, 'cleaned_data') else None,
                        evento.fechaEvento if evento else None)
@@ -289,6 +322,7 @@ class InscripcionPublicoEventoCreate(SuccessMessageMixin, CreateView):
             nuevo.eventoRelacionado = eventos[0]
 
             nuevo.save()
+            guardar_emmac_inscripcion(persona, nuevo, form2)
 
             email_ok = enviar_emails_inscripcion(persona, nuevo, password=raw_password)
 
@@ -310,7 +344,8 @@ class InscripcionPublicoEventoCreate(SuccessMessageMixin, CreateView):
             # Si el CUIL ya tiene cuenta, se le ofrece ingresar y seguir desde su cuenta
             cuil_existente = any(e.code == 'unique' for e in form.errors.as_data().get('cuil', []))
             context =  {'form': form, 'form2':form2,'eventos':eventos,'costos':costos,'modalidad_evento':modalidad_evento,
-                        'evento_id': filtro, 'cuil_existente': cuil_existente, 'menor_detectado': menor}
+                        'evento_id': filtro, 'cuil_existente': cuil_existente, 'menor_detectado': menor,
+                        'emmac_cumple_desde': EMMAC_CUMPLE_DESDE.isoformat()}
             return render(request, self.template_name, context)
             #print(form.errors)
             #return super(InscripcionPublicoEventoCreate, self).post(request, *args, **kwargs)
