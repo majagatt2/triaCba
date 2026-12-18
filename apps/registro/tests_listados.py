@@ -160,3 +160,45 @@ class ListadosSociosTests(TestCase):
         for url in ['/lista_personas/', '/registro/lista_personas/']:
             r = self.client.get(url)
             self.assertEqual(r.status_code, 200, url)
+
+
+class ListasParaTercerosTests(TestCase):
+    """Agencia y Seguros (DNI, CUIL, nacimiento, email): solo staff o link con TERCEROS_CLAVE."""
+    URLS = ['/registro/lista_agencia/', '/registro/seguro_asociados/', '/registro/seguro_entrenadores/',
+            '/registro/seguro_inscriptos/']
+
+    @classmethod
+    def setUpTestData(cls):
+        from datetime import date as _d
+        from apps.usuarios.models import Persona as _P
+        datos = dict(domicilio='-', ciudad='Cba', telefono='1', fechaNacimiento=_d(1980, 1, 1), password='x')
+        cls.staff = _P.objects.create_user(cuil='20111222333', username='st', dni='1', email='st@x.com',
+                                           is_staff=True, **datos)
+        cls.atleta = _P.objects.create_user(cuil='20111222334', username='at', dni='2', email='at@x.com', **datos)
+
+    def get(self, url):
+        return self.client.get(url, secure=True)
+
+    def test_anonimo_va_al_ingreso(self):
+        for url in self.URLS:
+            r = self.get(url)
+            self.assertEqual(r.status_code, 302, url)
+            self.assertIn('/accounts/login/', r['Location'])
+
+    def test_atleta_no_entra(self):
+        self.client.force_login(self.atleta)
+        for url in self.URLS:
+            self.assertEqual(self.get(url).status_code, 404, url)
+
+    def test_staff_entra(self):
+        self.client.force_login(self.staff)
+        for url in self.URLS:
+            self.assertEqual(self.get(url).status_code, 200, url)
+
+    def test_link_con_clave(self):
+        with self.settings(TERCEROS_CLAVE='abc123'):
+            for url in self.URLS:
+                self.assertEqual(self.get(url + '?clave=abc123').status_code, 200, url)
+                self.assertEqual(self.get(url + '?clave=otra').status_code, 302, url)
+        with self.settings(TERCEROS_CLAVE=''):
+            self.assertEqual(self.get(self.URLS[0] + '?clave=').status_code, 302)

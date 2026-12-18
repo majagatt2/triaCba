@@ -6,6 +6,7 @@ from apps.inscripcion.models import Eventos, EventoCosto, EventoDistancia, Event
 from apps.inscripcion.models import Inscripcion, hoy_cordoba
 from apps.socio.models import Asociado, AsociadoPagos, AsociadoTipo, EntrenadoresKempe
 from django.views.generic import ListView
+from django.conf import settings
 #from django.urls import reverse_lazy
 from apps.escuela.models import EscuelaPagos, EscuelaFormasPago,EscuelaAsignacTurno
 
@@ -634,21 +635,39 @@ class EventosList(ListView):
 
 
 
-class SeguroListAsociados(ListView):
+class StaffOClaveMixin:
+    """Listas con DNI, CUIL, fecha de nacimiento o email que se comparten con terceros (seguro, Agencia).
+    Entra el staff; un tercero solo con el link que lleva ?clave=TERCEROS_CLAVE (del .env).
+    Sin sesion ni clave: al ingreso. Con sesion de no staff: 404. Antes estaban abiertas a cualquiera."""
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and request.user.is_staff:
+            return super().dispatch(request, *args, **kwargs)
+        clave = getattr(settings, 'TERCEROS_CLAVE', '')
+        if clave and request.GET.get('clave') == clave:
+            return super().dispatch(request, *args, **kwargs)
+        if not request.user.is_authenticated:
+            from django.contrib.auth.views import redirect_to_login
+            return redirect_to_login(request.get_full_path())
+        from django.http import Http404
+        raise Http404
+
+
+class SeguroListAsociados(StaffOClaveMixin, ListView):
     model = Asociado
     queryset = Asociado.objects.filter(estado=True).select_related('persona', 'tipoAsociado', 'entrenador').prefetch_related('persona__emmacs')
     template_name = 'seguro/lista_seguro_asociados.html'
     ordering = ['persona',]
 
 
-class SeguroListEntrenadores(ListView):
+class SeguroListEntrenadores(StaffOClaveMixin, ListView):
     model = EntrenadoresKempe
     queryset = EntrenadoresKempe.objects.filter(seguro=True)
     template_name = 'seguro/lista_seguro_entrenadores.html'
     ordering = ['nombre', ]
 
 
-class SeguroListInscriptos(ListView):
+class SeguroListInscriptos(StaffOClaveMixin, ListView):
     model = Inscripcion
     queryset = (Inscripcion.objects.filter(eventoRelacionado__estado=True, eventoRelacionado__seguro=True)
                 .select_related('persona', 'eventoRelacionado__tipo'))
@@ -667,7 +686,7 @@ class KempesList(ListView):
     template_name = 'administrador/lista_kempes.html'
     ordering = ['persona', ]
 
-class AgenciaList(ListView):
+class AgenciaList(StaffOClaveMixin, ListView):
     model = Asociado
     queryset = Asociado.objects.filter(estado=True).exclude(entrenador=12).select_related('persona', 'tipoAsociado', 'entrenador').prefetch_related('persona__emmacs')
     template_name = 'administrador/lista_agencia.html'
