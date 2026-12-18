@@ -133,3 +133,21 @@ admin.site.register(EntrenamientoTurno, EntrenamientoTurnoAdmin)
 admin.site.register(EntrenadoresKempe, EntrenadorAdmin)
 admin.site.register(AsociadoRequisitos, AsociadoRequisitosAdmin)
 admin.site.register(Emmac, EmmacAdmin)
+
+
+class AnexoAjusteAdmin(admin.ModelAdmin):
+    list_display = ('persona', 'incluir', 'motivo', 'activo', 'usuario', 'fecha')
+    list_filter = ('incluir', 'activo')
+    search_fields = ('persona__last_name', 'persona__first_name', 'persona__dni')
+    raw_id_fields = ('persona', 'usuario')
+
+
+class AnexoConfigAdmin(admin.ModelAdmin):
+    list_display = ('entidad', 'domicilio', 'telefono', 'contacto_emergencia', 'telefono_emergencia')
+
+    def has_add_permission(self, request):
+        return not AnexoConfig.objects.exists()
+
+
+admin.site.register(AnexoAjuste, AnexoAjusteAdmin)
+admin.site.register(AnexoConfig, AnexoConfigAdmin)

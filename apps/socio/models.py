@@ -376,3 +376,45 @@ class EmmacCambio(models.Model):
 
     def __str__(self):
         return f"{self.campo}: {self.antes} → {self.despues}"
+
+
+# ---------------------------------------------------------------------------------------------
+# Anexo I de la Agencia Cordoba Deportes (pileta del Kempes): nomina por entrenador (17/12/2026).
+# La lista la arma la regla (carnet vigente y aprobado + EMMAC vigente + entrenador asignado);
+# el staff puede incluir o excluir a alguien con motivo. Ver apps/socio/anexo.py
+# ---------------------------------------------------------------------------------------------
+class AnexoAjuste(models.Model):
+    persona = models.ForeignKey(Persona, on_delete=models.CASCADE, related_name='ajustes_anexo')
+    incluir = models.BooleanField(help_text='Sí: va en el Anexo aunque no cumpla la regla. No: no va aunque la cumpla.')
+    motivo = models.CharField(max_length=200)
+    activo = models.BooleanField(default=True, help_text='Al quitar el ajuste queda inactivo (historial).')
+    usuario = models.ForeignKey(Persona, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    fecha = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'ajuste del Anexo Agencia'
+        verbose_name_plural = 'ajustes del Anexo Agencia'
+        ordering = ['-fecha', '-id']
+
+    def __str__(self):
+        return f"{self.persona}: {'incluir' if self.incluir else 'excluir'} ({self.motivo})"
+
+
+class AnexoConfig(models.Model):
+    """Encabezado fijo del Anexo (un solo registro, editable en el admin)."""
+    entidad = models.CharField(max_length=120, default='ASOCIACIÓN CORDOBESA DE TRIATLÓN Y DUATLÓN - ASOCIACIÓN CIVIL')
+    domicilio = models.CharField(max_length=120, default='POLO DEPORTIVO KEMPES')
+    telefono = models.CharField(max_length=40, default='3541400454')
+    contacto_emergencia = models.CharField('Contacto en caso de emergencia', max_length=80, default='Alejandro Contreras')
+    telefono_emergencia = models.CharField('Teléfono de emergencia', max_length=40, default='3541400454')
+
+    class Meta:
+        verbose_name = 'encabezado del Anexo Agencia'
+        verbose_name_plural = 'encabezado del Anexo Agencia'
+
+    def __str__(self):
+        return 'Encabezado del Anexo Agencia'
+
+    @classmethod
+    def actual(cls):
+        return cls.objects.order_by('id').first() or cls.objects.create()

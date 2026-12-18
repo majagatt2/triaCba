@@ -1,0 +1,117 @@
+{% extends "base/index2.html" %}
+{% block content %}
+<div class="lista-acciones" style="margin-top:0">
+  <h3 style="margin:0">Anexo Agencia Córdoba Deportes</h3>
+</div>
+<p class="text-muted mb-2" style="max-width:860px">
+  Nómina para la pileta del Kempes, una por entrenador. Va quien tiene <b>carnet vigente y aprobado</b>,
+  <b>EMMAC vigente</b> y <b>ese entrenador</b> en su último carnet. Podés incluir o excluir a alguien
+  con un motivo, y corregir el vencimiento del EMMAC (queda en el historial). El PDF sale sobre el
+  formulario oficial F5; las firmas van a mano.
+</p>
+
+{% for m in messages %}
+<div class="alert alert-{% if m.tags == 'error' %}danger{% else %}success{% endif %} py-2">{{ m }}</div>
+{% endfor %}
+
+<form method="get" class="anexo-elegir mb-3">
+  <label for="entrenador" class="fw-bold">Entrenador</label>
+  <select id="entrenador" name="entrenador" class="form-select form-select-sm" onchange="this.form.submit()">
+    <option value="">— Elegí un entrenador —</option>
+    {% for e in entrenadores %}
+    <option value="{{ e.pk }}"{% if elegido and e.pk == elegido.pk %} selected{% endif %}>{{ e.nombre }}{% if not e.habilitado %} (no habilitado){% endif %}</option>
+    {% endfor %}
+  </select>
+</form>
+
+{% if elegido %}
+<div class="anexo-resumen mb-3">
+  <span class="estado-tag estado-acreditado">Van en el Anexo: {{ incluidas }}</span>
+  <span class="estado-tag estado-aprobado">No cumplen la regla: {{ no_cumplen }}</span>
+  {% if ajustadas %}<span class="estado-tag" style="background:#E8EEF8;color:#0E2A47">Con ajuste manual: {{ ajustadas }}</span>{% endif %}
+  <span class="text-muted ms-1">{{ hojas }} hoja{{ hojas|pluralize }} del formulario</span>
+</div>
+
+<form method="get" target="_blank" class="anexo-pdf mb-3">
+  <input type="hidden" name="entrenador" value="{{ elegido.pk }}">
+  <input type="hidden" name="pdf" value="1">
+  <label for="nota" class="form-label mb-1">Nota al pie (opcional)</label>
+  <textarea id="nota" name="nota" rows="2" class="form-control form-control-sm" maxlength="400"
+    placeholder="Por ejemplo: personas con EMMAC vencido según la nueva normativa, con turno para renovación el …"></textarea>
+  <button class="btn btn-primary btn-sm mt-2"{% if not incluidas %} disabled{% endif %}><i class="bi bi-file-earmark-pdf"></i> Generar PDF ({{ incluidas }})</button>
+</form>
+
+{% if filas %}
+<div style="overflow-x:auto;">
+<table class="table table-sm align-middle anexo-tabla">
+  <thead>
+    <tr class="table-info">
+      <th>Va</th><th>Apellido y nombre</th><th>DNI</th><th>Nacimiento</th><th>Vence EMMAC</th><th>Situación</th><th></th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for f in filas %}
+    <tr class="{% if not f.incluido %}anexo-fuera{% endif %}">
+      <td>{% if f.incluido %}<i class="bi bi-check-circle-fill text-success" title="Va en el Anexo"></i>{% else %}<i class="bi bi-dash-circle text-muted" title="No va"></i>{% endif %}</td>
+      <td><b>{{ f.persona.last_name|title }}</b> {{ f.persona.first_name|title }}</td>
+      <td>{{ f.persona.dni }}</td>
+      <td>{{ f.persona.fechaNacimiento|date:"d/m/Y" }}</td>
+      <td>
+        {% if f.vence_emmac %}{{ f.vence_emmac|date:"d/m/Y" }}{% else %}<span class="text-muted">—</span>{% endif %}
+        {% if f.emmac %}<br><small class="text-muted" title="{{ f.emmac.get_origen_display }}">{{ f.emmac.get_fuente_vencimiento_display }}{% if f.emmac.verificado %} · verificado{% endif %}</small>{% endif %}
+      </td>
+      <td>
+        {% if f.cumple %}<span class="estado-tag estado-acreditado">Cumple</span>
+        {% else %}{% for x in f.faltas %}<span class="estado-tag estado-pendiente">{{ x }}</span> {% endfor %}{% endif %}
+        {% if f.ajuste %}<br><small><b>{% if f.ajuste.incluir %}Incluido{% else %}Excluido{% endif %} a mano:</b> {{ f.ajuste.motivo }}
+          <span class="text-muted">({{ f.ajuste.usuario.username|default:"?" }}, {{ f.ajuste.fecha|date:"d/m/Y" }})</span></small>{% endif %}
+      </td>
+      <td>
+        <details class="anexo-acciones">
+          <summary class="btn btn-sm btn-outline-secondary">Ajustar</summary>
+          <div class="anexo-panel">
+            <form method="post">{% csrf_token %}
+              <input type="hidden" name="entrenador" value="{{ elegido.pk }}">
+              <input type="hidden" name="persona" value="{{ f.persona.pk }}">
+              <input name="motivo" class="form-control form-control-sm mb-1" maxlength="200" placeholder="Motivo (obligatorio)">
+              {% if f.incluido %}
+                <button name="accion" value="excluir" class="btn btn-sm btn-outline-danger">Excluir</button>
+              {% else %}
+                <button name="accion" value="incluir" class="btn btn-sm btn-outline-success">Incluir igual</button>
+              {% endif %}
+              {% if f.ajuste %}<button name="accion" value="quitar_ajuste" class="btn btn-sm btn-link" formnovalidate>Volver a la regla</button>{% endif %}
+            </form>
+            <hr class="my-2">
+            <form method="post">{% csrf_token %}
+              <input type="hidden" name="entrenador" value="{{ elegido.pk }}">
+              <input type="hidden" name="persona" value="{{ f.persona.pk }}">
+              <label class="small mb-1">Vencimiento del EMMAC</label>
+              <input type="date" name="vencimiento" class="form-control form-control-sm mb-1" value="{{ f.vence_emmac|date:'Y-m-d' }}" required>
+              <input name="motivo" class="form-control form-control-sm mb-1" maxlength="200" placeholder="Motivo (por ejemplo: leído del QR)" required>
+              <button name="accion" value="emmac" class="btn btn-sm btn-outline-primary">Guardar vencimiento</button>
+              {% if f.emmac %}<a class="btn btn-sm btn-link" href="{% url 'admin:socio_emmac_change' f.emmac.pk %}" target="_blank" rel="noopener">Historial</a>{% endif %}
+            </form>
+          </div>
+        </details>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="alert alert-light">{{ elegido.nombre }} no tiene socios con carnet vigente o vencido hace poco.</div>
+{% endif %}
+{% endif %}
+
+<style>
+  .anexo-elegir { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .anexo-elegir .form-select { width: auto; min-width: 260px; }
+  .anexo-resumen { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .anexo-pdf { max-width: 620px; }
+  .anexo-fuera td { color: #7a8594; }
+  .anexo-acciones summary { list-style: none; cursor: pointer; }
+  .anexo-acciones summary::-webkit-details-marker { display: none; }
+  .anexo-panel { min-width: 240px; padding: 8px; margin-top: 6px; border: 1px solid #dde3ea; border-radius: 8px; background: #fff; }
+</style>
+{% endblock %}

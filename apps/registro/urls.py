@@ -2,6 +2,7 @@ from . import views
 from apps.registro.views import bienvenida, ir_index2, adminWeb
 from django import views
 from django.urls import path
+from apps.registro import views_anexo
 from apps.registro.views import PersonasList,SociosList,SociosListAsamblea,AsociadoPagosList,AsociadoPagosEscuelaList,AsociadoPagosEscuelaList_mensual,AsociadoCtaCteList,AsociadosPublicoList,AsociadosEscuelaList,EventosList,InscriptosList,InscriptosPublicoList,EntrenadoresList,ResumenViews,ResumenViewsEscuela,SeguroListAsociados,SeguroListEntrenadores,SeguroListInscriptos,KempesList,AgenciaList
 from django.conf import settings
 from django.conf.urls.static import static
@@ -65,6 +66,7 @@ urlpatterns = [
          name='lista_kempes'),
     path('lista_agencia/', AgenciaList.as_view(),
          name='lista_agencia'),
+    path('anexo_agencia/', views_anexo.anexo_agencia, name='anexo_agencia'),
 
 
 
