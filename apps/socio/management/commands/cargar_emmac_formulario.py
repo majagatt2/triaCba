@@ -14,6 +14,7 @@ el anterior queda en el historial. Volver a correrlo no duplica (mismo detalle y
 """
 import csv
 import re
+from difflib import SequenceMatcher
 import unicodedata
 from collections import defaultdict
 from datetime import date
@@ -71,10 +72,6 @@ def planificar(filas, detalle, hoy=None):
                 plan['nombre_distinto'].append(f"{ref}: formulario {nombre}, sistema {', '.join(str(p) for p in personas)}")
                 continue
             personas = coinciden
-            if len(personas) > 1:          # mismo apellido y DNI (hermanos): decide el nombre de pila
-                por_nombre = [p for p in personas if _palabras(p.first_name or '') & _palabras(nombre)]
-                if len(por_nombre) == 1:
-                    personas = por_nombre
         if len(personas) > 1:
             con_carnet = [p for p in personas if Asociado.objects.filter(persona=p).exists()]
             if len(con_carnet) == 1:
@@ -118,9 +115,20 @@ def _palabras(texto):
     return {w for w in re.split(r'[^a-z]+', _sin_acentos(texto)) if len(w) > 2}
 
 
+def _parecida(palabra, palabras):
+    """Igual o con un error chico de tipeo (Kabichan / Kabichian, Gary / Garay)."""
+    return any(palabra == p or SequenceMatcher(None, palabra, p).ratio() >= 0.8 for p in palabras)
+
+
 def nombre_coincide(nombre_formulario, persona):
-    """Alguna palabra del apellido del sistema esta en el nombre del formulario."""
-    return bool(_palabras(persona.last_name or '') & _palabras(nombre_formulario))
+    """El apellido del sistema (admite un error chico de tipeo) Y el nombre de pila estan en el formulario.
+    Con el apellido solo no alcanza: hermanos con el mismo DNI mal cargado (Moyano Giacomelli)."""
+    form = _palabras(nombre_formulario)
+    apellido = _palabras(persona.last_name or '')
+    nombre = _palabras(persona.first_name or '')
+    if not apellido or not any(_parecida(w, form) for w in apellido):
+        return False
+    return not nombre or any(_parecida(w, form) for w in nombre)
 
 
 def _apellido(nombre):

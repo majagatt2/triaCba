@@ -240,13 +240,21 @@ class CargarFormularioTests(TestCase):
         Persona.objects.filter(pk=gemelo1.pk).update(last_name='Moyano Giacomelli', first_name='Giuliano')
         Persona.objects.filter(pk=gemelo2.pk).update(last_name='Moyano Giacomelli', first_name='Vitto')
         dup1, dup2 = persona(43), persona(44)
-        Persona.objects.filter(pk__in=[dup1.pk, dup2.pk]).update(dni='45697080', last_name='Sayavedra')
+        Persona.objects.filter(pk__in=[dup1.pk, dup2.pk]).update(dni='45697080', last_name='Sayavedra', first_name='Nahuel')
+        tipeo = persona(45)
+        Persona.objects.filter(pk=tipeo.pk).update(last_name='Kabichian', first_name='Pablo Andrés')
+        hermano = persona(46)
+        Persona.objects.filter(pk=hermano.pk).update(dni='46036677', last_name='Moyano Giacomelli', first_name='Giuliano')
         Asociado.objects.create(persona=dup2, tipoAsociado=self.tipo, obra_social='-')
         ruta = self.archivo_nombre([f'{otro.dni},2027-01-02,X,1,Balaguer Conti Mateu',
                                     '46036676,2027-01-03,X,2,Moyano Giacomelli Vitto',
-                                    '45697080,2027-01-04,X,3,Sayavedra Nahuel'])
+                                    '45697080,2027-01-04,X,3,Sayavedra Nahuel',
+                                    f'{tipeo.dni},2027-01-05,X,4,Kabichan Pablo Andrés',
+                                    '46036677,2027-01-06,X,5,Moyano Giacomelli Vitto'])
         salida = self.correr(ruta, '--aplicar')
-        self.assertIn('El DNI es de otra persona en el sistema (no se carga): 1', salida)
+        self.assertIn('El DNI es de otra persona en el sistema (no se carga): 2', salida)   # Balaguer y el hermano
+        self.assertEqual(srv.emmac_actual(tipeo).vencimiento, date(2027, 1, 5))           # error de tipeo: se carga
+        self.assertFalse(hermano.emmacs.exists())
         self.assertNotIn('DNI repetido en el sistema', salida)
         self.assertEqual(srv.emmac_actual(gemelo2).vencimiento, date(2027, 1, 3))   # hermanos: decide el nombre
         self.assertFalse(gemelo1.emmacs.exists())
