@@ -64,10 +64,15 @@ def filas(entrenador_id, hoy=None):
             faltas.append('EMMAC vencido')
         ajuste = ajustes.get(persona.pk)
         cumple = not faltas
+        incluido = ajuste.incluir if ajuste else cumple
+        # estado para la pantalla: lo que hay que mirar es "arreglar" (no cumple y nadie lo resolvio)
+        if ajuste:
+            estado = 'ajustado' if incluido else 'excluido'
+        else:
+            estado = 'cumple' if cumple else 'arreglar'
         resultado.append({
             'persona': persona, 'asociado': vigente or ultimo, 'emmac': emmac, 'vence_emmac': vence_emmac,
-            'faltas': faltas, 'cumple': cumple, 'ajuste': ajuste,
-            'incluido': ajuste.incluir if ajuste else cumple,
+            'faltas': faltas, 'cumple': cumple, 'ajuste': ajuste, 'incluido': incluido, 'estado': estado,
         })
     resultado.sort(key=lambda f: ((f['persona'].last_name or '').lower(), (f['persona'].first_name or '').lower()))
     return resultado

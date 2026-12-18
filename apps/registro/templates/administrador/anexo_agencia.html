@@ -1,70 +1,109 @@
 {% extends "base/index2.html" %}
 {% block content %}
-<div class="lista-acciones" style="margin-top:0">
-  <h3 style="margin:0">Anexo Agencia Córdoba Deportes</h3>
+<div class="anexo-cabecera">
+  <div class="anexo-titulo">
+    <h3 class="m-0">Anexo I - Nómina de Deportistas</h3>
+    <span class="text-muted">Agencia Córdoba Deportes · pileta del Kempes
+      <i class="bi bi-info-circle ms-1" tabindex="0" title="Va quien tiene carnet vigente y aprobado, EMMAC vigente y ese entrenador en su último carnet. Podés incluir o excluir a alguien con motivo y corregir el vencimiento del EMMAC (queda en el historial). El PDF sale sobre el formulario oficial F5; las firmas van a mano."></i>
+    </span>
+  </div>
+
+  {% for m in messages %}
+  <div class="alert alert-{% if m.tags == 'error' %}danger{% else %}success{% endif %} py-1 px-2 mb-2 anexo-msg">{{ m }}</div>
+  {% endfor %}
+
+  <div class="anexo-paneles">
+    <div class="anexo-panel-izq">
+      <form method="get" class="anexo-elegir">
+        <label for="entrenador" class="fw-bold">Entrenador</label>
+        <select id="entrenador" name="entrenador" class="form-select form-select-sm" onchange="this.form.submit()">
+          <option value="">— Elegí un entrenador —</option>
+          {% for e in entrenadores %}
+          <option value="{{ e.pk }}"{% if elegido and e.pk == elegido.pk %} selected{% endif %}>{{ e.nombre }}{% if not e.habilitado %} (no habilitado){% endif %}</option>
+          {% endfor %}
+        </select>
+      </form>
+      {% if elegido %}
+      <div class="anexo-chips">
+        <span class="anexo-chip-va">Van en el Anexo: <b>{{ incluidas }}</b> <small class="text-muted">({{ hojas }} hoja{{ hojas|pluralize }})</small></span>
+        <button type="button" class="anexo-chip chip-arreglar" data-filtro="arreglar">Para arreglar <b>{{ cuenta.arreglar }}</b></button>
+        <button type="button" class="anexo-chip chip-cumple" data-filtro="cumple">Cumplen <b>{{ cuenta.cumple }}</b></button>
+        <button type="button" class="anexo-chip chip-ajustado" data-filtro="ajustado">Ajustados <b>{{ cuenta.ajustado }}</b></button>
+        <button type="button" class="anexo-chip chip-excluido" data-filtro="excluido">Excluidos <b>{{ cuenta.excluido }}</b></button>
+        <button type="button" class="anexo-chip chip-todos" data-filtro="">Todos <b>{{ filas|length }}</b></button>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if elegido %}
+    <form method="get" target="_blank" class="anexo-panel-der">
+      <input type="hidden" name="entrenador" value="{{ elegido.pk }}">
+      <input type="hidden" name="pdf" value="1">
+      <label for="nota" class="form-label mb-1 small fw-bold">Nota al pie del PDF (opcional)</label>
+      <textarea id="nota" name="nota" rows="2" class="form-control form-control-sm" maxlength="400"
+        placeholder="Por ejemplo: personas con EMMAC vencido según la nueva normativa, con turno para renovación el …"></textarea>
+      <button class="btn btn-primary btn-sm mt-2"{% if not incluidas %} disabled{% endif %}><i class="bi bi-file-earmark-pdf"></i> Generar PDF ({{ incluidas }})</button>
+    </form>
+    {% endif %}
+  </div>
 </div>
-<p class="text-muted mb-2" style="max-width:860px">
-  Nómina para la pileta del Kempes, una por entrenador. Va quien tiene <b>carnet vigente y aprobado</b>,
-  <b>EMMAC vigente</b> y <b>ese entrenador</b> en su último carnet. Podés incluir o excluir a alguien
-  con un motivo, y corregir el vencimiento del EMMAC (queda en el historial). El PDF sale sobre el
-  formulario oficial F5; las firmas van a mano.
-</p>
-
-{% for m in messages %}
-<div class="alert alert-{% if m.tags == 'error' %}danger{% else %}success{% endif %} py-2">{{ m }}</div>
-{% endfor %}
-
-<form method="get" class="anexo-elegir mb-3">
-  <label for="entrenador" class="fw-bold">Entrenador</label>
-  <select id="entrenador" name="entrenador" class="form-select form-select-sm" onchange="this.form.submit()">
-    <option value="">— Elegí un entrenador —</option>
-    {% for e in entrenadores %}
-    <option value="{{ e.pk }}"{% if elegido and e.pk == elegido.pk %} selected{% endif %}>{{ e.nombre }}{% if not e.habilitado %} (no habilitado){% endif %}</option>
-    {% endfor %}
-  </select>
-</form>
 
 {% if elegido %}
-<div class="anexo-resumen mb-3">
-  <span class="estado-tag estado-acreditado">Van en el Anexo: {{ incluidas }}</span>
-  <span class="estado-tag estado-aprobado">No cumplen la regla: {{ no_cumplen }}</span>
-  {% if ajustadas %}<span class="estado-tag" style="background:#E8EEF8;color:#0E2A47">Con ajuste manual: {{ ajustadas }}</span>{% endif %}
-  <span class="text-muted ms-1">{{ hojas }} hoja{{ hojas|pluralize }} del formulario</span>
-</div>
-
-<form method="get" target="_blank" class="anexo-pdf mb-3">
-  <input type="hidden" name="entrenador" value="{{ elegido.pk }}">
-  <input type="hidden" name="pdf" value="1">
-  <label for="nota" class="form-label mb-1">Nota al pie (opcional)</label>
-  <textarea id="nota" name="nota" rows="2" class="form-control form-control-sm" maxlength="400"
-    placeholder="Por ejemplo: personas con EMMAC vencido según la nueva normativa, con turno para renovación el …"></textarea>
-  <button class="btn btn-primary btn-sm mt-2"{% if not incluidas %} disabled{% endif %}><i class="bi bi-file-earmark-pdf"></i> Generar PDF ({{ incluidas }})</button>
-</form>
-
 {% if filas %}
-<div style="overflow-x:auto;">
-<table class="table table-sm align-middle anexo-tabla">
+<div class="anexo-tabla-wrap" id="anexoWrap">
+<table class="table table-sm align-middle anexo-tabla" id="anexoTabla">
   <thead>
     <tr class="table-info">
-      <th>Va</th><th>Apellido y nombre</th><th>DNI</th><th>Nacimiento</th><th>Vence EMMAC</th><th>Situación</th><th></th>
+      <th><span class="col-titulo">
+        <select data-filtro="va" class="col-filtro" aria-label="Va"><option value="">Va</option><option value="si">Va: sí</option><option value="no">Va: no</option></select>
+        <button type="button" class="col-orden" data-orden="va" aria-label="Ordenar por Va"></button></span></th>
+      <th><span class="col-titulo">
+        <input data-filtro="nombre" class="col-filtro col-buscar" placeholder="Apellido y nombre" aria-label="Buscar por apellido y nombre">
+        <button type="button" class="col-orden" data-orden="nombre" aria-label="Ordenar por apellido"></button></span></th>
+      <th><span class="col-titulo">
+        <input data-filtro="dni" class="col-filtro col-buscar col-corto" placeholder="DNI" aria-label="Buscar por DNI">
+        <button type="button" class="col-orden" data-orden="dni" aria-label="Ordenar por DNI"></button></span></th>
+      <th><span class="col-titulo"><span class="col-nombre">Nacimiento</span>
+        <button type="button" class="col-orden" data-orden="nac" aria-label="Ordenar por nacimiento"></button></span></th>
+      <th><span class="col-titulo">
+        <select data-filtro="emmac" class="col-filtro" aria-label="Vence EMMAC">
+          <option value="">Vence EMMAC</option><option value="vencido">EMMAC vencido</option><option value="pronto">Vence en 30 días</option>
+          <option value="sin">Sin EMMAC</option><option value="estimado">Fecha estimada</option></select>
+        <button type="button" class="col-orden" data-orden="emmac" aria-label="Ordenar por vencimiento del EMMAC"></button></span></th>
+      <th><span class="col-titulo">
+        <select data-filtro="estado" class="col-filtro" id="filtroEstado" aria-label="Situación">
+          <option value="">Situación</option><option value="arreglar">Para arreglar</option><option value="cumple">Cumple</option>
+          <option value="ajustado">Ajustado (va)</option><option value="excluido">Excluido</option></select>
+        <button type="button" class="col-orden" data-orden="estado" aria-label="Ordenar por situación"></button></span></th>
+      <th class="text-end"><span class="col-contador" id="anexoContador"></span>
+        <button type="button" class="col-limpiar" id="anexoLimpiar" hidden>Quitar filtros</button></th>
     </tr>
   </thead>
   <tbody>
   {% for f in filas %}
-    <tr class="{% if not f.incluido %}anexo-fuera{% endif %}">
+    <tr class="{% if not f.incluido %}anexo-fuera{% endif %}"
+        data-va="{% if f.incluido %}si{% else %}no{% endif %}"
+        data-nombre="{{ f.persona.last_name|lower }} {{ f.persona.first_name|lower }}"
+        data-dni="{{ f.persona.dni }}"
+        data-nac="{{ f.persona.fechaNacimiento|date:'Y-m-d' }}"
+        data-emmac="{{ f.vence_emmac|date:'Y-m-d' }}"
+        data-estimado="{% if f.emmac and f.emmac.vencimiento_estimado %}1{% endif %}"
+        data-estado="{{ f.estado }}">
       <td>{% if f.incluido %}<i class="bi bi-check-circle-fill text-success" title="Va en el Anexo"></i>{% else %}<i class="bi bi-dash-circle text-muted" title="No va"></i>{% endif %}</td>
       <td><b>{{ f.persona.last_name|title }}</b> {{ f.persona.first_name|title }}</td>
       <td>{{ f.persona.dni }}</td>
       <td>{{ f.persona.fechaNacimiento|date:"d/m/Y" }}</td>
       <td>
         {% if f.vence_emmac %}{{ f.vence_emmac|date:"d/m/Y" }}{% else %}<span class="text-muted">—</span>{% endif %}
-        {% if f.emmac %}<br><small class="text-muted" title="{{ f.emmac.get_origen_display }}">{{ f.emmac.get_fuente_vencimiento_display }}{% if f.emmac.verificado %} · verificado{% endif %}</small>{% endif %}
+        {% if f.emmac %}<br><small class="text-muted" title="{{ f.emmac.get_fuente_vencimiento_display }} · {{ f.emmac.get_origen_display }}">{{ f.emmac.fuente_corta }}{% if f.emmac.verificado %} · verificado{% endif %}</small>{% endif %}
       </td>
       <td>
-        {% if f.cumple %}<span class="estado-tag estado-acreditado">Cumple</span>
+        {% if f.estado == 'cumple' %}<span class="estado-tag estado-acreditado">Cumple</span>
+        {% elif f.estado == 'ajustado' %}<span class="estado-tag anexo-tag-ajustado"><i class="bi bi-check2"></i> Ajustado · va</span>
+        {% elif f.estado == 'excluido' %}<span class="estado-tag anexo-tag-excluido">Excluido</span>
         {% else %}{% for x in f.faltas %}<span class="estado-tag estado-pendiente">{{ x }}</span> {% endfor %}{% endif %}
-        {% if f.ajuste %}<br><small><b>{% if f.ajuste.incluir %}Incluido{% else %}Excluido{% endif %} a mano:</b> {{ f.ajuste.motivo }}
-          <span class="text-muted">({{ f.ajuste.usuario.username|default:"?" }}, {{ f.ajuste.fecha|date:"d/m/Y" }})</span></small>{% endif %}
+        {% if f.ajuste %}<br><small>{{ f.ajuste.motivo }}
+          <span class="text-muted">({{ f.ajuste.usuario.username|default:"?" }}, {{ f.ajuste.fecha|date:"d/m/Y" }}{% if f.faltas %}; no cumplía: {{ f.faltas|join:", "|lower }}{% endif %})</span></small>{% endif %}
       </td>
       <td>
         <details class="anexo-acciones">
@@ -79,7 +118,7 @@
               {% else %}
                 <button name="accion" value="incluir" class="btn btn-sm btn-outline-success">Incluir igual</button>
               {% endif %}
-              {% if f.ajuste %}<button name="accion" value="quitar_ajuste" class="btn btn-sm btn-link" formnovalidate>Volver a la regla</button>{% endif %}
+              {% if f.ajuste %}<button name="accion" value="quitar_ajuste" class="btn btn-sm btn-link">Volver a la regla</button>{% endif %}
             </form>
             <hr class="my-2">
             <form method="post">{% csrf_token %}
@@ -105,13 +144,119 @@
 {% endif %}
 
 <style>
-  .anexo-elegir { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .anexo-elegir .form-select { width: auto; min-width: 260px; }
-  .anexo-resumen { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .anexo-pdf { max-width: 620px; }
+  .anexo-titulo { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  .anexo-paneles { display: flex; gap: 16px; flex-wrap: wrap; align-items: stretch; margin-bottom: 10px; }
+  .anexo-panel-izq, .anexo-panel-der { border: 1px solid #dde3ea; border-radius: 10px; padding: 10px 12px; background: #fff; }
+  .anexo-panel-izq { flex: 1 1 420px; }
+  .anexo-panel-der { flex: 1 1 340px; max-width: 560px; }
+  .anexo-elegir { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .anexo-elegir .form-select { width: auto; min-width: 240px; }
+  .anexo-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .anexo-chip-va { margin-right: 6px; }
+  .anexo-chip { border: 1px solid transparent; border-radius: 20px; padding: 2px 10px; font-size: .82rem; cursor: pointer; }
+  .anexo-chip.activo { border-color: #0E2A47; box-shadow: 0 0 0 2px rgba(14, 42, 71, .15); }
+  .chip-arreglar { background: #FDECEC; color: #8E1B1B; }
+  .chip-cumple { background: #E6F4EA; color: #1E5B22; }
+  .chip-ajustado, .anexo-tag-ajustado { background: #D7F2EC; color: #0F5C4C; }
+  .chip-excluido, .anexo-tag-excluido { background: #ECEFF3; color: #4A5563; }
+  .chip-todos { background: #fff; color: #0E2A47; border-color: #dde3ea; }
+  .anexo-msg { display: inline-block; }
+  .anexo-tabla-wrap { overflow: auto; border: 1px solid #dde3ea; border-radius: 8px; background: #fff; }
+  .anexo-tabla { margin: 0; }
+  .anexo-tabla thead th { position: sticky; top: 0; background: #e7f3fb; z-index: 2; white-space: nowrap; vertical-align: middle; }
+  .col-titulo { display: inline-flex; align-items: center; gap: 2px; }
+  .col-nombre { font-weight: 700; color: #0E2A47; padding: 3px 6px; }
+  .col-filtro { border: 1px solid transparent; background: transparent; font-weight: 700; color: #0E2A47; border-radius: 6px;
+                padding: 3px 6px; font-size: .95rem; cursor: pointer; max-width: 210px; }
+  select.col-filtro { appearance: none; -webkit-appearance: none; padding-right: 18px;
+                      background-image: linear-gradient(45deg, transparent 50%, #0E2A47 50%), linear-gradient(135deg, #0E2A47 50%, transparent 50%);
+                      background-position: calc(100% - 9px) 55%, calc(100% - 5px) 55%; background-size: 4px 4px; background-repeat: no-repeat; }
+  .col-filtro:hover { border-color: #b9c9d8; background-color: rgba(255,255,255,.6); }
+  .col-buscar { cursor: text; width: 170px; }
+  .col-buscar.col-corto { width: 90px; }
+  .col-buscar::placeholder { color: #0E2A47; opacity: 1; font-weight: 700; }
+  .col-filtro.puesto { background-color: #fff; border-color: #6B4FA0; box-shadow: 0 0 0 2px rgba(107,79,160,.15); color: #3d2a66; }
+  .col-orden { border: 0; background: none; color: #9aa6b2; padding: 2px 4px; font-size: .85rem; line-height: 1; }
+  .col-orden::after { content: '↕'; }
+  .col-orden.asc { color: #0E2A47; } .col-orden.asc::after { content: '↑'; }
+  .col-orden.desc { color: #0E2A47; } .col-orden.desc::after { content: '↓'; }
+  .col-contador { font-weight: normal; color: #5B6776; font-size: .85rem; margin-right: 6px; }
+  .col-limpiar { border: 0; background: none; color: #6B4FA0; font-size: .85rem; text-decoration: underline; padding: 0; }
   .anexo-fuera td { color: #7a8594; }
   .anexo-acciones summary { list-style: none; cursor: pointer; }
   .anexo-acciones summary::-webkit-details-marker { display: none; }
   .anexo-panel { min-width: 240px; padding: 8px; margin-top: 6px; border: 1px solid #dde3ea; border-radius: 8px; background: #fff; }
 </style>
+
+<script>
+(function () {
+  const tabla = document.getElementById('anexoTabla');
+  if (!tabla) return;
+  const wrap = document.getElementById('anexoWrap');
+  const cuerpo = tabla.tBodies[0];
+  const filas = Array.from(cuerpo.rows);
+  const contador = document.getElementById('anexoContador');
+  const controles = Array.from(tabla.querySelectorAll('[data-filtro]'));
+  const hoy = new Date().toISOString().slice(0, 10);
+  const en30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+
+  // la tabla ocupa el resto de la pantalla: arriba queda fijo todo hasta los titulos de las columnas
+  function ajustarAlto() {
+    const top = wrap.getBoundingClientRect().top;
+    wrap.style.maxHeight = Math.max(260, window.innerHeight - top - 12) + 'px';
+  }
+
+  function valor(f, clave) { return controles.find(c => c.dataset.filtro === clave).value.trim().toLowerCase(); }
+
+  function filtrar() {
+    const va = valor(null, 'va'), nombre = valor(null, 'nombre'), dni = valor(null, 'dni');
+    const emmac = valor(null, 'emmac'), estado = valor(null, 'estado');
+    let visibles = 0;
+    filas.forEach(tr => {
+      const d = tr.dataset;
+      let ok = (!va || d.va === va) && (!nombre || d.nombre.includes(nombre)) && (!dni || d.dni.includes(dni))
+        && (!estado || d.estado === estado);
+      if (ok && emmac) {
+        ok = emmac === 'sin' ? !d.emmac
+          : emmac === 'vencido' ? (d.emmac && d.emmac < hoy)
+          : emmac === 'pronto' ? (d.emmac && d.emmac >= hoy && d.emmac <= en30)
+          : emmac === 'estimado' ? d.estimado === '1' : true;
+      }
+      tr.style.display = ok ? '' : 'none';
+      if (ok) visibles++;
+    });
+    contador.textContent = `${visibles} de ${filas.length}`;
+    controles.forEach(c => c.classList.toggle('puesto', !!c.value.trim()));
+    document.getElementById('anexoLimpiar').hidden = !controles.some(c => c.value.trim());
+    document.querySelectorAll('.anexo-chip').forEach(b => b.classList.toggle('activo', b.dataset.filtro === estado && (estado || !va && !nombre && !dni && !emmac)));
+  }
+
+  const ordenEstado = { arreglar: 0, ajustado: 1, excluido: 2, cumple: 3 };
+  let ordenActual = null, asc = true;
+  tabla.querySelectorAll('.col-orden').forEach(th => th.addEventListener('click', () => {
+    const clave = th.dataset.orden;
+    asc = ordenActual === clave ? !asc : true;
+    ordenActual = clave;
+    tabla.querySelectorAll('.col-orden').forEach(x => x.classList.remove('asc', 'desc'));
+    th.classList.add(asc ? 'asc' : 'desc');
+    const clave_de = tr => clave === 'estado' ? ordenEstado[tr.dataset.estado] : (tr.dataset[clave] || '');
+    filas.sort((a, b) => {
+      const x = clave_de(a), y = clave_de(b);
+      const r = typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'es', { numeric: true });
+      return asc ? r : -r;
+    }).forEach(tr => cuerpo.appendChild(tr));
+  }));
+
+  controles.forEach(c => c.addEventListener(c.tagName === 'SELECT' ? 'change' : 'input', filtrar));
+  document.querySelectorAll('.anexo-chip').forEach(b => b.addEventListener('click', () => {
+    controles.forEach(c => { c.value = ''; });
+    document.getElementById('filtroEstado').value = b.dataset.filtro;
+    filtrar();
+  }));
+  document.getElementById('anexoLimpiar').addEventListener('click', () => { controles.forEach(c => { c.value = ''; }); filtrar(); });
+  window.addEventListener('resize', ajustarAlto);
+  ajustarAlto();
+  filtrar();
+})();
+</script>
 {% endblock %}

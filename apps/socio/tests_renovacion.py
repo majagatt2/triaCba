@@ -16,11 +16,11 @@ from apps.escuela.models import EscuelaPagos
 from apps.socio.models import (Asociado, AsociadoCosto, AsociadoFormasPago, AsociadoPagos, AsociadoTipo,
                                EntrenadoresKempe, EntrenamientoTurno)
 from apps.socio.recordatorios import candidatos, enviar_recordatorios
-from apps.socio.situacion import inicio_nuevo_periodo, situacion_de
+from apps.socio.situacion import hoy_cordoba, inicio_nuevo_periodo, situacion_de
 from apps.usuarios.models import Persona
 
 MEDIA_PRUEBA = tempfile.mkdtemp(prefix='media_renov_')
-HOY = date.today()
+HOY = hoy_cordoba()   # la fecha de Cordoba, como el sistema (con date.today() fallaba de 21 a 24 h)
 PNG = (b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde'
        b'\x00\x00\x00\x0cIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82')
 
@@ -175,6 +175,22 @@ class RenovacionTests(TestCase):
         self.assertIn('https://portal.triatloncordoba.org/asociado/asociarse/', html)
         self.assertIn('Renovar mi asociación', html)
         self.assertEqual(enviar_recordatorios(), 0)                         # una sola vez por periodo
+
+    def test_recordatorio_sale_aunque_los_newsletters_esten_pausados(self):
+        p = persona(14)
+        self.carnet(p, HOY - timedelta(days=355))
+        import apps.emails.envios as envios
+        limite_original = envios.LIMITE_DIARIO
+        envios.LIMITE_DIARIO = 0                                            # EMAILS_LIMITE_DIARIO=0
+        try:
+            with self.settings(RECORDATORIOS_LIMITE_DIARIO=40):
+                self.assertEqual(enviar_recordatorios(), 1)
+            p2 = persona(15)
+            self.carnet(p2, HOY - timedelta(days=355))
+            with self.settings(RECORDATORIOS_LIMITE_DIARIO=1):            # su propio cupo: ya se uso
+                self.assertEqual(enviar_recordatorios(), 0)
+        finally:
+            envios.LIMITE_DIARIO = limite_original
 
     def test_pantalla_recordatorio_guarda_y_prueba(self):
         admin = persona(13, is_staff=True)

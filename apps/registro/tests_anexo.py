@@ -69,12 +69,15 @@ class AnexoTests(TestCase):
         p = persona(1, 'Turno')
         self.carnet(p, emmac_vence=HOY - timedelta(days=3))
         self.assertFalse(anexo.filas(self.ent.pk)[0]['incluido'])
+        self.assertEqual(anexo.filas(self.ent.pk)[0]['estado'], 'arreglar')
         anexo.ajustar(p, True, 'Turno de renovación el 4/12', self.staff)
         f = anexo.filas(self.ent.pk)[0]
         self.assertTrue(f['incluido'])
         self.assertFalse(f['cumple'])
+        self.assertEqual(f['estado'], 'ajustado')
         anexo.ajustar(p, False, 'Se arrepintió', self.staff)              # el ultimo manda
         self.assertFalse(anexo.filas(self.ent.pk)[0]['incluido'])
+        self.assertEqual(anexo.filas(self.ent.pk)[0]['estado'], 'excluido')
         self.assertEqual(AnexoAjuste.objects.filter(persona=p).count(), 2)  # historial
         anexo.quitar_ajuste(p)
         self.assertIsNone(anexo.filas(self.ent.pk)[0]['ajuste'])
@@ -85,7 +88,8 @@ class AnexoTests(TestCase):
         self.client.force_login(self.staff)
         r = self.client.get(URL, {'entrenador': self.ent.pk})
         self.assertContains(r, 'Pantalla')
-        self.assertContains(r, 'Van en el Anexo: 1')
+        self.assertContains(r, 'Van en el Anexo: <b>1</b>', html=False)
+        self.assertContains(r, 'Anexo I - Nómina de Deportistas')
 
         r = self.client.post(URL, {'entrenador': self.ent.pk, 'persona': p.pk, 'accion': 'excluir', 'motivo': ''})
         self.assertFalse(AnexoAjuste.objects.exists())                     # sin motivo no se puede

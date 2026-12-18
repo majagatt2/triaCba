@@ -53,8 +53,7 @@ def anexo_agencia(request):
         contexto.update({
             'filas': filas, 'incluidas': len(incluidas),
             'hojas': max(1, -(-len(incluidas) // anexo.FILAS_POR_HOJA)),
-            'no_cumplen': sum(1 for f in filas if not f['cumple']),
-            'ajustadas': sum(1 for f in filas if f['ajuste']),
+            'cuenta': {e: sum(1 for f in filas if f['estado'] == e) for e in ('cumple', 'ajustado', 'excluido', 'arreglar')},
         })
     return render(request, 'administrador/anexo_agencia.html', contexto)
 

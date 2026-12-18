@@ -354,6 +354,13 @@ class Emmac(models.Model):
     def tiene_comprobante(self):
         return bool(self.archivo)
 
+    FUENTES_CORTAS = {FUENTE_QR: 'QR', FUENTE_CUMPLE: 'Estimado (cumpleaños)', FUENTE_365: 'Estimado (+365)',
+                      FUENTE_FORMULARIO: 'Formulario', FUENTE_MANUAL: 'Manual'}
+
+    @property
+    def fuente_corta(self):
+        return self.FUENTES_CORTAS.get(self.fuente_vencimiento, self.fuente_vencimiento)
+
     @property
     def vencimiento_estimado(self):
         return self.fuente_vencimiento in (self.FUENTE_CUMPLE, self.FUENTE_365)

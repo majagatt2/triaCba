@@ -64,14 +64,23 @@ def enviar_a(asociado, config, para=None):
                        contexto(asociado, config), [para or asociado.persona.email])
 
 
+def cupo_recordatorios():
+    """Recordatorios que todavia pueden salir en estas 24 horas. Tienen su propio cupo
+    (RECORDATORIOS_LIMITE_DIARIO): no se frenan cuando se pausan los newsletters con
+    EMAILS_LIMITE_DIARIO=0 (del 06/12 al 17/12/2026 no salio ninguno por eso)."""
+    from apps.socio.models import Asociado
+    limite = getattr(settings, 'RECORDATORIOS_LIMITE_DIARIO', 40)
+    hace_24h = timezone.now() - timedelta(hours=24)
+    return max(0, limite - Asociado.objects.filter(recordatorio_enviado__gte=hace_24h).count())
+
+
 def enviar_recordatorios(limite=None):
     """Envia los recordatorios pendientes. Devuelve cuantos salieron."""
-    from apps.emails.envios import cupo_disponible
     from apps.emails.models import RecordatorioRenovacion
     config = RecordatorioRenovacion.actual()
     if not config.activo:
         return 0
-    cantidad = min(cupo_disponible(), POR_TANDA if limite is None else limite)
+    cantidad = min(cupo_recordatorios(), POR_TANDA if limite is None else limite)
     enviados = 0
     for a in candidatos()[:max(0, cantidad)]:
         if enviar_a(a, config):
