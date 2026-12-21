@@ -176,7 +176,7 @@ def revisar(request, pk):
             datos['nombre_certificado'] = (request.POST.get('nombre_tipo') or '').strip()
     try:
         if request.POST.get('accion') == 'aprobar':
-            srv.aprobar(r, request.user, **datos)
+            srv.aprobar(r, request.user, nota=request.POST.get('nota'), **datos)
         elif request.POST.get('accion') == 'rechazar':
             if r.tipo == Requisito.CERTIFICADO:
                 datos['solo_este_evento'] = request.POST.get('solo_este_evento') == '1'
@@ -214,6 +214,14 @@ def corregir_certificado(request):
     if request.method == 'POST':
         e = get_object_or_404(Emmac.objects.select_related('persona'), pk=request.POST.get('certificado'))
         volver = _con_query(reverse('aprobaciones_certificados'), urlencode({'q': request.POST.get('q') or ''}))
+        if request.POST.get('accion') == 'quitar':
+            try:
+                if srv_emmac.quitar_verificacion(e, request.user, request.POST.get('motivo')):
+                    messages.success(request, f'Se quitó la verificación del certificado de {e.persona.last_name}, '
+                                              f'{e.persona.first_name}: vuelve a "Certificados".')
+            except ValueError:
+                messages.error(request, 'Para quitar la verificación hace falta escribir el motivo.')
+            return redirect(volver)
         motivo = (request.POST.get('motivo') or '').strip()
         try:
             vence = _fecha(request.POST.get('vencimiento'))

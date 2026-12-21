@@ -22,6 +22,12 @@ SALT = 'requisito-reenviar'
 SIN_ARCHIVO = ('', 'emmac_file', 'media/pagos/sin_costo.jpg')      # valores por defecto de los FileField
 
 
+def con_nota(motivo, nota):
+    """Motivo del historial del certificado con la nota de quien revisa (entra en 200 caracteres)."""
+    nota = (nota or '').strip()
+    return (f'{motivo} · Nota: {nota}' if nota else motivo)[:200]
+
+
 class ErrorRequisito(Exception):
     """Algo que le falta corregir a quien revisa: el texto se muestra en la pantalla."""
 
@@ -64,6 +70,8 @@ def _cambiar(r, estado, usuario=None, detalle='', automatico=False, archivo_ante
     ahora = timezone.now()
     r.estado, r.automatico = estado, automatico
     r.motivo = detalle[:300] if estado == R.RECHAZADO else ''
+    if estado != R.APROBADO:
+        r.nota = ''
     if estado in (R.APROBADO, R.RECHAZADO):
         r.revisado_por, r.revisado_en = usuario, ahora
     if estado == R.RECHAZADO:
@@ -164,20 +172,27 @@ def _bloquear(r):
 
 
 @transaction.atomic
-def aprobar(r, usuario, vencimiento=None, tipo_certificado=None, nombre_certificado=None):
+def aprobar(r, usuario, vencimiento=None, tipo_certificado=None, nombre_certificado=None, nota=''):
+    """nota: interna, para quien revisa (ej: 'pagó menos: promoción especial'). No la ve el atleta."""
     r = _bloquear(r)
     if r.estado in (R.APROBADO, R.NO_CORRESPONDE):
         return r
+    nota = (nota or '').strip()[:300]
     if r.tipo == R.CERTIFICADO:
-        _aprobar_certificado(r, usuario, vencimiento, tipo_certificado, nombre_certificado)
+        _aprobar_certificado(r, usuario, vencimiento, tipo_certificado, nombre_certificado, nota)
         r.refresh_from_db()
+        if nota and r.estado == R.APROBADO:
+            RequisitoCambio.objects.create(requisito=r, usuario=usuario, estado=r.estado, detalle=f'Nota: {nota}'[:300])
     if r.estado != R.APROBADO:
-        _cambiar(r, R.APROBADO, usuario)
+        _cambiar(r, R.APROBADO, usuario, f'Nota: {nota}' if nota else '')
+    if nota:
+        r.nota = nota
+        r.save(update_fields=['nota'])
     recalcular(r.inscripcion)
     return r
 
 
-def _aprobar_certificado(r, usuario, vencimiento, tipo, nombre):
+def _aprobar_certificado(r, usuario, vencimiento, tipo, nombre, nota=''):
     from apps.socio import emmac as srv
     from apps.socio.models import Emmac
     evento, insc = r.inscripcion.eventoRelacionado, r.inscripcion
@@ -199,7 +214,8 @@ def _aprobar_certificado(r, usuario, vencimiento, tipo, nombre):
                                 detalle_origen=f'Inscripción: {evento}'[:80])
         r.save(update_fields=['emmac'])
     # verificar() avisa a certificado_cambiado(), que aprueba este requisito y los de sus otras inscripciones
-    srv.verificar(r.emmac, usuario, vencimiento=vence, tipo=tipo_final, nombre_tipo=nombre)
+    srv.verificar(r.emmac, usuario, vencimiento=vence, tipo=tipo_final, nombre_tipo=nombre,
+                  motivo=con_nota('Verificado contra el certificado', nota))
 
 
 @transaction.atomic
@@ -364,8 +380,14 @@ def certificado_cambiado(certificado, usuario=None):
             r.save(update_fields=['emmac'])
         elif not sirve and r.estado == R.APROBADO and (
                 r.emmac_id == certificado.pk or (r.emmac_id is None and certificado.verificado)):
-            r.emmac = certificado
-            _evaluar(r, r.inscripcion)
+            otro = _certificado_de(r.inscripcion)
+            if otro and otro.verificado and otro.pk != certificado.pk:     # tiene otro bueno: sigue aprobado
+                r.emmac = otro
+                r.save(update_fields=['emmac'])
+                continue
+            r.emmac = otro or certificado
+            _cambiar(r, R.PENDIENTE, usuario, 'Se quitó la verificación del certificado' if not certificado.verificado
+                     else 'El certificado ya no cumple lo que pide el evento')
             recalcular(r.inscripcion)
 
 

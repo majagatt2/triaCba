@@ -96,10 +96,11 @@ def _fecha(texto):
 
 
 @transaction.atomic
-def _guardar(insc, usuario, tipo, nombre, emision, vence):
+def _guardar(insc, usuario, tipo, nombre, emision, vence, nota=''):
     """Si ese archivo ya esta en el historial lo corrige; si no, lo agrega. En los dos casos queda verificado."""
     archivo = insc.emmac_file.name
-    motivo = 'Carga inicial: revisado contra el certificado'
+    from apps.requisitos.servicio import con_nota
+    motivo = con_nota('Carga inicial: revisado contra el certificado', nota)
     e = insc.persona.emmacs.filter(archivo=archivo).order_by('-registrado', '-pk').first()
     if e is None:
         e = srv.registrar(insc.persona, vence, usuario=usuario, origen=Emmac.ORIGEN_ATLETA, fecha_emision=emision,
@@ -128,6 +129,15 @@ def ficha(request, pk):
     datos = {'tipo': e.tipo if e else Emmac.TIPO_EMMAC, 'nombre_tipo': e.nombre_tipo if e else '',
              'emision': e.fecha_emision if e else None, 'vencimiento': e.vencimiento if e else None}
     errores = {}
+    aqui = reverse('carga_inicial_ficha', args=[pk]) + q_grupo
+    if request.method == 'POST' and insc and request.POST.get('accion') == 'quitar':
+        if e and e.verificado:
+            try:
+                srv.quitar_verificacion(e, request.user, request.POST.get('motivo'))
+                messages.success(request, 'Se quitó la verificación: el certificado vuelve a quedar pendiente.')
+            except ValueError:
+                messages.error(request, 'Para quitar la verificación hace falta escribir el motivo.')
+        return redirect(aqui)
     if request.method == 'POST' and insc:
         datos = {'tipo': request.POST.get('tipo') if request.POST.get('tipo') in dict(Emmac.TIPOS) else Emmac.TIPO_EMMAC,
                  'nombre_tipo': (request.POST.get('nombre_tipo') or '').strip()[:60],
@@ -135,12 +145,18 @@ def ficha(request, pk):
         # un certificado que hoy ya vencio tambien se carga: queda en el historial
         errores = validar_certificado(datos, hoy_cordoba(), vencido_ok=True)
         if not errores:
-            _guardar(insc, request.user, datos['tipo'], datos['nombre_tipo'], datos['emision'], datos['vencimiento'])
+            ya = bool(e and e.verificado)
+            _guardar(insc, request.user, datos['tipo'], datos['nombre_tipo'], datos['emision'], datos['vencimiento'],
+                     request.POST.get('nota'))
+            if ya:                                   # era una correccion: se queda en la ficha
+                messages.success(request, 'Corrección guardada. Sigue verificado.')
+                return redirect(aqui)
             if siguiente:
                 return redirect(reverse('carga_inicial_ficha', args=[siguiente['id']]) + q_grupo)
             messages.success(request, 'Listo: no quedan certificados pendientes en estos eventos.')
             return redirect(reverse('carga_inicial') + q_grupo)
     return render(request, 'requisitos/carga_ficha.html', {
+        'cert': e, 'ultima': srv.ultima_verificacion(e) if e and e.verificado else None,
         'grupo': grupo, 'q_grupo': q_grupo, 'f': fila, 'p': fila['p'], 'insc': insc, 'archivo': _vista_archivo(insc.emmac_file) if insc else None,
         'datos': datos, 'errores': errores, 'siguiente': siguiente, 'tipos_certificado': Emmac.TIPOS,
         'pendientes': sum(1 for x in filas if x['estado'] == 'pendiente'),

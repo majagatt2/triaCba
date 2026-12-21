@@ -17,7 +17,13 @@
       <input type="date" name="vencimiento" value="{{ e.vencimiento|date:'Y-m-d' }}" required class="form-control form-control-sm" style="max-width:170px" aria-label="Vencimiento">
       <input type="text" name="motivo" required maxlength="200" class="form-control form-control-sm" style="max-width:280px" placeholder="Motivo del cambio" aria-label="Motivo del cambio">
       <button class="btn btn-sm btn-primary">Guardar</button>
-    </form>{% endif %}
+    </form>
+    {% if e.verificado %}<details class="mt-1"><summary class="ap-sub">Quitar la verificación</summary>
+      <form method="post" class="d-flex gap-2 flex-wrap mt-1">{% csrf_token %}
+        <input type="hidden" name="certificado" value="{{ e.pk }}"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="accion" value="quitar">
+        <input type="text" name="motivo" required maxlength="150" class="form-control form-control-sm" style="max-width:320px" placeholder="Motivo" aria-label="Motivo">
+        <button class="btn btn-sm btn-outline-danger">Quitar verificación</button>
+      </form></details>{% endif %}{% endif %}
     <details class="mt-1"><summary class="ap-sub">Historial</summary><ul class="ap-sub mb-0">{% for c in e.cambios.all %}<li>{{ c.fecha|date:"d/m/Y H:i" }} · {{ c.campo }}: {{ c.antes }}{% if c.antes %} → {% endif %}{{ c.despues }}{% if c.usuario %} · {{ c.usuario.first_name|default:c.usuario.username }}{% endif %}{% if c.motivo %} · {{ c.motivo }}{% endif %}</li>{% endfor %}</ul></details>
   </div>{% endfor %}
 </div>

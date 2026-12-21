@@ -38,6 +38,7 @@
       {% include "requisitos/_tipo_certificado.html" with elegido=e.tipo nombre=e.nombre_tipo %}
       <label class="ver-sub m-0">Vence</label>
       <input type="date" name="vencimiento" value="{{ e.vencimiento|date:'Y-m-d' }}" class="form-control form-control-sm">
+      <input type="text" name="nota" maxlength="150" class="form-control form-control-sm" placeholder="Nota interna (opcional)" aria-label="Nota interna">
       <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check-lg"></i> Verificar</button>
     </form>
     <button type="button" class="btn btn-sm btn-outline-danger" onclick="this.nextElementSibling.classList.toggle('abierto'); this.nextElementSibling.querySelector('input[name=motivo]').focus()"><i class="bi bi-x-lg"></i> Rechazar…</button>

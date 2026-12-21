@@ -31,6 +31,8 @@ class Requisito(models.Model):
                               related_name='requisitos', verbose_name='Certificado presentado')
     archivo = models.FileField(upload_to='media/requisitos', null=True, blank=True, validators=[validate_field_size])
     motivo = models.CharField('Motivo del rechazo', max_length=300, blank=True, default='')
+    nota = models.CharField('Nota interna', max_length=300, blank=True, default='',
+                            help_text='La escribe quien aprueba (ej: aprobado por promoción). No la ve el atleta.')
     automatico = models.BooleanField('Aprobado por el sistema', default=False)
     revisado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                                      related_name='+')

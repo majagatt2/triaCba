@@ -373,6 +373,45 @@ class SoloUnTipoTests(Base):
         self.assertEqual(self.estados(a)['pago'], 'pendiente')
 
 
+class NotasYQuitarTests(Base):
+    def test_nota_al_aprobar_un_pago(self):
+        i = self.inscribir()
+        self.client.force_login(self.ale)
+        self.revisar(self.req(i, 'pago'), 'aprobar', nota='Promoción especial')
+        r = self.req(i, 'pago')
+        self.assertEqual((r.estado, r.nota), ('aprobado', 'Promoción especial'))
+        self.assertIn('Nota: Promoción especial', r.cambios.first().detalle)
+        self.assertContains(self.client.get(reverse('aprobaciones_ficha', args=[i.pk])), 'Nota: Promoción especial')
+        self.revisar(r, 'rechazar', motivo='Me equivoqué')
+        self.assertEqual(self.req(i, 'pago').nota, '')
+
+    def test_nota_al_aprobar_un_certificado(self):
+        i = self.inscribir()
+        self.client.force_login(self.ale)
+        self.revisar(self.req(i, 'certificado'), 'aprobar', nota='Lo confirmé con el médico')
+        r = self.req(i, 'certificado')
+        self.assertEqual((r.estado, r.nota), ('aprobado', 'Lo confirmé con el médico'))
+        self.assertIn('Nota: Lo confirmé', srv_emmac.ultima_verificacion(r.emmac).motivo)
+
+    def test_quitar_verificacion_reabre(self):
+        i = self.inscribir()
+        e = self.atleta.emmacs.get()
+        srv_emmac.verificar(e, self.ale)
+        self.assertEqual(self.estados(i)['certificado'], 'aprobado')
+        e.refresh_from_db()
+        self.client.force_login(self.ale)
+        url = reverse('aprobaciones_certificados')
+        self.client.post(url, {'certificado': e.pk, 'accion': 'quitar'})
+        e.refresh_from_db()
+        self.assertTrue(e.verificado)                      # sin motivo no se quita
+        self.client.post(url, {'certificado': e.pk, 'accion': 'quitar', 'motivo': 'Fecha dudosa'})
+        e.refresh_from_db()
+        self.assertFalse(e.verificado)
+        self.assertTrue(e.a_verificar)
+        self.assertEqual(self.estados(i)['certificado'], 'pendiente')
+        self.assertEqual(len(mail.outbox), 0)
+
+
 class RecordatorioTests(Base):
     def en(self, dia, hora=12):
         d = dias(dia)
@@ -457,6 +496,24 @@ class CargaInicialTests(Base):
                          {'tipo': 'emmac', 'emision': emision.isoformat(),
                           'vencimiento': (emision + timedelta(days=426)).isoformat()})
         self.assertEqual(self.bea.emmacs.get().vencimiento, emision + timedelta(days=426))
+
+    def test_verificado_se_corrige_o_se_quita(self):
+        filas = atletas(ultimos_eventos())
+        url = reverse('carga_inicial_ficha', args=[filas[0]['id']])
+        datos = {'tipo': 'emmac', 'emision': dias(-100).isoformat(), 'vencimiento': dias(200).isoformat()}
+        self.client.post(url, {**datos, 'nota': 'Revisado con la foto grande'})
+        r = self.client.get(url)
+        self.assertContains(r, 'Guardar corrección')
+        self.assertContains(r, 'Revisado con la foto grande')
+        self.assertNotContains(r, 'Verificar y seguir')
+        self.assertRedirects(self.client.post(url, {**datos, 'vencimiento': dias(210).isoformat()}), url,
+                             fetch_redirect_response=False)
+        e = filas[0]['p'].emmacs.get()
+        self.assertEqual((e.vencimiento, e.verificado), (dias(210), True))
+        self.client.post(url, {'accion': 'quitar', 'motivo': 'No era'})
+        e.refresh_from_db()
+        self.assertFalse(e.verificado)
+        self.assertContains(self.client.get(url), 'Verificar y seguir')
 
     def test_no_pisa_un_emmac_cargado_despues(self):
         nuevo = srv_emmac.registrar(self.bea, dias(300))

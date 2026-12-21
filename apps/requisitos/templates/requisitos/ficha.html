@@ -67,6 +67,8 @@
           <input type="date" id="v{{ r.pk }}" name="vencimiento" value="{{ r.emmac.vencimiento|date:'Y-m-d' }}" class="form-control" style="max-width:200px">
           <small class="ap-sub">Corregilo si no coincide con el certificado. El evento es el {{ i.eventoRelacionado.fechaEvento|date:"d/m/Y" }}.</small></div>
         {% endif %}
+        <div class="ap-campo"><label for="n{{ r.pk }}">Nota interna <span class="ap-sub" style="font-weight:400">(opcional, no la ve el atleta)</span></label>
+          <input type="text" id="n{{ r.pk }}" name="nota" maxlength="{% if r.tipo == 'certificado' %}150{% else %}300{% endif %}" class="form-control" placeholder="{% if r.tipo == 'pago' %}Ej: pagó menos por una promoción especial{% else %}Ej: lo revisé con el médico{% endif %}"></div>
         <div class="d-flex gap-2 mt-3">
           <button class="btn btn-success" name="accion" value="aprobar"><i class="bi bi-check-lg"></i> Aprobar</button>
           {% if r.a_revisar %}<button type="button" class="btn btn-outline-danger" onclick="var c=document.getElementById('x{{ r.pk }}'); c.hidden=!c.hidden; if(!c.hidden) c.querySelector('textarea').focus()"><i class="bi bi-x-lg"></i> Rechazar…</button>{% endif %}
@@ -93,6 +95,7 @@
     <h4>{{ r.get_tipo_display }}</h4>
     <div>{% if b.archivo %}<a class="ap-sub me-2" href="{{ b.archivo.url }}" target="_blank" rel="noopener">ver archivo</a>{% endif %}<span class="ap-chip aprobado"><i class="bi bi-check-lg"></i> Aprobado{% if r.automatico %} por el sistema{% elif r.revisado_por %} por {{ r.revisado_por.first_name|default:r.revisado_por.username }}{% endif %}</span></div>
   </div>
+  {% if r.nota %}<div class="ap-alerta mt-2" style="background:#EEF2F6;color:#1B2430"><i class="bi bi-sticky"></i> Nota: {{ r.nota }}</div>{% endif %}
   {% if r.tipo != 'deslinde' %}
   <details class="mt-2"><summary class="ap-sub">Deshacer: rechazarlo</summary>
     <form method="post" action="{% url 'requisito_revisar' r.pk %}" class="d-flex gap-2 mt-2 flex-wrap">

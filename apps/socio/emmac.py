@@ -186,6 +186,28 @@ def verificar(emmac, usuario, motivo='Verificado contra el certificado', vencimi
 
 
 @transaction.atomic
+def quitar_verificacion(emmac, usuario, motivo):
+    """Deshace una verificacion (hecha a mano o por el sistema). Si el certificado sigue vigente vuelve a
+    'Certificados a verificar'; las inscripciones que lo usaban vuelven a revision. No se le avisa al atleta."""
+    motivo = (motivo or '').strip()
+    if not motivo:
+        raise ValueError('Hace falta el motivo.')
+    if not emmac.verificado:
+        return False
+    actualizar(emmac, usuario=usuario, motivo=f'Se quitó la verificación: {motivo}'[:200], verificado=False)
+    from apps.socio.situacion import hoy_cordoba
+    if emmac.vencimiento >= hoy_cordoba() and not emmac.a_verificar:
+        emmac.a_verificar = True
+        emmac.save(update_fields=['a_verificar'])
+    return True
+
+
+def ultima_verificacion(emmac):
+    """El renglon del historial de la ultima verificacion (quien, cuando, motivo y nota), o None."""
+    return emmac.cambios.filter(campo='verificado', despues='True').select_related('usuario').order_by('-fecha', '-pk').first()
+
+
+@transaction.atomic
 def subir_atleta(persona, archivo, fecha_emision, vencimiento, *, usuario=None, detalle_origen='Desde su cuenta',
                  tipo=Emmac.TIPO_EMMAC, nombre_tipo=''):
     """EMMAC que declara el atleta (desde su cuenta o al inscribirse): queda a verificar por el staff.

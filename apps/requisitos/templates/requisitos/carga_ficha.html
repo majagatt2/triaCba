@@ -10,7 +10,8 @@
       <a class="btn btn-sm btn-outline-secondary" href="{% url 'carga_inicial' %}{{ q_grupo }}">Volver a la lista</a>
       {% if siguiente %}<a class="btn btn-sm btn-outline-primary" href="{% url 'carga_inicial_ficha' siguiente.id %}{{ q_grupo }}">Saltear <i class="bi bi-arrow-right"></i></a>{% endif %}</div>
   </div>
-  {% if f.verificado %}<div class="ap-alerta" style="background:#E3F4EA;color:#1E7044">Ya tiene verificado: {{ f.verificado.etiqueta_larga }}, vence el {{ f.verificado.vencimiento|date:"d/m/Y" }}{% if f.verificado.verificado_por_id %}{% else %} (lo verificó el sistema, leyendo el certificado){% endif %}.</div>{% endif %}
+  {% if cert.verificado %}<div class="ap-alerta" style="background:#E3F4EA;color:#1E7044"><i class="bi bi-check-circle-fill"></i> Este certificado ya está verificado{% if ultima %}{% if ultima.usuario %} por {{ ultima.usuario.first_name|default:ultima.usuario.username }}{% else %} por el sistema{% endif %} el {{ ultima.fecha|date:"d/m/Y" }}{% endif %}.{% if ultima and ' · Nota: ' in ultima.motivo %}<br>Nota: {{ ultima.motivo|cut:'Carga inicial: revisado contra el certificado · Nota: '|cut:'Verificado contra el certificado · Nota: ' }}{% endif %} Podés corregir los datos o quitar la verificación.</div>
+  {% elif f.verificado %}<div class="ap-alerta" style="background:#E3F4EA;color:#1E7044">Ya tiene verificado: {{ f.verificado.etiqueta_larga }}, vence el {{ f.verificado.vencimiento|date:"d/m/Y" }}{% if f.verificado.verificado_por_id %}{% else %} (lo verificó el sistema, leyendo el certificado){% endif %}.</div>{% endif %}
   <div class="ap-dos">
     <div>{% include "requisitos/_visor.html" %}
       {% if f.archivos|length > 1 %}<div class="ap-sub mt-2">Presentó {{ f.archivos|length }} archivos: {% for a in f.archivos %}<a href="?{% if grupo %}grupo=proximos&amp;{% endif %}archivo={{ a.pk }}"{% if a.pk == insc.pk %} style="font-weight:700"{% endif %}>{{ a.eventoRelacionado.nombreEvento }} ({{ a.eventoRelacionado.fechaEvento|date:"d/m" }})</a>{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
@@ -24,8 +25,23 @@
         <div class="ap-campo" data-emmac="caja-vencimiento"><label for="c-ve">Vencimiento</label><input type="date" id="c-ve" name="vencimiento" data-emmac="vencimiento" value="{{ datos.vencimiento|date:'Y-m-d' }}" class="form-control" style="max-width:200px">{% if errores.vencimiento %}<small class="text-danger">{{ errores.vencimiento }}</small>{% endif %}
           <small class="ap-sub d-block" data-emmac="nota" hidden>Estimado: corregilo con el que figura en el certificado.</small></div>
         <div class="ap-campo ap-sub" data-emmac="vence-otro" hidden>Vale 1 año desde la emisión<span data-emmac="fecha-otro"></span>.</div>
+        <div class="ap-campo"><label for="c-no">Nota interna <span class="ap-sub" style="font-weight:400">(opcional, no la ve el atleta)</span></label><input type="text" id="c-no" name="nota" maxlength="150" class="form-control"></div>
+        {% if cert.verificado %}
+        <button class="btn btn-primary mt-3"><i class="bi bi-save"></i> Guardar corrección</button>
+        {% else %}
         <button class="btn btn-success mt-3"><i class="bi bi-check-lg"></i> {% if siguiente %}Verificar y seguir{% else %}Verificar{% endif %}</button>
+        {% endif %}
       </form>
+      {% if cert.verificado %}
+      <details class="mt-3"><summary class="ap-sub">Quitar la verificación</summary>
+        <form method="post" class="d-flex gap-2 flex-wrap mt-2">{% csrf_token %}
+          <input type="hidden" name="inscripcion" value="{{ insc.pk }}"><input type="hidden" name="accion" value="quitar">
+          <input type="text" name="motivo" required maxlength="150" class="form-control" style="flex:1;min-width:220px" placeholder="Motivo (ej: la fecha no se lee bien)" aria-label="Motivo">
+          <button class="btn btn-outline-danger">Quitar verificación</button>
+        </form>
+        <small class="ap-sub">Vuelve a quedar pendiente. Si estaba aprobando una inscripción, esa inscripción vuelve a revisión. No se le avisa al atleta: si tiene que mandar otro certificado, rechazalo desde Aprobaciones.</small>
+      </details>
+      {% endif %}
     {% else %}<div class="ap-alerta">No presentó un certificado en estos eventos.</div>{% endif %}
     </div>
   </div>

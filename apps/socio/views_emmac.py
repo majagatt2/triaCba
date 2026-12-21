@@ -11,6 +11,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from apps.socio import emmac as srv
+from apps.requisitos.servicio import con_nota
 from apps.requisitos.permisos import hora_de_cordoba, solo_aprobador_general, tipos_que_aprueba
 from apps.socio.forms import EmmacAtletaForm
 from apps.socio.models import Emmac
@@ -102,7 +103,8 @@ def revisar(request, pk):
                 return _volver(request)
         srv.verificar(e, request.user, vencimiento=nuevo, tipo=request.POST.get('tipo'),
                       nombre_tipo=request.POST.get('nombre_tipo'),
-                      motivo='Verificado contra el certificado' + (' (vencimiento corregido)' if nuevo and nuevo != e.vencimiento else ''))
+                      motivo=con_nota('Verificado contra el certificado' + (' (vencimiento corregido)' if nuevo and nuevo != e.vencimiento else ''),
+                               request.POST.get('nota')))
         _aviso(request, 'ok', f'{e.etiqueta} de {nombre} verificado.')
     elif accion == 'rechazar':
         motivo = (request.POST.get('motivo') or '').strip()
