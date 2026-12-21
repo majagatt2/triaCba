@@ -1,0 +1,2 @@
+{% if linea %}<details class="mt-2"><summary class="emmac-sub">Historial</summary>
+<ul class="emmac-sub mb-0">{% for x in linea %}<li>{{ x.fecha|date:"d/m/Y" }} · {{ x.texto }}</li>{% endfor %}</ul></details>{% endif %}

@@ -66,6 +66,7 @@ urlpatterns = [
     path('emails/', include('apps.emails.urls')),
     path('tesoreria/', include('apps.tesoreria.urls')),
     path('avisos/', include('apps.avisos.urls')),
+    path('aprobaciones/', include('apps.requisitos.urls')),
     path('ckeditor', include('ckeditor_uploader.urls')),
 
 

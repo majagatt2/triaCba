@@ -1,0 +1,25 @@
+{% extends "base/index2.html" %}
+{% block content %}
+{% include "requisitos/_pestanias.html" %}
+<p class="ap-sub">Buscá al atleta para corregir el vencimiento o el tipo de un certificado, aunque ya esté verificado. El cambio queda en el historial con tu nombre y el motivo.</p>
+<form method="get" class="d-flex gap-2 mb-3" style="max-width:460px"><input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Apellido, nombre o DNI" aria-label="Buscar atleta" autofocus><button class="btn btn-primary">Buscar</button></form>
+{% for p in personas %}
+<div class="ap-caja"><h4>{{ p.last_name|title }}, {{ p.first_name|title }} <span class="ap-sub">DNI {{ p.dni }}</span></h4>
+  {% for e in p.emmacs.all %}
+  <div class="mt-3 pt-2" style="border-top:1px solid #EEF2F6">
+    <div><b>{{ e.etiqueta_larga }}</b> · vence el {{ e.vencimiento|date:"d/m/Y" }} · emitido {{ e.fecha_emision|date:"d/m/Y"|default:"—" }}
+      {% if e.rechazado %}<span class="ap-chip rechazado">Rechazado</span>{% elif e.verificado %}<span class="ap-chip aprobado">Verificado</span>{% else %}<span class="ap-chip pendiente">Sin verificar</span>{% endif %}
+      {% if e.archivo %}<a href="{{ e.archivo.url }}" target="_blank" rel="noopener">ver</a>{% endif %}</div>
+    {% if not e.rechazado %}
+    <form method="post" class="d-flex gap-2 flex-wrap mt-2">{% csrf_token %}
+      <input type="hidden" name="certificado" value="{{ e.pk }}"><input type="hidden" name="q" value="{{ q }}">
+      {% include "requisitos/_tipo_certificado.html" with elegido=e.tipo nombre=e.nombre_tipo %}
+      <input type="date" name="vencimiento" value="{{ e.vencimiento|date:'Y-m-d' }}" required class="form-control form-control-sm" style="max-width:170px" aria-label="Vencimiento">
+      <input type="text" name="motivo" required maxlength="200" class="form-control form-control-sm" style="max-width:280px" placeholder="Motivo del cambio" aria-label="Motivo del cambio">
+      <button class="btn btn-sm btn-primary">Guardar</button>
+    </form>{% endif %}
+    <details class="mt-1"><summary class="ap-sub">Historial</summary><ul class="ap-sub mb-0">{% for c in e.cambios.all %}<li>{{ c.fecha|date:"d/m/Y H:i" }} · {{ c.campo }}: {{ c.antes }}{% if c.antes %} → {% endif %}{{ c.despues }}{% if c.usuario %} · {{ c.usuario.first_name|default:c.usuario.username }}{% endif %}{% if c.motivo %} · {{ c.motivo }}{% endif %}</li>{% endfor %}</ul></details>
+  </div>{% endfor %}
+</div>
+{% empty %}{% if q %}<div class="ap-caja">No encontramos a nadie con certificados cargados para "{{ q }}".{% if q|length < 3 %} Escribí al menos 3 letras.{% endif %}</div>{% endif %}{% endfor %}
+{% endblock %}

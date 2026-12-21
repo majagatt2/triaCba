@@ -13,10 +13,10 @@
             <li class="list-group-item"><b>Atleta:</b> {{ inscripcion.persona.first_name|title }} {{ inscripcion.persona.last_name|title }}</li>
             <li class="list-group-item"><b>Modalidad:</b> {{ inscripcion.modalidad }} · <b>Distancia:</b> {{ inscripcion.distancia }} · <b>Categoría:</b> {{ inscripcion.categoria }}</li>
             <li class="list-group-item"><b>Monto informado:</b> ${{ inscripcion.montoAbonado|floatformat:"-3g" }}</li>
-            <li class="list-group-item"><b>Estado del pago:</b>
-                {% if inscripcion.confirm_pago %}<span class="badge bg-success">Aprobado</span>
+            <li class="list-group-item"><b>Estado de la inscripción:</b>
+                {% if inscripcion.confirm_pago %}<span class="badge bg-success">Aprobada</span>
                 {% else %}<span class="badge bg-warning text-dark">Pendiente de verificación</span>
-                <div class="small text-muted mt-1">La asociación revisa el comprobante. No hace falta que vuelvas a inscribirte.</div>{% endif %}
+                <div class="small text-muted mt-1">La Asociación revisa lo que presentaste. Si hay que corregir algo, te avisamos por email. No hace falta que vuelvas a inscribirte.</div>{% endif %}
             </li>
             <li class="list-group-item"><b>Número de inscripción:</b> {{ inscripcion.pk }}</li>
         </ul>

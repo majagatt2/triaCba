@@ -29,13 +29,13 @@
 
 <div class="emmac-pagina">
   <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-    <h3 class="m-0"><i class="bi bi-file-earmark-medical-fill"></i> Mis certificados médicos (EMMAC)</h3>
-    {% if not abrir_form %}<a class="btn btn-danger btn-sm" href="?subir=1#subir"><i class="bi bi-upload"></i> Subir EMMAC nuevo</a>{% endif %}
+    <h3 class="m-0"><i class="bi bi-file-earmark-medical-fill"></i> Certificaciones médicas</h3>
+    {% if not abrir_form %}<a class="btn btn-danger btn-sm" href="?subir=1#subir"><i class="bi bi-upload"></i> Subir certificado</a>{% endif %}
   </div>
 
   {% if rechazado %}
   <div class="emmac-tarjeta rechazado">
-    <div class="emmac-vence"><i class="bi bi-x-circle-fill text-danger"></i> La Asociación rechazó el EMMAC que subiste</div>
+    <div class="emmac-vence"><i class="bi bi-x-circle-fill text-danger"></i> La Asociación rechazó el {{ rechazado.etiqueta }} que subiste</div>
     <div class="emmac-motivo"><b>Motivo:</b> {{ rechazado.motivo_rechazo }}</div>
     <div class="emmac-sub mt-2">Subí uno nuevo acá abajo.</div>
   </div>
@@ -45,7 +45,7 @@
   <div class="emmac-tarjeta {{ actual.vigencia }}">
     <div class="emmac-cabeza">
       <div>
-        <div class="emmac-sub">Tu EMMAC {% if actual.vigencia == 'vencido' %}más reciente{% else %}vigente{% endif %}</div>
+        <div class="emmac-sub">Tu {{ actual.etiqueta_larga }} {% if actual.vigencia == 'vencido' %}más reciente{% else %}vigente{% endif %}</div>
         <div class="emmac-vence">{% if actual.vigencia == 'vencido' %}Venció el{% else %}Vence el{% endif %} {{ actual.vencimiento|date:"d/m/Y" }}</div>
         <div class="emmac-sub">{% if actual.fecha_emision %}Emitido el {{ actual.fecha_emision|date:"d/m/Y" }} · {% endif %}{{ actual.get_origen_display }}</div>
       </div>
@@ -61,21 +61,22 @@
       {% else %}<span class="emmac-chip">Sin verificar</span>{% endif %}
       {% if actual.vencimiento_estimado %}<span class="emmac-chip">Vencimiento estimado</span>{% endif %}
     </div>
+    {% include "socio/_emmac_linea.html" with linea=actual.linea %}
   </div>
   {% elif not rechazado %}
   <div class="emmac-tarjeta vencido">
-    <div class="emmac-vence">Todavía no tenés un EMMAC cargado</div>
-    <div class="emmac-sub">Lo necesitás para asociarte, entrenar en el Kempes e inscribirte en los eventos.</div>
+    <div class="emmac-vence">Todavía no tenés un certificado cargado</div>
+    <div class="emmac-sub">Para los eventos sirve cualquier certificado médico vigente. Para asociarte y entrenar en el Kempes hace falta el EMMAC.</div>
   </div>
   {% endif %}
 
   <div id="subir" class="emmac-form"{% if not abrir_form %} hidden{% endif %}>
-    <h5 class="mb-2" style="color:#0E2A47;font-weight:700">Subir EMMAC nuevo</h5>
+    <h5 class="mb-2" style="color:#0E2A47;font-weight:700">Subir certificado</h5>
     <p class="emmac-sub mb-3">Sacale una foto nítida al certificado (o subí el PDF) y cargá las fechas que figuran. Queda como <b>declarado por vos</b> hasta que la Asociación lo verifique.</p>
     <form method="post" enctype="multipart/form-data">
       {% csrf_token %}
-      {% include "socio/_emmac_campos.html" with archivo=form.archivo emision=form.emision vencimiento=form.vencimiento %}
-      <button type="submit" class="btn btn-danger"><i class="bi bi-upload"></i> Subir EMMAC</button>
+      {% include "socio/_emmac_campos.html" with archivo=form.archivo tipo=form.tipo nombre=form.nombre_tipo emision=form.emision vencimiento=form.vencimiento %}
+      <button type="submit" class="btn btn-danger"><i class="bi bi-upload"></i> Subir certificado</button>
       {% if actual and not rechazado %}<a class="btn btn-link" href="{% url 'mis_emmac' %}">Cancelar</a>{% endif %}
     </form>
   </div>
@@ -86,7 +87,7 @@
   <div class="emmac-tarjeta historial">
     <div class="emmac-cabeza">
       <div>
-        <div style="font-weight:700;color:#0E2A47">Vence{% if e.vigencia == 'vencido' %}ió{% endif %} el {{ e.vencimiento|date:"d/m/Y" }}</div>
+        <div style="font-weight:700;color:#0E2A47">{{ e.etiqueta_larga }} · Vence{% if e.vigencia == 'vencido' %}ió{% endif %} el {{ e.vencimiento|date:"d/m/Y" }}</div>
         <div class="emmac-sub">{% if e.fecha_emision %}Emitido el {{ e.fecha_emision|date:"d/m/Y" }} · {% endif %}{{ e.get_origen_display }} · cargado el {{ e.registrado|date:"d/m/Y" }}</div>
       </div>
       {% if e.archivo %}<a class="btn btn-outline-secondary btn-sm" href="{{ e.archivo.url }}" target="_blank" rel="noopener">Ver</a>{% endif %}
@@ -96,6 +97,7 @@
       {% if e.vigencia == 'vencido' %}<span class="emmac-chip">Vencido</span>{% endif %}
     </div>
     {% if e.rechazado %}<div class="emmac-motivo"><b>Motivo del rechazo:</b> {{ e.motivo_rechazo }}</div>{% endif %}
+    {% include "socio/_emmac_linea.html" with linea=e.linea %}
   </div>
   {% endfor %}
   {% endif %}

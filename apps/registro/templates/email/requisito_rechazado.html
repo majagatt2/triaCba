@@ -1,0 +1,21 @@
+{% extends "email/base_email.html" %}
+{% block asunto %}Tu inscripción a {{ evento.nombreEvento }}{% endblock %}
+{% block contenido %}
+<p style="margin:0 0 14px;">Hola {{ persona.first_name|title }}:</p>
+{% if recordatorio %}
+<p style="margin:0 0 14px;">Tu inscripción a <b>{{ evento.nombreEvento }}</b> ({{ evento.lugar }}, {{ evento.fechaEvento|date:"d/m/Y" }}) todavía no está aprobada: <b>falta que mandes lo que te pedimos</b>.{% if faltan == 1 %} El evento es mañana.{% elif faltan <= 7 %} Faltan {{ faltan }} días para el evento.{% endif %}</p>
+{% else %}
+<p style="margin:0 0 14px;">Revisamos tu inscripción a <b>{{ evento.nombreEvento }}</b> ({{ evento.lugar }}, {{ evento.fechaEvento|date:"d/m/Y" }}) y hay algo para corregir. No hace falta que te inscribas de nuevo.</p>
+{% endif %}
+{% for x in lista %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px; background:#FDF3F3; border:1px solid #F1C9CB; border-radius:8px;">
+  <tr><td style="padding:14px 16px;">
+    <b style="color:#0E2A47;">{{ x.r.get_tipo_display }}</b><br>
+    Motivo: {{ x.r.motivo }}<br>
+    <a href="{{ x.url }}" style="display:inline-block; margin-top:10px; background:#D62828; color:#ffffff; text-decoration:none; font-weight:bold; padding:10px 20px; border-radius:8px;">Enviar el reemplazo</a>
+  </td></tr>
+</table>
+{% endfor %}
+<p style="margin:0; font-size:14px; color:#5B6776;">El botón abre una página para subir el archivo, sin entrar a tu cuenta. Cuando lo recibimos, lo revisamos otra vez.</p>
+{% endblock %}
+{% block boton_bloque %}{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "base/index2.html" %}
+{% block content %}
+{% include "requisitos/_pestanias.html" %}
+<style>
+  .ap-resumen { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin-bottom:14px; }
+  .ap-num { background:#fff; border:1px solid #E1E7EE; border-radius:12px; padding:12px 14px; color:inherit; display:block; }
+  .ap-num strong { display:block; font-size:1.7rem; line-height:1.1; color:#0E2A47; font-variant-numeric:tabular-nums; }
+  .ap-num.principal { background:#0E2A47; } .ap-num.principal strong, .ap-num.principal .ap-sub { color:#fff; }
+  .ap-eventos { display:flex; gap:8px 22px; flex-wrap:wrap; }
+  .ap-fila { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr) auto; gap:12px; align-items:center; padding:12px 16px; border-bottom:1px solid #EEF2F6; color:inherit; }
+  .ap-fila:last-child { border-bottom:0; } .ap-fila:hover { background:#F5F8FB; }
+  .ap-fila b { color:#0E2A47; } .ap-chips { display:flex; gap:6px; flex-wrap:wrap; }
+  @media (max-width:760px) { .ap-fila { grid-template-columns:1fr; } }
+</style>
+
+<div class="ap-resumen">
+  <div class="ap-num principal"><strong>{{ est.inscripciones }}</strong><span class="ap-sub">{% if est.inscripciones == 1 %}inscripción{% else %}inscripciones{% endif %} para revisar</span></div>
+  {% for t in est.por_tipo %}<div class="ap-num"><strong>{{ t.cantidad }}</strong><span class="ap-sub">{{ t.nombre }}</span></div>{% endfor %}
+  <a class="ap-num" href="?reenviados=1"><strong>{{ est.reenviados }}</strong><span class="ap-sub">Reenviados por el atleta</span></a>
+  <a class="ap-num" href="{% url 'aprobaciones_esperando' %}"><strong>{{ est.esperando }}</strong><span class="ap-sub">Esperando al atleta{% if est.esperando_dias %} (el más viejo, {{ est.esperando_dias }} día{{ est.esperando_dias|pluralize }}){% endif %}</span></a>
+</div>
+
+{% if est.eventos %}
+<div class="ap-caja"><div class="ap-eventos">
+  {% for x in est.eventos %}<div><b style="color:#0E2A47">{{ x.e.nombreEvento }}</b> <span class="ap-sub">{{ x.e.fechaEvento|date:"d/m" }}, {% if x.dias == 0 %}hoy{% elif x.dias == 1 %}mañana{% else %}en {{ x.dias }} días{% endif %}</span><br><span class="ap-sub">{{ x.e.sin_aprobar }} sin aprobar de {{ x.e.inscriptos }}</span></div>{% endfor %}
+</div></div>
+{% endif %}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+  <form method="get" class="d-flex gap-2 align-items-center flex-wrap">
+    <select name="evento" class="form-select form-select-sm" style="width:auto;max-width:320px" aria-label="Evento" onchange="this.form.submit()">
+      <option value="">Todos los eventos</option>
+      {% for e in eventos %}<option value="{{ e.pk }}"{% if e.pk == evento %} selected{% endif %}>{{ e.nombreEvento }} ({{ e.fechaEvento|date:"d/m/Y" }})</option>{% endfor %}
+    </select>
+    <label class="ap-sub m-0"><input type="checkbox" name="reenviados" value="1"{% if reenviados %} checked{% endif %} onchange="this.form.submit()"> Solo reenviados</label>
+  </form>
+  {% if filas %}<a class="btn btn-danger" href="{% url 'aprobaciones_ficha' filas.0.i.pk %}{% if query %}?{{ query }}{% endif %}">Empezar a revisar</a>{% endif %}
+</div>
+
+{% if filas %}
+<div class="ap-caja p-0">
+  {% for f in filas %}
+  <a class="ap-fila" href="{% url 'aprobaciones_ficha' f.i.pk %}{% if query %}?{{ query }}{% endif %}">
+    <div><b>{{ f.i.persona.last_name|title }}, {{ f.i.persona.first_name|title }}</b><div class="ap-sub">{{ f.i.eventoRelacionado.nombreEvento }} · {{ f.i.modalidad }}</div></div>
+    <div class="ap-chips">{% for r in f.requisitos %}{% if r.tipo != 'deslinde' or r.estado != 'aprobado' %}{% include "requisitos/_chip.html" %}{% endif %}{% endfor %}</div>
+    <div class="ap-sub">Inscripto el {{ f.i.creado|date:"d/m/Y" }}</div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="ap-vacio"><i class="bi bi-check-circle-fill"></i> No hay inscripciones para revisar{% if query %} con este filtro{% endif %}.</div>
+{% endif %}
+{% endblock %}

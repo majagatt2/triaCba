@@ -15,6 +15,8 @@ class Aviso(models.Model):
     TIPOS = [
         ('emmac_rechazado', 'EMMAC rechazado'),
         ('emmac_verificado', 'EMMAC verificado'),
+        ('requisito_rechazado', 'Requisito rechazado'),
+        ('inscripcion_ok', 'Inscripción aprobada'),
         ('general', 'Aviso general'),
     ]
     persona = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='avisos')

@@ -310,6 +310,7 @@ class Emmac(models.Model):
     FUENTE_FORMULARIO = 'formulario'
     FUENTE_MANUAL = 'manual'
     FUENTE_ATLETA = 'declarado'
+    FUENTE_ANIO = 'anio'
     FUENTES_VENCIMIENTO = [
         (FUENTE_QR, 'Leído del QR del certificado'),
         (FUENTE_CUMPLE, 'Estimado: primer cumpleaños después de la emisión'),
@@ -317,9 +318,18 @@ class Emmac(models.Model):
         (FUENTE_FORMULARIO, 'Declarado en formulario de la Asociación'),
         (FUENTE_MANUAL, 'Cargado o corregido a mano por el staff'),
         (FUENTE_ATLETA, 'Declarado por el atleta (lo que dice su certificado)'),
+        (FUENTE_ANIO, 'Calculado: emisión + 1 año (certificado que no es EMMAC)'),
     ]
+    # Tipo de certificado (20/12/2026): para el Kempes vale solo el EMMAC; para los eventos, cualquiera
+    # (cada evento lo define). Los dos van en este mismo historial de la persona.
+    TIPO_EMMAC = 'emmac'
+    TIPO_OTRO = 'otro'
+    TIPOS = [(TIPO_EMMAC, 'EMMAC'), (TIPO_OTRO, 'Otro certificado médico')]
 
     persona = models.ForeignKey(Persona, on_delete=models.CASCADE, related_name='emmacs')
+    tipo = models.CharField('Tipo de certificado', max_length=6, choices=TIPOS, default=TIPO_EMMAC)
+    nombre_tipo = models.CharField('Qué certificado es', max_length=60, blank=True, default='',
+                                   help_text='Solo si no es EMMAC. Ej: médico particular, oficial de otra provincia.')
     asociado = models.ForeignKey(Asociado, on_delete=models.SET_NULL, null=True, blank=True,
                                  related_name='emmacs', help_text='Carnet con el que se presentó, si corresponde.')
     fecha_emision = models.DateField('Emisión', null=True, blank=True)
@@ -353,7 +363,19 @@ class Emmac(models.Model):
         ordering = ['-registrado', '-id']
 
     def __str__(self):
-        return f"EMMAC {self.persona} vence {self.vencimiento:%d/%m/%Y}"
+        return f"{self.etiqueta} {self.persona} vence {self.vencimiento:%d/%m/%Y}"
+
+    @property
+    def es_emmac(self):
+        return self.tipo == self.TIPO_EMMAC
+
+    @property
+    def etiqueta(self):
+        return 'EMMAC' if self.es_emmac else 'Certificado médico'
+
+    @property
+    def etiqueta_larga(self):
+        return self.etiqueta + (f' ({self.nombre_tipo})' if self.nombre_tipo and not self.es_emmac else '')
 
     @property
     def vigente(self):
@@ -364,7 +386,8 @@ class Emmac(models.Model):
         return bool(self.archivo)
 
     FUENTES_CORTAS = {FUENTE_QR: 'QR', FUENTE_CUMPLE: 'Estimado (cumpleaños)', FUENTE_365: 'Estimado (+365)',
-                      FUENTE_FORMULARIO: 'Formulario', FUENTE_MANUAL: 'Manual', FUENTE_ATLETA: 'Declarado por el atleta'}
+                      FUENTE_FORMULARIO: 'Formulario', FUENTE_MANUAL: 'Manual', FUENTE_ATLETA: 'Declarado por el atleta',
+                      FUENTE_ANIO: 'Emisión + 1 año'}
 
     DIAS_VENCE_PRONTO = 30
 

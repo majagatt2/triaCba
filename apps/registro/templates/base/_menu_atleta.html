@@ -3,7 +3,7 @@
   Cada grupo tiene su color (clase m-...): el icono va en un "chip" de ese color y el item de la
   pagina actual queda marcado (lo marca ajustes.js comparando la direccion).
 {% endcomment %}
-{% load tesoreria_tags %}
+{% load tesoreria_tags aprobaciones_tags %}
 {% load static acreditacion_tags %}
 <aside id="sidebar" class="sidebar menu-vivo">
   <div class="menu-saludo">
@@ -42,7 +42,7 @@
 
     <li class="nav-heading">Asociado</li>
     <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'carnet' %}"><i class="bi bi-postcard-fill"></i><span>Mi carnet federado</span></a></li>
-    <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'mis_emmac' %}"><i class="bi bi-file-earmark-medical-fill"></i><span>Mis certificados médicos (EMMAC)</span>{% if sit_socio.emmac_vencido %}<span class="menu-aviso">Vencido</span>{% endif %}</a></li>
+    <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'mis_emmac' %}"><i class="bi bi-file-earmark-medical-fill"></i><span>Certificaciones médicas</span>{% if sit_socio.emmac_vencido %}<span class="menu-aviso">Vencido</span>{% endif %}</a></li>
     {% if sit_socio.mostrar_asociarme %}
     <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'asociarse' %}"><i class="bi bi-person-plus-fill"></i><span>Asociarme</span></a></li>
     {% elif sit_socio.mostrar_renovar %}
@@ -59,13 +59,13 @@
     <li class="nav-item m-celeste"><a class="nav-link collapsed" href="{% url 'pagos_escuela' %}"><i class="bi bi-cash-coin"></i><span>Pagar cuota mensual</span></a></li>
     {% endif %}
 
-    {% if request.user.is_staff or request.user.groups.all.0.name == 'Inscripciones' or request.user|puede_acreditar or request.user|puede_tesoreria %}
+    {% if request.user.is_staff or request.user|en_grupo:"Inscripciones" or request.user|puede_acreditar or request.user|puede_tesoreria or request.user|aprueba_algo %}
     <li class="nav-heading">Staff</li>
-    {% if request.user.is_staff or request.user.groups.all.0.name == 'Inscripciones' %}
+    {% if request.user.is_staff or request.user|en_grupo:"Inscripciones" %}
     <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'index2' %}"><i class="bi bi-grid-fill"></i><span>Administración</span></a></li>
     {% endif %}
-    {% if request.user.is_staff %}
-    <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'emmac_a_verificar' %}"><i class="bi bi-file-earmark-medical-fill"></i><span>EMMAC a verificar</span>{% if emmac_a_verificar %}<span class="menu-numero">{{ emmac_a_verificar }}</span>{% endif %}</a></li>
+    {% if request.user|aprueba_algo %}
+    <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'aprobaciones' %}"><i class="bi bi-clipboard-check-fill"></i><span>Aprobaciones</span>{% if a_aprobar %}<span class="menu-numero">{{ a_aprobar }}</span>{% endif %}</a></li>
     {% endif %}
     {% if request.user|puede_acreditar %}
     <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'acreditacion' %}"><i class="bi bi-person-check-fill"></i><span>Acreditación</span></a></li>

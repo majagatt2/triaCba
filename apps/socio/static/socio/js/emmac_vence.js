@@ -23,6 +23,25 @@
     var em = caja.querySelector('[data-emmac="emision"]'), ve = caja.querySelector('[data-emmac="vencimiento"]');
     var nota = caja.querySelector('[data-emmac="nota"]');
     if (!em || !ve) return;
+    // tipo de certificado: si no es EMMAC, el vencimiento no se carga (emision + 1 año)
+    var tipo = caja.querySelector('[data-emmac="tipo"]');
+    var parte = function (n) { return caja.querySelector('[data-emmac="' + n + '"]'); };
+    function anioDespues(e) {
+      var d = new Date(Date.UTC(e.getUTCFullYear() + 1, e.getUTCMonth(), e.getUTCDate()));
+      if (d.getUTCMonth() !== e.getUTCMonth()) d = new Date(Date.UTC(e.getUTCFullYear() + 1, 1, 28));   // 29/02
+      return d;
+    }
+    function verTipo() {
+      var otro = !!tipo && tipo.value === 'otro';
+      if (parte('caja-nombre')) parte('caja-nombre').hidden = !otro;
+      if (parte('caja-vencimiento')) parte('caja-vencimiento').hidden = otro;
+      if (parte('vence-otro')) parte('vence-otro').hidden = !otro;
+      var e = fecha(em.value);
+      if (parte('fecha-otro')) parte('fecha-otro').textContent = otro && e ? ': vence el ' + iso(anioDespues(e)).split('-').reverse().join('/') : '';
+    }
+    if (tipo) tipo.addEventListener('change', verTipo);
+    em.addEventListener('change', verTipo);
+    verTipo();
     var propuesto = '';
     em.addEventListener('change', function () {
       var e = fecha(em.value);

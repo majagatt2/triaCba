@@ -135,7 +135,7 @@ class InscripcionTests(TestCase):
         Inscripcion.objects.create(persona=self.atleta, eventoRelacionado=self.evento, formaPago='1', montoDebeAbonar=1,
                                    fechaPago=date(2026, 10, 1), obra_social='x')
         self.client.force_login(self.atleta)
-        with self.assertNumQueries(10):  # sesion + usuario + campanita + estado de socio, EMMAC y eventos abiertos (menu) + 3 grupos (menu) + inscripciones
+        with self.assertNumQueries(11):  # sesion + usuario + campanita + estado de socio, EMMAC y eventos abiertos (menu) + 3 grupos (menu) + inscripciones y sus requisitos
             r = self.client.get(reverse('mis_inscripciones'))
         self.assertEqual(r.status_code, 200)
 

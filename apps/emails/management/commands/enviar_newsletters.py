@@ -32,6 +32,13 @@ class Command(BaseCommand):
         except Exception as e:
             self.stderr.write(f'Error en los recordatorios: {e}')
         try:
+            from apps.requisitos.recordatorios import enviar_recordatorios as recordar_requisitos
+            n = recordar_requisitos()
+            if n:
+                self.stdout.write(f"{time.strftime('%d/%m %H:%M')} Recordatorios de inscripciones a corregir: {n}")
+        except Exception as e:
+            self.stderr.write(f'Error en los recordatorios de inscripciones: {e}')
+        try:
             r = enviar_tanda(limite=cantidad)
         except Exception as e:     # un error (base caida, etc.) no termina el proceso siempre encendido
             self.stderr.write(f'Error en la tanda: {e}')

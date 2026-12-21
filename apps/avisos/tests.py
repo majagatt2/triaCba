@@ -10,6 +10,7 @@ import shutil
 import tempfile
 from datetime import timedelta
 
+from django.contrib.auth.models import Group
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
@@ -50,6 +51,7 @@ class EmmacPortalTests(TestCase):
             cuil='20999888777', username='staff1', password='x', dni='99988877', first_name='Ale',
             last_name='Staff', email='staff@x.com', domicilio='-', ciudad='Cba', telefono='351',
             fechaNacimiento=dias(-40 * 365), is_staff=True)
+        cls.staff.groups.add(Group.objects.get_or_create(name='Aprobador')[0])
 
     @classmethod
     def tearDownClass(cls):
@@ -68,7 +70,7 @@ class EmmacPortalTests(TestCase):
     def test_atleta_sube_emmac_y_queda_a_verificar(self):
         self.client.force_login(self.atleta)
         r = self.client.get(reverse('mis_emmac'))
-        self.assertContains(r, 'Todavía no tenés un EMMAC cargado')
+        self.assertContains(r, 'Todavía no tenés un certificado cargado')
         r = self.subir()
         self.assertRedirects(r, reverse('mis_emmac'), fetch_redirect_response=False)
         e = self.atleta.emmacs.get()
@@ -79,7 +81,7 @@ class EmmacPortalTests(TestCase):
         self.assertTrue(e.archivo.name)
         r = self.client.get(reverse('mis_emmac'))
         self.assertContains(r, 'Declarado por vos')
-        self.assertContains(r, 'Subir EMMAC nuevo')
+        self.assertContains(r, 'Subir certificado')
 
     def test_fechas_invalidas(self):
         self.client.force_login(self.atleta)
@@ -235,7 +237,7 @@ class EmmacPortalTests(TestCase):
         self.pendiente()
         self.client.force_login(self.staff)
         r = self.client.get(reverse('mis_avisos'))
-        self.assertContains(r, '1 EMMAC a verificar')
+        self.assertContains(r, '1 certificado a verificar')
         self.assertEqual(self.client.get(reverse('avisos_contador')).json(), {'total': 1})
         r = self.client.get(reverse('emmac_a_verificar'))
         self.assertContains(r, 'class="menu-numero">1<')

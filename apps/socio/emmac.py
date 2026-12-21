@@ -48,24 +48,35 @@ def vencimiento_sugerido(emision, nacimiento=None):
     return emision + timedelta(days=365), Emmac.FUENTE_365
 
 
+def vencimiento_otro(emision):
+    """Los certificados que no son EMMAC valen 1 año desde la emision."""
+    return _cumple_en(emision.year + 1, emision)
+
+
 def emmac_actual(persona):
     """El EMMAC vigente de la persona: el registrado mas recientemente que no fue rechazado.
+    Solo EMMAC (carnet, Kempes, Anexo): los otros certificados sirven para eventos (certificado_para).
     Usa el prefetch de persona.emmacs si esta (ver con_emmac); si no, hace una consulta."""
     if persona is None:
         return None
     cache = getattr(persona, '_prefetched_objects_cache', {})
     if 'emmacs' in cache:
-        regs = [e for e in cache['emmacs'] if e.rechazado_en is None]
+        regs = [e for e in cache['emmacs'] if e.rechazado_en is None and e.tipo == Emmac.TIPO_EMMAC]
         if not regs:
             return None
         return max(regs, key=lambda e: (e.registrado, e.id))
-    return persona.emmacs.filter(rechazado_en__isnull=True).order_by('-registrado', '-id').first()
+    return persona.emmacs.filter(rechazado_en__isnull=True, tipo=Emmac.TIPO_EMMAC).order_by('-registrado', '-id').first()
 
 
-def emmac_vigente_al(persona, fecha):
-    """El EMMAC actual si sigue vigente en esa fecha (por ejemplo, el dia del evento); si no, None."""
-    e = emmac_actual(persona)
-    return e if e and e.vencimiento >= fecha else None
+def certificado_para(persona, fecha, solo_emmac=False):
+    """El certificado no rechazado que sigue vigente en esa fecha (el dia del evento), o None.
+    Primero los verificados; despues, el registrado mas recientemente."""
+    if persona is None:
+        return None
+    qs = persona.emmacs.filter(rechazado_en__isnull=True, vencimiento__gte=fecha)
+    if solo_emmac:
+        qs = qs.filter(tipo=Emmac.TIPO_EMMAC)
+    return qs.order_by('-verificado', '-registrado', '-id').first()
 
 
 def pendientes():
@@ -95,9 +106,9 @@ def _texto(valor):
 @transaction.atomic
 def registrar(persona, vencimiento, *, usuario=None, origen=Emmac.ORIGEN_ASOCIACION,
               fuente=Emmac.FUENTE_MANUAL, fecha_emision=None, numero='', archivo=None,
-              asociado=None, detalle_origen='', motivo='', registrado=None):
+              asociado=None, detalle_origen='', motivo='', registrado=None, tipo=Emmac.TIPO_EMMAC, nombre_tipo=''):
     e = Emmac.objects.create(
-        persona=persona, asociado=asociado, fecha_emision=fecha_emision, vencimiento=vencimiento,
+        tipo=tipo, nombre_tipo='' if tipo == Emmac.TIPO_EMMAC else nombre_tipo[:60], persona=persona, asociado=asociado, fecha_emision=fecha_emision, vencimiento=vencimiento,
         fuente_vencimiento=fuente, numero=numero or '', archivo=archivo, origen=origen,
         detalle_origen=detalle_origen, creado_por=usuario, modificado_por=usuario,
         registrado=registrado or timezone.now())
@@ -108,7 +119,7 @@ def registrar(persona, vencimiento, *, usuario=None, origen=Emmac.ORIGEN_ASOCIAC
 
 
 CAMPOS_EDITABLES = ('vencimiento', 'fuente_vencimiento', 'fecha_emision', 'numero', 'archivo',
-                    'verificado', 'detalle_origen')
+                    'verificado', 'detalle_origen', 'tipo', 'nombre_tipo')
 
 
 @transaction.atomic
@@ -142,11 +153,15 @@ def actualizar(emmac, *, usuario=None, motivo='', **campos):
         emmac.modificado_por = usuario
         emmac.save()
         EmmacCambio.objects.bulk_create(cambios)
+        if {c.campo for c in cambios} & {'verificado', 'vencimiento', 'tipo'}:
+            from apps.requisitos import servicio as requisitos
+            requisitos.certificado_cambiado(emmac, usuario)     # aprueba o reabre las inscripciones que lo usan
     return cambios
 
 
-def verificar(emmac, usuario, motivo='Verificado contra el certificado', vencimiento=None, avisar=True):
-    """Verifica el EMMAC (y corrige el vencimiento si se indica). Le deja un aviso al atleta."""
+def verificar(emmac, usuario, motivo='Verificado contra el certificado', vencimiento=None, avisar=True,
+              tipo=None, nombre_tipo=None):
+    """Verifica el certificado (y corrige el vencimiento o el tipo si se indican). Le deja un aviso al atleta."""
     if emmac.rechazado:                    # el staff cambio de opinion: se deshace el rechazo
         EmmacCambio.objects.create(emmac=emmac, usuario=usuario, campo='rechazo', antes='rechazado',
                                    despues='', motivo='Se deshizo el rechazo')
@@ -155,28 +170,39 @@ def verificar(emmac, usuario, motivo='Verificado contra el certificado', vencimi
     campos = {'verificado': True}
     if vencimiento and vencimiento != emmac.vencimiento:
         campos['vencimiento'] = vencimiento
+    if tipo in dict(Emmac.TIPOS):
+        campos['tipo'] = tipo
+        campos['nombre_tipo'] = '' if tipo == Emmac.TIPO_EMMAC else (
+            emmac.nombre_tipo if nombre_tipo is None else nombre_tipo[:60])
     cambios = actualizar(emmac, usuario=usuario, motivo=motivo, **campos)
     if avisar and emmac.a_verificar and usuario != emmac.persona:
         from apps.avisos import servicio as avisos
         texto = f'Vence el {emmac.vencimiento:%d/%m/%Y}.'
         if 'vencimiento' in campos:
             texto = f'La Asociación corrigió el vencimiento: vence el {emmac.vencimiento:%d/%m/%Y}.'
-        avisos.crear(emmac.persona, avisos.TIPO_EMMAC_VERIFICADO, 'Tu EMMAC fue verificado', texto,
+        avisos.crear(emmac.persona, avisos.TIPO_EMMAC_VERIFICADO, f'Tu {emmac.etiqueta} fue verificado', texto,
                      enlace=reverse('mis_emmac'))
     return cambios
 
 
 @transaction.atomic
-def subir_atleta(persona, archivo, fecha_emision, vencimiento, *, usuario=None, detalle_origen='Desde su cuenta'):
+def subir_atleta(persona, archivo, fecha_emision, vencimiento, *, usuario=None, detalle_origen='Desde su cuenta',
+                 tipo=Emmac.TIPO_EMMAC, nombre_tipo=''):
     """EMMAC que declara el atleta (desde su cuenta o al inscribirse): queda a verificar por el staff.
     La fuente es 'cumple' si coincide con la estimacion; si no, 'declarado' (lo que dice el certificado)."""
-    sugerido, fuente = vencimiento_sugerido(fecha_emision, getattr(persona, 'fechaNacimiento', None))
+    if tipo != Emmac.TIPO_EMMAC:                # el atleta carga la emision; el vencimiento lo calcula el sistema
+        vencimiento = sugerido = vencimiento_otro(fecha_emision)
+        fuente = Emmac.FUENTE_ANIO
+    else:
+        sugerido, fuente = vencimiento_sugerido(fecha_emision, getattr(persona, 'fechaNacimiento', None))
     fuente = fuente if sugerido == vencimiento else Emmac.FUENTE_ATLETA
     e = registrar(persona, vencimiento, usuario=usuario or persona, origen=Emmac.ORIGEN_ATLETA, fuente=fuente,
                   fecha_emision=fecha_emision, archivo=archivo, detalle_origen=detalle_origen[:80],
-                  motivo='Subido por el atleta')
+                  motivo='Subido por el atleta', tipo=tipo, nombre_tipo=nombre_tipo)
     e.a_verificar = True
     e.save(update_fields=['a_verificar'])
+    from apps.requisitos import servicio as requisitos
+    requisitos.certificado_subido(e)             # si una inscripcion esperaba el reemplazo, vuelve a la cola
     return e
 
 
@@ -197,7 +223,10 @@ def rechazar(emmac, usuario, motivo, avisar=True):
     emmac.save()
     EmmacCambio.objects.create(emmac=emmac, usuario=usuario, campo='rechazo', despues='rechazado',
                                motivo=motivo[:200])
-    if avisar:
+    from apps.requisitos import servicio as requisitos
+    # si es el certificado de una inscripcion, el aviso sale de ahi (con el link para subir el reemplazo)
+    ya_avisado = requisitos.certificado_rechazado(emmac, usuario, avisar=avisar)
+    if avisar and not ya_avisado:
         transaction.on_commit(lambda: _avisar_rechazo(emmac))
     return True
 
@@ -208,11 +237,31 @@ def _avisar_rechazo(emmac):
     from django.conf import settings
     persona = emmac.persona
     enlace = reverse('mis_emmac')
-    avisos.crear(persona, avisos.TIPO_EMMAC_RECHAZADO, 'Tu EMMAC fue rechazado',
-                 f'Motivo: {emmac.motivo_rechazo}. Subí uno nuevo desde "Mis certificados médicos".', enlace=enlace)
+    avisos.crear(persona, avisos.TIPO_EMMAC_RECHAZADO, f'Tu {emmac.etiqueta} fue rechazado',
+                 f'Motivo: {emmac.motivo_rechazo}. Subí uno nuevo desde "Certificaciones médicas".', enlace=enlace)
     base = getattr(settings, 'SITIO_URL', 'https://portal.triatloncordoba.org').rstrip('/')
-    enviar_html('Tu EMMAC fue rechazado: subí uno nuevo', 'email/emmac_rechazado.html',
+    enviar_html(f'Tu {emmac.etiqueta} fue rechazado: subí uno nuevo', 'email/emmac_rechazado.html',
                 {'persona': persona, 'emmac': emmac, 'url': base + enlace}, [persona.email])
+
+
+def linea_de_tiempo(emmac):
+    """Historial para el atleta: presentado, verificado, rechazado, modificado (sin nombres del staff)."""
+    salida = []
+    for c in sorted(emmac.cambios.all(), key=lambda c: (c.fecha, c.pk)):
+        if c.campo == 'alta':
+            texto = 'Presentado'
+        elif c.campo == 'verificado':
+            texto = 'Verificado por la Asociación' if c.despues == 'True' else 'Volvió a revisión'
+        elif c.campo == 'rechazo':
+            texto = f'Rechazado: {c.motivo}' if c.despues else 'Se deshizo el rechazo'
+        elif c.campo == 'vencimiento':
+            texto = f'Modificado: el vencimiento pasó del {c.antes} al {c.despues}'
+        elif c.campo == 'tipo':
+            texto = 'Modificado: tipo de certificado'
+        else:
+            continue
+        salida.append({'fecha': c.fecha, 'texto': texto})
+    return salida
 
 
 def desde_asociado(asociado, usuario=None):
@@ -228,7 +277,7 @@ def desde_asociado(asociado, usuario=None):
     if not emision or emision == SIN_EMISION or not asociado.persona_id:
         return None
     persona = asociado.persona
-    if persona.emmacs.filter(fecha_emision=emision).exists():
+    if persona.emmacs.filter(fecha_emision=emision, tipo=Emmac.TIPO_EMMAC).exists():
         return None
     nacimiento = getattr(persona, 'fechaNacimiento', None)
     vence, fuente = vencimiento_sugerido(emision, nacimiento)

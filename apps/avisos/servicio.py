@@ -6,10 +6,14 @@ from apps.avisos.models import Aviso
 
 TIPO_EMMAC_RECHAZADO = 'emmac_rechazado'
 TIPO_EMMAC_VERIFICADO = 'emmac_verificado'
+TIPO_REQUISITO_RECHAZADO = 'requisito_rechazado'
+TIPO_INSCRIPCION_OK = 'inscripcion_ok'
 TIPO_GENERAL = 'general'
 
 ICONOS = {TIPO_EMMAC_RECHAZADO: 'bi-x-circle-fill text-danger',
           TIPO_EMMAC_VERIFICADO: 'bi-check-circle-fill text-success',
+          TIPO_REQUISITO_RECHAZADO: 'bi-x-circle-fill text-danger',
+          TIPO_INSCRIPCION_OK: 'bi-check-circle-fill text-success',
           TIPO_GENERAL: 'bi-info-circle-fill text-primary'}
 
 
@@ -30,13 +34,20 @@ def marcar_leidos(persona, ids=None):
 
 def tareas_staff(usuario):
     """Pendientes del staff que se cuentan en el momento. Cada uno: titulo, cantidad, enlace, icono."""
-    if not getattr(usuario, 'is_staff', False):
+    from apps.requisitos.permisos import tipos_que_aprueba
+    tipos = tipos_que_aprueba(usuario)              # Alejandro: todo; Guada: solo pagos
+    if not tipos:
         return []
-    from apps.socio.emmac import cantidad_pendientes
+    from apps.requisitos.models import Requisito
+    from apps.requisitos.servicio import a_revisar, certificados_sueltos
     tareas = []
-    n = cantidad_pendientes()
+    n = a_revisar(tipos).values('inscripcion').distinct().count()
     if n:
-        tareas.append({'clave': 'emmac', 'titulo': f'{n} EMMAC a verificar' if n > 1 else '1 EMMAC a verificar',
+        tareas.append({'clave': 'inscripciones', 'titulo': f'{n} inscripciones para revisar' if n > 1 else '1 inscripción para revisar',
+                       'cantidad': n, 'enlace': reverse('aprobaciones'), 'icono': 'bi-clipboard-check-fill'})
+    n = certificados_sueltos().count() if Requisito.CERTIFICADO in tipos else 0
+    if n:
+        tareas.append({'clave': 'emmac', 'titulo': f'{n} certificados a verificar' if n > 1 else '1 certificado a verificar',
                        'cantidad': n, 'enlace': reverse('emmac_a_verificar'), 'icono': 'bi-file-earmark-medical-fill'})
     return tareas
 

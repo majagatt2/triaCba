@@ -21,7 +21,9 @@ from django.template.loader import render_to_string
 from django.contrib.auth import authenticate, login
 from django.contrib.auth.decorators import login_required
 import logging
+from django.db import transaction
 from apps.registro.correo import enviar_html
+from apps.requisitos.servicio import asegurar as asegurar_requisitos
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +97,7 @@ def guardar_emmac_inscripcion(persona, nuevo, form):
     datos = getattr(form, 'cleaned_data', {}) or {}
     if datos.get('emmac_file') and datos.get('emmac_emision') and datos.get('emmac_vencimiento'):
         return srv_emmac.subir_atleta(persona, nuevo.emmac_file.name, datos['emmac_emision'], datos['emmac_vencimiento'],
+                                      tipo=datos['emmac_tipo'], nombre_tipo=datos.get('emmac_nombre_tipo') or '',
                                       detalle_origen=f'Inscripción: {nuevo.eventoRelacionado}')
     vigente = getattr(form, 'emmac_vigente', None)
     if vigente and vigente.archivo:
@@ -154,6 +157,7 @@ class InscripcionEventoList(ListView):
         # Antes traia TODAS las inscripciones y filtraba en el template (miles de consultas).
         return (Inscripcion.objects.filter(persona=self.request.user)
                 .select_related('persona', 'eventoRelacionado__tipo')
+                .prefetch_related('requisitos')
                 .order_by('-eventoRelacionado__fechaEvento', '-id'))
 
     def form_valid(self, form):
@@ -190,11 +194,13 @@ class InscripcionEventoCreate(LoginRequiredMixin, SuccessMessageMixin,CreateView
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
-        from apps.socio.emmac import emmac_vigente_al
+        from apps.socio.emmac import certificado_para
         evento = Eventos.objects.filter(id=self.kwargs.get('pk')).first()
         fecha = evento.fechaEvento if evento else hoy_cordoba()
-        kwargs['fecha_evento'] = fecha
-        kwargs['emmac_vigente'] = emmac_vigente_al(self.request.user, max(fecha, hoy_cordoba()))
+        kwargs['evento'] = evento
+        kwargs['emmac_vigente'] = certificado_para(
+            self.request.user, max(fecha, hoy_cordoba()),
+            solo_emmac=bool(evento and evento.pide_certificado == Eventos.CERTIFICADO_EMMAC))
         return kwargs
 
     def get_form(self, form_class=None):
@@ -246,8 +252,10 @@ class InscripcionEventoCreate(LoginRequiredMixin, SuccessMessageMixin,CreateView
             return self.form_invalid(form)
 
         nuevo = form.save(commit=False)
-        nuevo.save()
-        guardar_emmac_inscripcion(persona, nuevo, form)
+        with transaction.atomic():
+            nuevo.save()
+            guardar_emmac_inscripcion(persona, nuevo, form)
+            asegurar_requisitos(nuevo)
 
         self.request.session['email_inscripcion_ok'] = enviar_emails_inscripcion(persona, nuevo)
         self.object = nuevo
@@ -276,7 +284,7 @@ class InscripcionPublicoEventoCreate(SuccessMessageMixin, CreateView):
             context['form'] = self.form_class()
         if 'form2' not in context:
             evento = Eventos.objects.filter(id=filtro).first()
-            context['form2'] = self.second_form(fecha_evento=evento.fechaEvento if evento else None)
+            context['form2'] = self.second_form(evento=evento)
         context['evento_id'] = filtro
         context['emmac_cumple_desde'] = EMMAC_CUMPLE_DESDE.isoformat()
 
@@ -288,7 +296,7 @@ class InscripcionPublicoEventoCreate(SuccessMessageMixin, CreateView):
         form = PersonaForm(request.POST, request.FILES)
         filtro = self.kwargs.get('pk', None)
         evento = Eventos.objects.filter(id=filtro).first()
-        form2 = InscripcionForm(request.POST, request.FILES, fecha_evento=evento.fechaEvento if evento else None)
+        form2 = InscripcionForm(request.POST, request.FILES, evento=evento)
         validos = form.is_valid() and form2.is_valid()
         edad = edad_al(form.cleaned_data.get('fechaNacimiento') if hasattr(form, 'cleaned_data') else None,
                        evento.fechaEvento if evento else None)
@@ -310,8 +318,6 @@ class InscripcionPublicoEventoCreate(SuccessMessageMixin, CreateView):
             cuil = persona.cuil
             dni = cuil[2:-1]
             persona.dni = dni
-            persona.save()
-            nuevo.persona = persona
             if nuevo.montoAbonado == None:
                 nuevo.montoAbonado = 0
 
@@ -321,8 +327,12 @@ class InscripcionPublicoEventoCreate(SuccessMessageMixin, CreateView):
                 eventos.append(e)
             nuevo.eventoRelacionado = eventos[0]
 
-            nuevo.save()
-            guardar_emmac_inscripcion(persona, nuevo, form2)
+            with transaction.atomic():       # la cuenta, la inscripcion y sus requisitos: todo o nada
+                persona.save()
+                nuevo.persona = persona
+                nuevo.save()
+                guardar_emmac_inscripcion(persona, nuevo, form2)
+                asegurar_requisitos(nuevo)
 
             email_ok = enviar_emails_inscripcion(persona, nuevo, password=raw_password)
 

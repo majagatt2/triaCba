@@ -2,9 +2,9 @@
 
 
 {% block content %}
-{% load static %}
+{% load aprobaciones_tags %}{% load static %}
 {%  if user.is_authenticated %}
-{% if request.user.is_staff or request.user.groups.all.0.name == 'Inscripciones' %}
+{% if request.user.is_staff or request.user|en_grupo:"Inscripciones" %}
 
 {% for evento in eventos %}
     <h3><b>{{cant_inscriptos_total}}</b> Inscriptos para el evento:<br> <h3 style="color:blue">{{evento}}</h3> </h3>

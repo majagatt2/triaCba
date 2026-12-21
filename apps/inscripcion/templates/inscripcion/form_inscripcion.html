@@ -112,22 +112,25 @@
                     <div>{{form.obra_social}}</div>
                 </div>
                 <br>
+                {% if eventos.0.pide_certificado != 'no' %}
                 <div class="row-item">
                     {% if emmac_vigente %}
                     <div class="emmac-ok" id="emmac-ok">
                         <i class="bi bi-check-circle-fill"></i>
-                        <div><b>Tu EMMAC ya está cargado:</b> vence el {{ emmac_vigente.vencimiento|date:"d/m/Y" }}{% if emmac_vigente.verificado %} (verificado por la Asociación){% endif %}. No hace falta subirlo de nuevo.
-                        <br><a href="#" onclick="document.getElementById('emmac-nuevo').hidden=false; this.parentNode.removeChild(this); return false;">Subir otro EMMAC igual</a></div>
+                        <div><b>Tu {{ emmac_vigente.etiqueta }} ya está cargado:</b> vence el {{ emmac_vigente.vencimiento|date:"d/m/Y" }}{% if emmac_vigente.verificado %} (verificado por la Asociación){% endif %}. No hace falta subirlo de nuevo.
+                        <br><a href="#" onclick="document.getElementById('emmac-nuevo').hidden=false; this.parentNode.removeChild(this); return false;">Subir otro igual</a></div>
                     </div>
                     {% endif %}
-                    <div id="emmac-nuevo"{% if emmac_vigente and not form.emmac_file.errors and not form.emmac_emision.errors and not form.emmac_vencimiento.errors %} hidden{% endif %}>
-                    {% include "socio/_emmac_campos.html" with archivo=form.emmac_file emision=form.emmac_emision vencimiento=form.emmac_vencimiento %}
+                    <div id="emmac-nuevo"{% if emmac_vigente and not form.emmac_file.errors and not form.emmac_emision.errors and not form.emmac_vencimiento.errors and not form.emmac_tipo.errors %} hidden{% endif %}>
+                    {% include "socio/_emmac_campos.html" with archivo=form.emmac_file tipo=form.emmac_tipo nombre=form.emmac_nombre_tipo emision=form.emmac_emision vencimiento=form.emmac_vencimiento %}
                     </div>
                 </div>
                 <br>
+                {% endif %}
 
             </div>
             </div>
+            {% if eventos.0.pide_pago %}
             <div class="form-control container panel-paso panel-pago">
                <h4 class="paso">El pago</h4>
                <div class="row-item">
@@ -230,6 +233,7 @@
                         <div>{{form.comprobPago}}</div>
                 </div>
             </div>
+            {% endif %}
             <div class="panel-paso panel-extra">
                 <div class="row-item">
                     <label> {{form.comentario.label}}</label>

@@ -28,6 +28,13 @@ class EventoAdmin(admin.ModelAdmin):
                      'tipo', 'nombreEvento', 'lugar', 'estado')
     list_filter = ('año',  'temporada', 'tipo', 'lugar', 'estado')
 
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if change and {'pide_certificado', 'pide_pago', 'pide_autorizacion_menor', 'deslinde_en_papel',
+                       'fechaEvento'} & set(form.changed_data):
+            from apps.requisitos.servicio import evento_cambiado
+            evento_cambiado(obj, request.user)       # ajusta las inscripciones que todavia no estan aprobadas
+
 
 class EventoCostoForm(forms.ModelForm):
     class Meta:
@@ -110,6 +117,18 @@ class InscripcionAdmin(admin.ModelAdmin):
     ordering = ('-creado', '-id')
     readonly_fields = ('creado',)
 
+    def get_readonly_fields(self, request, obj=None):
+        # las inscripciones viejas (sin requisitos) se siguen corrigiendo a mano
+        if obj is None or obj.requisitos.exists():
+            return self.readonly_fields + ('control_pago', 'confirm_pago')
+        return self.readonly_fields
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if not change and obj.eventoRelacionado and not obj.eventoRelacionado.ya_paso:
+            from apps.requisitos.servicio import asegurar
+            asegurar(obj, request.user)
+
     @admin.display(description='Inscripto el', ordering='creado')
     def inscripto_el(self, obj):
         from django.utils import timezone
@@ -148,7 +167,8 @@ class InscripcionAdmin(admin.ModelAdmin):
     list_filter = ('eventoRelacionado','distancia', 'categoria','grupo', 'confirm_pago','acreditacion', 'montoAbonado')
     search_fields = ('persona__last_name', 'persona__first_name', 'persona__cuil', 'persona__dni', 'persona__email')
     list_select_related = ('persona', 'eventoRelacionado__tipo')
-    list_editable = ['categoria','control_pago','confirm_pago','acreditacion','numero','numero_chip',]
+    # CP y Aprobado los calculan los requisitos (Administracion > Aprobaciones): aca solo se ven
+    list_editable = ['categoria','acreditacion','numero','numero_chip',]
     list_per_page = 20
 
 

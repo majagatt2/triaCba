@@ -1,25 +1,19 @@
 """
 EMMAC desde el portal (18/12/2026):
-- /asociado/emmac/              "Mis certificados medicos (EMMAC)": historial del atleta y "Subir EMMAC nuevo".
-- /asociado/emmac/a-verificar/  "EMMAC a verificar" para el staff: verificar, corregir el vencimiento o
+- /asociado/emmac/              "Certificaciones medicas": historial del atleta y "Subir certificado".
+- /asociado/emmac/a-verificar/  certificados a verificar (solo Alejandro, grupo Aprobador): verificar, corregir el vencimiento o
                                 rechazar con motivo (el atleta ve el motivo y le llega un email).
 """
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from apps.socio import emmac as srv
+from apps.requisitos.permisos import hora_de_cordoba, solo_aprobador_general, tipos_que_aprueba
 from apps.socio.forms import EmmacAtletaForm
 from apps.socio.models import Emmac
-
-
-def _es_staff(u):
-    return u.is_authenticated and u.is_staff
-
-
-solo_staff = user_passes_test(_es_staff)
 
 
 def datos_js(persona):
@@ -29,6 +23,7 @@ def datos_js(persona):
             'emmac_cumple_desde': srv.EMMAC_CUMPLE_DESDE.isoformat()}
 
 
+@hora_de_cordoba
 @login_required
 def mis_emmac(request):
     persona = request.user
@@ -36,19 +31,24 @@ def mis_emmac(request):
         form = EmmacAtletaForm(request.POST, request.FILES)
         if form.is_valid():
             d = form.cleaned_data
-            srv.subir_atleta(persona, d['archivo'], d['emision'], d['vencimiento'])
-            messages.success(request, 'Listo: subiste tu EMMAC. La Asociación lo va a verificar.')
+            srv.subir_atleta(persona, d['archivo'], d['emision'], d['vencimiento'], tipo=d['tipo'],
+                             nombre_tipo=d['nombre_tipo'])
+            messages.success(request, 'Listo: subiste tu certificado. La Asociación lo va a verificar.')
             return redirect('mis_emmac')
     else:
         form = EmmacAtletaForm()
-    actual = srv.emmac_actual(persona)
-    otros = [e for e in persona.emmacs.select_related('verificado_por').order_by('-registrado', '-id')
+    # arriba, el EMMAC; si no tiene, el ultimo certificado de otro tipo
+    actual = srv.emmac_actual(persona) or persona.emmacs.filter(rechazado_en__isnull=True).order_by('-registrado', '-id').first()
+    otros = [e for e in persona.emmacs.prefetch_related('cambios').order_by('-registrado', '-id')
              if not actual or e.pk != actual.pk]
     rechazado = next((e for e in otros if e.rechazado and (not actual or e.registrado > actual.registrado)), None)
     abrir = request.method == 'POST' or request.GET.get('subir') == '1' or not actual \
         or actual.vigencia != 'vigente' or rechazado is not None
     contexto = {'actual': actual, 'otros': otros, 'rechazado': rechazado, 'form': form, 'abrir_form': abrir,
                 **datos_js(persona)}
+    for e in [actual, *otros]:
+        if e:
+            e.linea = srv.linea_de_tiempo(e)
     return render(request, 'socio/mis_emmac.html', contexto)
 
 
@@ -59,13 +59,17 @@ def _volver(request, defecto='emmac_a_verificar'):
     return redirect(defecto)
 
 
+@hora_de_cordoba
 @login_required
-@solo_staff
+@solo_aprobador_general
 def a_verificar(request):
+    from apps.requisitos.views import _pestanias
     pend = list(srv.pendientes())
     revisados = (Emmac.objects.filter(a_verificar=True).exclude(verificado=False, rechazado_en__isnull=True)
                  .select_related('persona', 'verificado_por', 'rechazado_por').order_by('-modificado_en')[:20])
-    return render(request, 'socio/emmac_a_verificar.html', {'pendientes': pend, 'revisados': revisados})
+    return render(request, 'socio/emmac_a_verificar.html', {
+        'pendientes': pend, 'revisados': revisados, 'tipos_certificado': Emmac.TIPOS,
+        **_pestanias('certificados', tipos_que_aprueba(request.user))})
 
 
 def _aviso(request, nivel, texto):
@@ -79,7 +83,7 @@ def _aviso(request, nivel, texto):
 
 
 @login_required
-@solo_staff
+@solo_aprobador_general
 @require_POST
 def revisar(request, pk):
     e = get_object_or_404(Emmac.objects.select_related('persona'), pk=pk)
@@ -95,14 +99,15 @@ def revisar(request, pk):
             except ValueError:
                 _aviso(request, 'error', 'La fecha de vencimiento no es válida.')
                 return _volver(request)
-        srv.verificar(e, request.user, vencimiento=nuevo,
+        srv.verificar(e, request.user, vencimiento=nuevo, tipo=request.POST.get('tipo'),
+                      nombre_tipo=request.POST.get('nombre_tipo'),
                       motivo='Verificado contra el certificado' + (' (vencimiento corregido)' if nuevo and nuevo != e.vencimiento else ''))
-        _aviso(request, 'ok', f'EMMAC de {nombre} verificado.')
+        _aviso(request, 'ok', f'{e.etiqueta} de {nombre} verificado.')
     elif accion == 'rechazar':
         motivo = (request.POST.get('motivo') or '').strip()
         if not motivo:
             _aviso(request, 'error', 'Para rechazar hace falta escribir el motivo (lo ve el atleta).')
             return _volver(request)
         srv.rechazar(e, request.user, motivo)
-        _aviso(request, 'ok', f'EMMAC de {nombre} rechazado. Se le avisó en su cuenta y por email.')
+        _aviso(request, 'ok', f'{e.etiqueta} de {nombre} rechazado. Se le avisó en su cuenta y por email.')
     return _volver(request)

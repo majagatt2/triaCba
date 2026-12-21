@@ -139,6 +139,22 @@ class Eventos(models.Model):
     publicar = models.BooleanField(default=False)
     seguro = models.BooleanField(default=False)
     time_control = models.BooleanField(("Andres"),default=False)
+    # Requisitos que pide este evento (20/12/2026, ver apps/requisitos). Cada uno se aprueba por separado y la
+    # inscripcion queda aprobada sola cuando estan todos.
+    CERTIFICADO_CUALQUIERA, CERTIFICADO_EMMAC, CERTIFICADO_NO = 'cualquiera', 'emmac', 'no'
+    pide_certificado = models.CharField(
+        'Certificado médico', max_length=10, default=CERTIFICADO_CUALQUIERA,
+        choices=[(CERTIFICADO_CUALQUIERA, 'Cualquier certificado médico vigente'), (CERTIFICADO_EMMAC, 'Solo EMMAC'),
+                 (CERTIFICADO_NO, 'No se pide')],
+        help_text='Tiene que estar vigente el día del evento.')
+    pide_pago = models.BooleanField(
+        'Pide pago', default=True, help_text='Destildar si el evento es gratuito: no se pide comprobante.')
+    pide_autorizacion_menor = models.BooleanField(
+        'Controlar autorización de menores', default=True,
+        help_text='Solo para los atletas que son menores de 18 años el día del evento.')
+    deslinde_en_papel = models.BooleanField(
+        'Deslinde en papel', default=False,
+        help_text='Normalmente se declara al inscribirse y queda aprobado solo. Tildar si se entrega firmado en papel.')
 
     class Meta:
         verbose_name = 'EVENTO'

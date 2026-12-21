@@ -1,7 +1,7 @@
 {% comment %}
   Menu lateral de Administracion (base/index2). Mismo estilo que el del atleta: grupos con color.
 {% endcomment %}
-{% load tesoreria_tags %}
+{% load tesoreria_tags aprobaciones_tags %}
 {% load static %}
 <aside id="sidebar" class="sidebar menu-vivo menu-secciones">
   <div class="menu-saludo">
@@ -21,7 +21,7 @@
   <ul class="sidebar-nav" id="sidebar-nav">
   {% if user.is_authenticated %}
 
-    {% if request.user.is_staff and request.user.groups.all.0.name == 'Admin' %}
+    {% if request.user.is_staff and request.user|en_grupo:"Admin" %}
     <li class="nav-heading">Gestión</li>
     <li class="nav-item m-azul"><a class="nav-link collapsed" href="{% url 'resumen' %}"><i class="bi bi-bar-chart-fill"></i><span>Estadísticas</span></a></li>
     <li class="nav-item m-azul"><a class="nav-link collapsed" href="{% url 'desk_email' %}"><i class="bi bi-envelope-paper-fill"></i><span>Emails</span></a></li>
@@ -29,7 +29,7 @@
     <li class="nav-heading">Personas y socios</li>
     <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'lista_personas' %}"><i class="bi bi-people-fill"></i><span>Personas</span></a></li>
     <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'lista_asociados' %}"><i class="bi bi-person-badge-fill"></i><span>Asociados</span></a></li>
-    <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'emmac_a_verificar' %}"><i class="bi bi-file-earmark-medical-fill"></i><span>EMMAC a verificar</span>{% if emmac_a_verificar %}<span class="menu-numero">{{ emmac_a_verificar }}</span>{% endif %}</a></li>
+    {% if request.user|aprueba_algo %}<li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'aprobaciones' %}"><i class="bi bi-clipboard-check-fill"></i><span>Aprobaciones</span>{% if a_aprobar %}<span class="menu-numero">{{ a_aprobar }}</span>{% endif %}</a></li>{% endif %}
     <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'asociados_a_vencer' %}"><i class="bi bi-hourglass-split"></i><span>Asociados a vencer</span></a></li>
     <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'lista_asociados_asamblea' %}"><i class="bi bi-people"></i><span>Asociados asamblea +18</span></a></li>
     <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'lista_entrenadores' %}"><i class="bi bi-stopwatch-fill"></i><span>Entrenadores</span></a></li>
@@ -56,9 +56,9 @@
     <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'lista_asociados_publico' %}"><i class="bi bi-globe2"></i><span>Personas Asociadas Activas</span></a></li>
     {% endif %}
 
-    {% if request.user.is_staff and request.user.groups.all.0.name != 'Admin' %}
+    {% if request.user|aprueba_algo and not request.user|en_grupo:"Admin" %}
     <li class="nav-heading">Revisión</li>
-    <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'emmac_a_verificar' %}"><i class="bi bi-file-earmark-medical-fill"></i><span>EMMAC a verificar</span>{% if emmac_a_verificar %}<span class="menu-numero">{{ emmac_a_verificar }}</span>{% endif %}</a></li>
+    <li class="nav-item m-verde"><a class="nav-link collapsed" href="{% url 'aprobaciones' %}"><i class="bi bi-clipboard-check-fill"></i><span>Aprobaciones</span>{% if a_aprobar %}<span class="menu-numero">{{ a_aprobar }}</span>{% endif %}</a></li>
     {% endif %}
 
     {% if request.user|puede_tesoreria %}
@@ -75,7 +75,7 @@
     <li class="nav-item m-celeste"><a class="nav-link collapsed" href="{% url 'estad_escuela' %}"><i class="bi bi-pie-chart-fill"></i><span>Escuela Estadísticas</span></a></li>
     {% endif %}
 
-    {% if request.user.groups.all.0.name == 'Inscripciones' %}
+    {% if request.user|en_grupo:"Inscripciones" %}
     <li class="nav-heading">Eventos</li>
     <li class="nav-item m-naranja"><a class="nav-link collapsed" href="{% url 'lista_eventos' %}"><i class="bi bi-flag-fill"></i><span>Eventos</span></a></li>
     {% endif %}

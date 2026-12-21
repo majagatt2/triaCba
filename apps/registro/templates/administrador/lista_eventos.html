@@ -2,9 +2,9 @@
 
 
 {% block content %}
-{% load static %}
+{% load aprobaciones_tags %}{% load static %}
 {%  if user.is_authenticated %}
-{% if request.user.is_staff or request.user.groups.all.0.name == 'Inscripciones' %}
+{% if request.user.is_staff or request.user|en_grupo:"Inscripciones" %}
 
     <h3>Listado de Eventos</h3>
     <p class="text-muted" style="margin-top:-6px">Primero los próximos (el más cercano arriba), después los que ya pasaron. Tocá el número de pendientes para ver solo esos inscriptos.</p>

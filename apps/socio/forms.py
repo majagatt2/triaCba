@@ -163,7 +163,7 @@ def validar_archivo_emmac(archivo):
         raise forms.ValidationError(f'El tamaño máximo es de {LIMITE_MB} MB y el archivo pesa {tam / 1024 / 1024:.1f} MB.'.replace('.', ',', 1))
 
 
-def validar_fechas_emmac(emision, vencimiento, hoy):
+def validar_fechas_emmac(emision, vencimiento, hoy, vencido_ok=False):
     """Errores por campo (dict) de las fechas que declara el atleta."""
     errores = {}
     if emision and emision > hoy:
@@ -173,9 +173,47 @@ def validar_fechas_emmac(emision, vencimiento, hoy):
             errores['vencimiento'] = 'El vencimiento tiene que ser posterior a la emisión.'
         elif vencimiento > emision + _td(days=400):
             errores['vencimiento'] = 'El EMMAC vale como máximo un año: revisá el vencimiento.'
-    if vencimiento and vencimiento < hoy and 'vencimiento' not in errores:
+    if vencimiento and vencimiento < hoy and not vencido_ok and 'vencimiento' not in errores:
         errores['vencimiento'] = 'Este certificado ya está vencido: hace falta uno vigente.'
     return errores
+
+
+def validar_certificado(datos, hoy, fecha_evento=None, solo_emmac=False, vencido_ok=False):
+    """Errores por campo de un certificado (tipo, emision, vencimiento). Si no es EMMAC, completa el
+    vencimiento en `datos`: 1 año desde la emision (no lo carga el atleta)."""
+    from apps.socio.emmac import vencimiento_otro
+    emmac = datos.get('tipo') != Emmac.TIPO_OTRO
+    emision = datos.get('emision')
+    if not emmac:
+        datos['vencimiento'] = vencimiento_otro(emision) if emision else None
+    vence = datos.get('vencimiento')
+    errores = {}
+    if solo_emmac and not emmac:
+        errores['tipo'] = 'Para este evento hace falta el EMMAC.'
+    if not emision:
+        errores['emision'] = 'Cargá la fecha de emisión que figura en el certificado.'
+    if emmac and not vence:
+        errores['vencimiento'] = 'Cargá el vencimiento que figura en el certificado.'
+    for campo, error in validar_fechas_emmac(emision, vence, hoy, vencido_ok).items():
+        errores.setdefault(campo, error)
+    if vence and fecha_evento and vence < fecha_evento and 'vencimiento' not in errores:
+        errores['vencimiento'] = (f'Este {"EMMAC" if emmac else "certificado"} vence antes del evento '
+                                  f'({fecha_evento:%d/%m/%Y}): hace falta uno vigente ese día.')
+    if not emmac and 'vencimiento' in errores:       # ese campo no se ve: el error va en la emision
+        errores.setdefault('emision', errores.pop('vencimiento') + ' Vale 1 año desde la emisión.')
+        errores.pop('vencimiento', None)
+    return errores
+
+
+def campo_tipo(**attrs):
+    return forms.ChoiceField(label='¿Qué certificado es?', choices=Emmac.TIPOS, required=False,
+                             widget=forms.Select(attrs={'class': 'form-select', 'data-emmac': 'tipo', **attrs}))
+
+
+def campo_nombre_tipo():
+    return forms.CharField(label='¿Cuál? (opcional)', max_length=60, required=False,
+                           widget=forms.TextInput(attrs={'class': 'form-control', 'data-emmac': 'nombre',
+                                                         'placeholder': 'Ej: médico particular, oficial de otra provincia'}))
 
 
 class _Fecha(forms.DateInput):
@@ -186,17 +224,25 @@ class _Fecha(forms.DateInput):
 
 
 class EmmacAtletaForm(forms.Form):
-    archivo = forms.FileField(label='Foto o PDF del certificado (EMMAC)',
+    archivo = forms.FileField(label='Foto o PDF del certificado',
                               widget=forms.FileInput(attrs={'class': 'form-control', 'accept': EMMAC_ACCEPT}),
                               validators=[validar_archivo_emmac])
+    tipo = campo_tipo()
+    nombre_tipo = campo_nombre_tipo()
     emision = forms.DateField(label='Fecha de emisión', widget=_Fecha(**{'data-emmac': 'emision'}))
-    vencimiento = forms.DateField(label='Vencimiento (el que figura en el certificado)',
+    vencimiento = forms.DateField(label='Vencimiento (el que figura en el certificado)', required=False,
                                   widget=_Fecha(**{'data-emmac': 'vencimiento'}),
                                   help_text='Te lo proponemos con tu cumpleaños: corregilo con lo que dice el certificado.')
+
+    def __init__(self, *args, fecha_evento=None, solo_emmac=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fecha_evento, self.solo_emmac = fecha_evento, solo_emmac
 
     def clean(self):
         datos = super().clean()
         from apps.socio.situacion import hoy_cordoba
-        for campo, error in validar_fechas_emmac(datos.get('emision'), datos.get('vencimiento'), hoy_cordoba()).items():
-            self.add_error(campo, error)
+        datos['tipo'] = datos.get('tipo') or Emmac.TIPO_EMMAC
+        for campo, error in validar_certificado(datos, hoy_cordoba(), self.fecha_evento, self.solo_emmac).items():
+            if campo not in self.errors:
+                self.add_error(campo, error)
         return datos

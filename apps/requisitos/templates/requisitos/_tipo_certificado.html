@@ -1,0 +1,7 @@
+{# Selector EMMAC / otro con nombre libre. Espera: tipos_certificado, elegido, nombre. #}
+<select name="tipo" class="form-select form-select-sm" style="max-width:220px" aria-label="Tipo de certificado" data-emmac="tipo"
+        onchange="this.nextElementSibling.hidden = this.value === 'emmac'">
+  {% for clave, texto in tipos_certificado %}<option value="{{ clave }}"{% if clave == elegido %} selected{% endif %}>{{ texto }}</option>{% endfor %}
+</select>
+<input type="text" name="nombre_tipo" value="{{ nombre|default:'' }}" maxlength="60" class="form-control form-control-sm" style="max-width:220px"
+       placeholder="¿Cuál? (opcional)" aria-label="Qué certificado es"{% if elegido != 'otro' %} hidden{% endif %}>

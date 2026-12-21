@@ -1,8 +1,19 @@
 {% comment %}
-  Campos para subir un EMMAC (foto o PDF, emision y vencimiento). Los usan "Mis certificados" y los
-  formularios de inscripcion. Espera: archivo, emision, vencimiento (campos de formulario).
+  Campos para subir un certificado medico: tipo (EMMAC u otro), foto o PDF, emision y vencimiento.
+  Los usan "Certificaciones medicas", las inscripciones y el reenvio. Espera los campos del formulario:
+  archivo, tipo, nombre, emision, vencimiento. emmac_vence.js muestra "¿Cual?" y oculta el vencimiento
+  cuando no es EMMAC (vale 1 año desde la emision: lo calcula el servidor).
 {% endcomment %}
 <div class="emmac-caja" data-emmac-caja data-nacimiento="{{ emmac_nacimiento|default:'' }}" data-cumple-desde="{{ emmac_cumple_desde|default:'2026-06-01' }}">
+  <div class="emmac-campo">
+    <label for="{{ tipo.id_for_label }}">{{ tipo.label }}</label>
+    <div class="error-campo">{{ tipo.errors }}</div>
+    {{ tipo }}
+  </div>
+  <div class="emmac-campo" data-emmac="caja-nombre">
+    <label for="{{ nombre.id_for_label }}">{{ nombre.label }}</label>
+    {{ nombre }}
+  </div>
   <div class="emmac-campo">
     <label for="{{ archivo.id_for_label }}">{{ archivo.label }}{% if archivo.field.required %} *{% endif %}</label>
     <div class="error-campo">{{ archivo.errors }}</div>
@@ -14,11 +25,12 @@
       <div class="error-campo">{{ emision.errors }}</div>
       {{ emision }}
     </div>
-    <div class="emmac-campo">
-      <label for="{{ vencimiento.id_for_label }}">{{ vencimiento.label }}{% if vencimiento.field.required %} *{% endif %}</label>
+    <div class="emmac-campo" data-emmac="caja-vencimiento">
+      <label for="{{ vencimiento.id_for_label }}">{{ vencimiento.label }}{% if emision.field.required %} *{% endif %}</label>
       <div class="error-campo">{{ vencimiento.errors }}</div>
       {{ vencimiento }}
-      <small class="emmac-nota" data-emmac="nota" hidden><i class="bi bi-info-circle"></i> Te lo propusimos con tu cumpleaños. Revisá que coincida con el certificado (está en el QR o en el texto).</small>
+      <small class="emmac-nota" data-emmac="nota" hidden><i class="bi bi-info-circle"></i> Es una fecha estimada con tu cumpleaños. Corregila con la que figura en el certificado ("Vigencia").</small>
     </div>
+    <div class="emmac-campo" data-emmac="vence-otro" hidden><small class="emmac-nota">Vale 1 año desde la emisión<span data-emmac="fecha-otro"></span>.</small></div>
   </div>
 </div>

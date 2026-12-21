@@ -199,9 +199,9 @@
                                         <div>{{form2.obra_social}}</div>
                                 </div>
                                 <br>
-                                <div class="row-item"> {#Archivo Emmac: queda en el historial del atleta#}
-                                    {% include "socio/_emmac_campos.html" with archivo=form2.emmac_file emision=form2.emmac_emision vencimiento=form2.emmac_vencimiento %}
-                                </div>
+                                {% if eventos.0.pide_certificado != 'no' %}<div class="row-item"> {#Archivo Emmac: queda en el historial del atleta#}
+                                    {% include "socio/_emmac_campos.html" with archivo=form2.emmac_file tipo=form2.emmac_tipo nombre=form2.emmac_nombre_tipo emision=form2.emmac_emision vencimiento=form2.emmac_vencimiento %}
+                                </div>{% endif %}
                                 <br><br>
 
 
@@ -212,6 +212,7 @@
                     </div>
                     <br>
                         <div class=" col-md-4  p-2 justify-content-center">
+                            {% if eventos.0.pide_pago %}
                             <div class="form-control container panel-paso panel-pago">   <!--Forma de pago-->
                                 <h4 class="paso">El pago</h4>
                                 <hr>
@@ -314,6 +315,7 @@
                                         <div>{{form2.comprobPago}}</div>
                                 </div>
                             </div>
+                            {% endif %}
 
 
 

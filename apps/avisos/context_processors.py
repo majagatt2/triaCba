@@ -11,10 +11,7 @@ def campanita(request):
         from apps.avisos.servicio import resumen
         return resumen(usuario)
 
-    def emmac_pendientes():
-        if not usuario.is_staff:
-            return 0
-        from apps.socio.emmac import cantidad_pendientes
-        return cantidad_pendientes()
-
-    return {'campanita': SimpleLazyObject(calcular), 'emmac_a_verificar': SimpleLazyObject(emmac_pendientes)}
+    resumen_lazy = SimpleLazyObject(calcular)
+    # el numerito rojo del menu "Aprobaciones" sale de las mismas tareas que ya cuenta la campanita
+    a_aprobar = SimpleLazyObject(lambda: sum(t['cantidad'] for t in resumen_lazy['tareas']))
+    return {'campanita': resumen_lazy, 'a_aprobar': a_aprobar}

@@ -1,0 +1,42 @@
+{% load static estaticos %}<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Enviar el reemplazo · Triatlón Córdoba</title>
+<link href="{% static 'registro/img/favicon2.png' %}" rel="icon">
+<link href="{% static 'registro/assets/vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet">
+<link href="{% static 'registro/assets/vendor/bootstrap-icons/bootstrap-icons.css' %}" rel="stylesheet">
+<style>
+  body { background:#F3F5F8; color:#1B2430; }
+  .hoja { max-width:560px; margin:0 auto; padding:16px; }
+  .marca { background:#fff; border-bottom:4px solid #D62828; padding:12px 16px; text-align:center; } .marca img { height:44px; }
+  .tarjeta { background:#fff; border:1px solid #E1E7EE; border-radius:12px; padding:20px; margin-top:16px; }
+  h1 { font-size:1.35rem; color:#0E2A47; font-weight:700; } label { font-weight:600; color:#0E2A47; }
+  .motivo { background:#FDE8E9; color:#8F1D24; border-radius:8px; padding:10px 12px; margin:14px 0; }
+  .campo, .emmac-campo { margin-bottom:14px; } .errorlist { color:#B8242D; font-size:.9rem; padding-left:18px; margin:2px 0; }
+  .emmac-nota { color:#7A4F00; display:block; } [hidden] { display:none !important; }
+</style></head><body>
+<div class="marca"><img src="{% static 'registro/logo_triatloncba.png' %}" alt="Triatlón Córdoba"></div>
+<main class="hoja"><div class="tarjeta">
+{% if invalido %}
+  <h1>Este link no es válido</h1><p>Abrí el botón del último email que te mandamos, o ingresá a tu cuenta y entrá en Mis inscripciones.</p><a class="btn btn-primary" href="{% url 'mis_inscripciones' %}">Ingresar a mi cuenta</a>
+{% elif abierto %}
+  <h1>{{ r.get_tipo_display }}: enviá el reemplazo</h1>
+  <p class="mb-0">{{ persona.first_name|title }}, es para tu inscripción a <b>{{ evento.nombreEvento }}</b> ({{ evento.fechaEvento|date:"d/m/Y" }}).</p>
+  <div class="motivo"><b>Qué hay que corregir:</b> {{ r.motivo }}</div>
+  <form method="post" enctype="multipart/form-data" onsubmit="var b=this.querySelector('button[type=submit]'); b.disabled=true; b.textContent='Enviando…'">
+    {% csrf_token %}
+    {% if r.tipo == 'certificado' %}
+      {% include "socio/_emmac_campos.html" with archivo=form.archivo tipo=form.tipo nombre=form.nombre_tipo emision=form.emision vencimiento=form.vencimiento %}
+    {% else %}{% for c in form %}<div class="campo"><label for="{{ c.id_for_label }}">{{ c.label }}{% if c.field.required %} *{% endif %}</label>{{ c.errors }}{{ c }}</div>{% endfor %}{% endif %}
+    <button type="submit" class="btn btn-danger w-100">Enviar</button>
+  </form>
+{% elif r.estado == 'reenviado' or r.estado == 'pendiente' %}
+  <h1><i class="bi bi-check-circle-fill text-success"></i> Ya lo recibimos</h1><p class="mb-0">Lo vamos a revisar. Si hay que corregir algo más, te avisamos por email. No hace falta que lo mandes de nuevo.</p>
+{% elif r.estado == 'rechazado' %}
+  <h1>El evento ya pasó</h1><p class="mb-0">Este link ya no recibe archivos.</p>
+{% else %}
+  <h1><i class="bi bi-check-circle-fill text-success"></i> Ya está aprobado</h1><p class="mb-0">No hace falta que mandes nada más.</p>
+{% endif %}
+</div></main>
+{% if r.tipo == 'certificado' %}<script src="{% static 'socio/js/emmac_vence.js' %}?v={% version_estaticos %}"></script>{% endif %}
+</body></html>

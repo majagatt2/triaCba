@@ -1,5 +1,7 @@
 {% extends "base/index3.html" %}
 {% block content %}
+{% load aprobaciones_tags %}
+<style>.insc-req{font-size:.82rem;color:#5B6776;margin-top:4px;white-space:normal}.insc-req.aprobado i{color:#2E9E5B}.insc-req.rechazado{color:#B8242D}</style>
 <div class="historico">
   <div class="historico-cabecera">
     <div>
@@ -28,7 +30,11 @@
           <td data-titulo="Estado">
             {% if c.acreditacion %}<span class="estado-tag estado-acreditado">Acreditado{% if c.numero %} · Nº {{ c.numero }}{% endif %}</span>
             {% elif c.confirm_pago %}<span class="estado-tag estado-aprobado">Aprobada</span>
-            {% else %}<span class="estado-tag estado-pendiente">Pendiente de aprobación</span>{% endif %}
+            {% else %}<span class="estado-tag estado-pendiente">Pendiente de aprobación</span>
+            {% for r in c.requisitos.all %}{% if r.estado != 'no_corresponde' and r.tipo != 'deslinde' or r.estado == 'rechazado' %}
+            <div class="insc-req {{ r.estado }}">{% if r.estado == 'aprobado' %}<i class="bi bi-check-circle-fill"></i>{% elif r.estado == 'rechazado' %}<i class="bi bi-x-circle-fill"></i>{% else %}<i class="bi bi-clock"></i>{% endif %}
+              {{ r.get_tipo_display }}: {{ r.get_estado_display|lower }}{% if r.estado == 'rechazado' %}<br>{{ r.motivo }}{% if not c.eventoRelacionado.ya_paso %}<br><a href="{{ r|url_reenvio }}" class="btn btn-sm btn-danger mt-1">Enviar el reemplazo</a>{% endif %}{% endif %}</div>
+            {% endif %}{% endfor %}{% endif %}
           </td>
           <td data-titulo="Modalidad"><div>{{ c.modalidad }}<small class="d-block text-muted">{{ c.distancia }}{% if c.nombreEquipoPosta %} · Equipo {{ c.nombreEquipoPosta }}{% endif %}</small></div></td>
           <td data-titulo="Categoría">{{ c.categoria }}</td>

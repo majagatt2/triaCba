@@ -1,0 +1,17 @@
+{% extends "base/index2.html" %}
+{% block content %}
+{% include "requisitos/_pestanias.html" %}
+<p class="ap-sub">Rechazados que el atleta todavía no corrigió. El portal le recuerda por email a los 3 días y, cuando faltan 3 días o menos para el evento, todos los días.</p>
+{% if filas %}
+<div class="ap-caja p-0" style="overflow-x:auto"><table class="table align-middle mb-0">
+  <thead><tr><th>Atleta</th><th>Evento</th><th>Requisito</th><th>Motivo</th><th>Hace</th><th>Último recordatorio</th><th>Teléfono</th></tr></thead>
+  <tbody>{% for f in filas %}{% with i=f.r.inscripcion %}
+  <tr>
+    <td><a href="{% url 'aprobaciones_ficha' i.pk %}"><b>{{ i.persona.last_name|title }}, {{ i.persona.first_name|title }}</b></a></td>
+    <td>{{ i.eventoRelacionado.nombreEvento }}<div class="ap-sub">{{ i.eventoRelacionado.fechaEvento|date:"d/m/Y" }}</div></td>
+    <td>{{ f.r.get_tipo_display }}</td><td>{{ f.r.motivo }}</td>
+    <td>{% if f.dias == 0 %}hoy{% else %}{{ f.dias }} día{{ f.dias|pluralize }}{% endif %}</td>
+    <td>{{ f.r.recordatorio_en|date:"d/m/Y"|default:"—" }}</td><td>{{ i.persona.telefono }}</td>
+  </tr>{% endwith %}{% endfor %}</tbody></table></div>
+{% else %}<div class="ap-vacio"><i class="bi bi-check-circle-fill"></i> No hay nadie con algo rechazado sin corregir.</div>{% endif %}
+{% endblock %}

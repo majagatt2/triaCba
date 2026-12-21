@@ -59,12 +59,22 @@ def ficha(inscripcion):
     alertas = []
     pago_ok = inscripcion.confirm_pago
     if not pago_ok:
-        alertas.append('Inscripción NO aprobada (falta revisar pago, certificado y datos).')
+        falta = [f'{r.get_tipo_display()}: {r.get_estado_display().lower()}' + (f' ({r.motivo})' if r.motivo else '')
+                 for r in inscripcion.requisitos.exclude(estado__in=['aprobado', 'no_corresponde'])]
+        alertas.append('Inscripción NO aprobada. ' + ('Falta: ' + ' · '.join(falta) + '.' if falta
+                                                      else 'Falta revisar pago, certificado y datos.'))
     # EMMAC (18/12/2026): manda el historial de la persona (lo que subio en su cuenta o en la inscripcion).
     # Si no tiene uno vigente el dia del evento, vale el archivo de la inscripcion salvo que se haya rechazado.
-    from apps.socio.emmac import emmac_actual
-    emmac = emmac_actual(p)
-    fecha = inscripcion.eventoRelacionado.fechaEvento
+    # Para los eventos sirve cualquier certificado, salvo que el evento pida solo EMMAC (20/12/2026).
+    from apps.socio.emmac import certificado_para
+    evento = inscripcion.eventoRelacionado
+    fecha = evento.fechaEvento
+    pide_certificado = evento.pide_certificado != Eventos.CERTIFICADO_NO
+    solo_emmac = evento.pide_certificado == Eventos.CERTIFICADO_EMMAC
+    emmac = certificado_para(p, fecha, solo_emmac)
+    if emmac is None:                       # ninguno vigente ese dia: el ultimo, para decir cuando vencio
+        anteriores = p.emmacs.filter(rechazado_en__isnull=True)
+        emmac = (anteriores.filter(tipo='emmac') if solo_emmac else anteriores).order_by('-registrado', '-id').first()
     emmac_ok = bool(emmac and emmac.vencimiento >= fecha)
     archivo_insc = _archivo_cargado(inscripcion.emmac_file, 'emmac_file')
     if archivo_insc:
@@ -77,16 +87,18 @@ def ficha(inscripcion):
         certificado_url = inscripcion.emmac_file.url
     else:
         certificado_url = ''
-    if not certificado_ok:
+    if not pide_certificado:
+        certificado_ok = True
+    elif not certificado_ok:
         if emmac and not emmac_ok:
-            alertas.append(f'El EMMAC venció el {emmac.vencimiento:%d/%m/%Y}: tiene que subir uno nuevo.')
+            alertas.append(f'El {emmac.etiqueta} venció el {emmac.vencimiento:%d/%m/%Y}: tiene que subir uno nuevo.')
         else:
             alertas.append('Falta certificado médico / EMMAC.')
     elif emmac_ok and emmac.pendiente:
-        alertas.append('EMMAC declarado por el atleta, todavía sin verificar.')
+        alertas.append(f'{emmac.etiqueta} declarado por el atleta, todavía sin verificar.')
     ultimo_rechazo = p.emmacs.filter(rechazado_en__isnull=False).order_by('-rechazado_en').first()
-    if ultimo_rechazo and (not emmac or ultimo_rechazo.registrado > emmac.registrado):
-        alertas.append(f'EMMAC rechazado: {ultimo_rechazo.motivo_rechazo}')
+    if pide_certificado and ultimo_rechazo and (not emmac or ultimo_rechazo.registrado > emmac.registrado):
+        alertas.append(f'{ultimo_rechazo.etiqueta} rechazado: {ultimo_rechazo.motivo_rechazo}')
     menor = edad < 18
     if menor and not (inscripcion.responsable_tutor and inscripcion.telefono_responsable):
         alertas.append('Es menor y faltan datos del responsable.')
@@ -98,6 +110,7 @@ def ficha(inscripcion):
         'edad': edad,
         'menor': menor,
         'pago_ok': pago_ok,
+        'pide_certificado': pide_certificado,
         'certificado_ok': certificado_ok,
         'certificado_url': certificado_url,
         'emmac': emmac if emmac_ok else None,
@@ -241,13 +254,17 @@ def acreditacion_evento(request, pk):
             _avisar(request, 'ok', f'✔ {nombre} acreditado/a' + (f' con el Nº {numero}.' if numero else '.'))
             return redirect(_url_volver(url_evento, request.POST, insc.pk))
         if accion == 'aprobar':
-            # solo administradores: aprobar la inscripcion ahi mismo (pago + certificado + revision general) (mismo efecto que tildar CP y Aprobado en el Admin)
-            if not request.user.is_staff:
-                _avisar(request, 'error', 'Solo un administrador puede aprobar inscripciones.')
+            # solo Alejandro (grupo Aprobador): aprueba juntos todos los requisitos que falten
+            from apps.requisitos.permisos import aprueba_todo
+            from apps.requisitos.servicio import ErrorRequisito, aprobar_todo
+            if not aprueba_todo(request.user):
+                _avisar(request, 'error', 'No tenés permiso para aprobar inscripciones.')
                 return redirect(volver)
-            insc.control_pago = True
-            insc.confirm_pago = True
-            insc.save(update_fields=['control_pago', 'confirm_pago'])
+            try:
+                aprobar_todo(insc, request.user)
+            except ErrorRequisito as e:
+                _avisar(request, 'error', f'No se aprobó. {e}')
+                return redirect(volver)
             _avisar(request, 'ok', f'Inscripción de {nombre} aprobada. Ya se puede acreditar.')
             return redirect(volver)
         if accion == 'deshacer':

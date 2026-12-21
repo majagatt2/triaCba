@@ -1,0 +1,108 @@
+{% extends "base/index2.html" %}
+{% block content %}
+{% include "requisitos/_pestanias.html" %}
+<div class="ap-caja">
+  <div class="d-flex justify-content-between flex-wrap gap-2">
+    <div>
+      <h3 style="color:#0E2A47;font-weight:700;margin:0">{{ p.last_name|title }}, {{ p.first_name|title }}</h3>
+      <div class="ap-sub">DNI {{ p.dni }}{% if dni_url %} (<a href="{{ dni_url }}" target="_blank" rel="noopener">ver foto</a>){% endif %} · {{ i.get_edad }} años el día del evento · {{ p.ciudad }} · Tel. {{ p.telefono }} · {{ p.email }}</div>
+      <div class="mt-1"><b>{{ i.eventoRelacionado.nombreEvento }}</b> · {{ i.eventoRelacionado.fechaEvento|date:"d/m/Y" }} · {{ i.modalidad }} · {{ i.distancia }} · {{ i.categoria }}</div>
+      {% if i.comentario %}<div class="ap-sub">Comentario del atleta: {{ i.comentario }}</div>{% endif %}
+    </div>
+    <div class="text-end">
+      {% if i.confirm_pago %}<span class="ap-chip aprobado"><i class="bi bi-check-lg"></i> Inscripción aprobada</span>{% endif %}
+      <div class="mt-2 d-flex gap-2 justify-content-end">
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'aprobaciones' %}{% if query %}?{{ query }}{% endif %}">Volver a la lista</a>
+        {% if siguiente %}<a class="btn btn-sm btn-outline-primary" href="{% url 'aprobaciones_ficha' siguiente.pk %}{% if query %}?{{ query }}{% endif %}">Siguiente <i class="bi bi-arrow-right"></i></a>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% for b in bloques %}{% with r=b.r %}
+{% if r.a_revisar or r.estado == 'rechazado' %}
+<section class="ap-caja" id="r{{ r.pk }}">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2"><h4>{{ r.get_tipo_display }}</h4><span class="ap-chip {{ r.estado }}">{{ r.get_estado_display }}</span></div>
+  <div class="ap-dos">
+    <div>
+      {% if r.tipo == 'menor' and not b.archivo %}<div class="ap-visor"><span class="ap-sub p-4">Controlá los datos del adulto responsable. No se pidió un archivo.</span></div>
+      {% else %}{% include "requisitos/_visor.html" with archivo=b.archivo %}{% endif %}
+      {% if b.anterior %}<div><a class="ap-sub" href="{{ b.anterior.archivo_anterior_url }}" target="_blank" rel="noopener"><i class="bi bi-clock-history"></i> Ver lo que había mandado antes</a></div>{% endif %}
+    </div>
+    <div>
+      {% if r.estado == 'rechazado' %}<div class="ap-alerta">Rechazado el {{ r.revisado_en|date:"d/m/Y" }}: {{ r.motivo }}. Estamos esperando el reemplazo.</div>{% endif %}
+
+      {% if r.tipo == 'certificado' %}
+        {% if r.emmac %}
+        <div class="ap-dato"><span>Presentado</span><b>{{ r.emmac.registrado|date:"d/m/Y" }}</b></div>
+        <div class="ap-dato"><span>Emisión declarada</span><b>{{ r.emmac.fecha_emision|date:"d/m/Y"|default:"—" }}</b></div>
+        <div class="ap-dato"><span>Origen del vencimiento</span><b>{{ r.emmac.fuente_corta }}</b></div>
+        {% else %}<div class="ap-alerta">Este certificado todavía no está en el historial del atleta. Cargá el vencimiento que figura y, al aprobarlo, queda registrado.</div>{% endif %}
+        {% if solo_emmac %}<div class="ap-alerta">Este evento acepta solo EMMAC.</div>{% endif %}
+      {% elif r.tipo == 'pago' %}
+        <div class="ap-dato"><span>Forma de pago</span><b>{{ b.pago.costo.formaPago|default:"—" }}</b></div>
+        <div class="ap-dato"><span>Precio del evento{% if b.pago.costo %} ({{ b.pago.costo.get_asociado_display|lower }}){% endif %}</span><b>$ {{ b.pago.precio|floatformat:"-3g" }}</b></div>
+        <div class="ap-dato"><span>Informó que pagó</span><b>$ {{ i.montoAbonado|floatformat:"-3g" }}</b></div>
+        <div class="ap-dato"><span>Fecha de pago</span><b>{{ i.fechaPago|date:"d/m/Y" }}</b></div>
+        <div class="ap-dato"><span>Asociado hoy</span><b>{{ b.pago.socio|yesno:"Sí,No" }}</b></div>
+        {% if i.grupo %}<div class="ap-dato"><span>Código de descuento</span><b>{{ i.grupo }}</b></div>{% endif %}
+        {% for a in b.pago.alertas %}<div class="ap-alerta">{{ a }}</div>{% endfor %}
+      {% elif r.tipo == 'menor' %}
+        <div class="ap-dato"><span>Responsable</span><b>{{ i.responsable_tutor|default:"—" }}</b></div>
+        <div class="ap-dato"><span>Relación</span><b>{% if i.relacion_legal == '2' %}Madre{% elif i.relacion_legal == '3' %}Padre{% else %}{{ i.relacion|default:"—" }}{% endif %}</b></div>
+        <div class="ap-dato"><span>DNI</span><b>{{ i.dni_responsable|default:"—" }}</b></div>
+        <div class="ap-dato"><span>Teléfono</span><b>{{ i.telefono_responsable|default:"—" }}</b></div>
+      {% endif %}
+
+      <form method="post" action="{% url 'requisito_revisar' r.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="visto" value="{{ b.visto }}">
+        {% if request.GET.evento %}<input type="hidden" name="evento" value="{{ request.GET.evento }}">{% endif %}
+        {% if request.GET.reenviados %}<input type="hidden" name="reenviados" value="{{ request.GET.reenviados }}">{% endif %}
+        {% if r.tipo == 'certificado' %}
+        <div class="ap-campo"><label>Tipo</label><div class="d-flex gap-2 flex-wrap">{% include "requisitos/_tipo_certificado.html" with elegido=r.emmac.tipo|default:'emmac' nombre=r.emmac.nombre_tipo %}</div></div>
+        <div class="ap-campo"><label for="v{{ r.pk }}">Vencimiento</label>
+          <input type="date" id="v{{ r.pk }}" name="vencimiento" value="{{ r.emmac.vencimiento|date:'Y-m-d' }}" class="form-control" style="max-width:200px">
+          <small class="ap-sub">Corregilo si no coincide con el certificado. El evento es el {{ i.eventoRelacionado.fechaEvento|date:"d/m/Y" }}.</small></div>
+        {% endif %}
+        <div class="d-flex gap-2 mt-3">
+          <button class="btn btn-success" name="accion" value="aprobar"><i class="bi bi-check-lg"></i> Aprobar</button>
+          {% if r.a_revisar %}<button type="button" class="btn btn-outline-danger" onclick="var c=document.getElementById('x{{ r.pk }}'); c.hidden=!c.hidden; if(!c.hidden) c.querySelector('textarea').focus()"><i class="bi bi-x-lg"></i> Rechazar…</button>{% endif %}
+        </div>
+        {% if r.a_revisar %}
+        <div id="x{{ r.pk }}" hidden class="ap-campo">
+          <label for="m{{ r.pk }}">Motivo (lo lee el atleta en el email)</label>
+          <div class="d-flex gap-1 flex-wrap mb-2">{% for m in b.motivos %}<button type="button" class="btn btn-sm btn-light border" onclick="var t=document.getElementById('m{{ r.pk }}'); t.value='{{ m|escapejs }}'; t.focus()">{{ m }}</button>{% endfor %}</div>
+          <textarea id="m{{ r.pk }}" name="motivo" rows="2" maxlength="{% if r.tipo == 'certificado' %}200{% else %}300{% endif %}" class="form-control"></textarea>
+          {% if r.tipo == 'certificado' and r.emmac %}
+          <label class="mt-2" style="font-weight:400"><input type="checkbox" name="solo_este_evento" value="1"> El certificado es válido, pero no alcanza para este evento (vence antes o no es EMMAC). Queda en su historial y se le pide otro.</label>
+          {% endif %}
+          <button class="btn btn-danger mt-2" name="accion" value="rechazar">Rechazar y avisarle</button>
+        </div>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+  {% include "requisitos/_historial.html" with cambios=b.cambios %}
+</section>
+{% else %}
+<section class="ap-caja">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h4>{{ r.get_tipo_display }}</h4>
+    <div>{% if b.archivo %}<a class="ap-sub me-2" href="{{ b.archivo.url }}" target="_blank" rel="noopener">ver archivo</a>{% endif %}<span class="ap-chip aprobado"><i class="bi bi-check-lg"></i> Aprobado{% if r.automatico %} por el sistema{% elif r.revisado_por %} por {{ r.revisado_por.first_name|default:r.revisado_por.username }}{% endif %}</span></div>
+  </div>
+  {% if r.tipo != 'deslinde' %}
+  <details class="mt-2"><summary class="ap-sub">Deshacer: rechazarlo</summary>
+    <form method="post" action="{% url 'requisito_revisar' r.pk %}" class="d-flex gap-2 mt-2 flex-wrap">
+      {% csrf_token %}<input type="hidden" name="visto" value="{{ b.visto }}"><input type="hidden" name="accion" value="rechazar">
+      <input type="text" name="motivo" required maxlength="200" class="form-control" style="flex:1;min-width:220px" placeholder="Motivo (lo lee el atleta)" aria-label="Motivo">
+      <button class="btn btn-outline-danger">Rechazar y avisarle</button>
+    </form></details>
+  {% endif %}
+  {% include "requisitos/_historial.html" with cambios=b.cambios %}
+</section>
+{% endif %}
+{% endwith %}{% empty %}
+<div class="ap-caja">Esta inscripción no tiene requisitos para mostrar.</div>
+{% endfor %}
+{% endblock %}

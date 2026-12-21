@@ -1,0 +1,2 @@
+<details class="mt-2"><summary class="ap-sub">Historial</summary>
+<ul class="ap-sub mb-0">{% for c in cambios %}<li>{{ c.fecha|date:"d/m/Y H:i" }} · {{ c.get_estado_display }}{% if c.usuario %} por {{ c.usuario.first_name|default:c.usuario.username }}{% endif %}{% if c.detalle %} · {{ c.detalle }}{% endif %}{% if c.archivo_anterior %} · <a href="{{ c.archivo_anterior_url }}" target="_blank" rel="noopener">archivo anterior</a>{% endif %}</li>{% endfor %}</ul></details>

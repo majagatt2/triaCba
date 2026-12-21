@@ -1,0 +1,7 @@
+{# Muestra un archivo (foto o PDF). Espera: archivo = {url, pdf} o None. #}
+<div class="ap-visor">
+  {% if not archivo %}<span class="ap-sub p-4">No hay archivo cargado.</span>
+  {% elif archivo.pdf %}<iframe src="{{ archivo.url }}" title="Archivo presentado"></iframe>
+  {% else %}<a href="{{ archivo.url }}" target="_blank" rel="noopener" style="width:100%"><img src="{{ archivo.url }}" alt="Archivo presentado"></a>{% endif %}
+</div>
+{% if archivo %}<a class="ap-sub" href="{{ archivo.url }}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Abrir en grande</a>{% endif %}

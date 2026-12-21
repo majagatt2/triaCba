@@ -1,10 +1,10 @@
 {% extends "email/base_email.html" %}
-{% block asunto %}Tu EMMAC fue rechazado{% endblock %}
+{% block asunto %}Tu {{ emmac.etiqueta }} fue rechazado{% endblock %}
 {% block contenido %}
 <p>Hola {{ persona.first_name|title }}:</p>
-<p>La Asociación revisó el certificado médico (EMMAC) que subiste y <b>no lo pudo aceptar</b>.</p>
+<p>La Asociación revisó el certificado médico que subiste y <b>no lo pudo aceptar</b>.</p>
 <p><b>Motivo:</b> {{ emmac.motivo_rechazo }}</p>
-<p>Subí uno nuevo desde tu cuenta, en <b>Mis certificados médicos (EMMAC)</b>.</p>
+<p>Subí uno nuevo desde tu cuenta, en <b>Certificaciones médicas</b>.</p>
 {% endblock %}
 {% block boton_url %}{{ url }}{% endblock %}
-{% block boton_texto %}Subir EMMAC nuevo{% endblock %}
+{% block boton_texto %}Subir otro certificado{% endblock %}

@@ -151,9 +151,18 @@ class AcreditacionTests(TestCase):
         admin = Persona.objects.filter(is_staff=True).first() or self.voluntario
         admin.is_staff = True
         admin.save()
-        self.client.force_login(admin)
+        self.client.force_login(admin)              # ser staff no alcanza: hace falta el grupo Aprobador
+        r = self.client.get(self.url(), {'id': self.insc_otro.pk})
+        self.assertNotContains(r, 'value="aprobar"')
+        admin.groups.add(Group.objects.get_or_create(name='Aprobador')[0])
         r = self.client.get(self.url(), {'id': self.insc_otro.pk})
         self.assertContains(r, 'value="aprobar"')
+        # sin certificado no se aprueba nada
+        self.client.post(self.url(), {'inscripcion': self.insc_otro.pk, 'accion': 'aprobar'})
+        self.insc_otro.refresh_from_db()
+        self.assertFalse(self.insc_otro.confirm_pago or self.insc_otro.control_pago)
+        from apps.socio.emmac import registrar
+        registrar(self.otro, self.evento.fechaEvento + timedelta(days=30))
         self.client.post(self.url(), {'inscripcion': self.insc_otro.pk, 'accion': 'aprobar'})
         self.insc_otro.refresh_from_db()
         self.assertTrue(self.insc_otro.confirm_pago and self.insc_otro.control_pago)
