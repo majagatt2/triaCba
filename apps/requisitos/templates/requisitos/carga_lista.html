@@ -22,6 +22,6 @@
   <tbody>{% for f in filas %}<tr>
     <td><a href="{% url 'carga_inicial_ficha' f.id %}{{ q_grupo }}"><b>{{ f.p.last_name|title }}, {{ f.p.first_name|title }}</b></a></td><td>{{ f.p.dni }}</td>
     <td class="ap-sub">{% for i in f.inscripciones %}{{ i.eventoRelacionado.nombreEvento }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
-    <td>{% if f.estado == 'listo' %}<span class="ap-chip aprobado">{{ f.verificado.etiqueta }}, vence {{ f.verificado.vencimiento|date:"d/m/Y" }}</span>{% elif f.estado == 'pendiente' %}<span class="ap-chip pendiente">Pendiente</span>{% else %}<span class="ap-chip">Sin archivo</span>{% endif %}</td>
+    <td>{% if f.estado == 'listo' %}<span class="ap-chip aprobado">{{ f.verificado.etiqueta }}, vence {{ f.verificado.vencimiento|date:"d/m/Y" }}</span>{% if not f.verificado.verificado_por_id %} <span class="ap-chip">Verificado por el sistema</span>{% endif %}{% elif f.estado == 'pendiente' %}<span class="ap-chip pendiente">Pendiente</span>{% else %}<span class="ap-chip">Sin archivo</span>{% endif %}</td>
   </tr>{% empty %}<tr><td colspan="4">No hay atletas en esta lista.</td></tr>{% endfor %}</tbody></table></div>
 {% endblock %}

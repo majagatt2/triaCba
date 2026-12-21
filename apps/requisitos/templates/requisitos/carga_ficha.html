@@ -10,7 +10,7 @@
       <a class="btn btn-sm btn-outline-secondary" href="{% url 'carga_inicial' %}{{ q_grupo }}">Volver a la lista</a>
       {% if siguiente %}<a class="btn btn-sm btn-outline-primary" href="{% url 'carga_inicial_ficha' siguiente.id %}{{ q_grupo }}">Saltear <i class="bi bi-arrow-right"></i></a>{% endif %}</div>
   </div>
-  {% if f.verificado %}<div class="ap-alerta" style="background:#E3F4EA;color:#1E7044">Ya tiene verificado: {{ f.verificado.etiqueta_larga }}, vence el {{ f.verificado.vencimiento|date:"d/m/Y" }}.</div>{% endif %}
+  {% if f.verificado %}<div class="ap-alerta" style="background:#E3F4EA;color:#1E7044">Ya tiene verificado: {{ f.verificado.etiqueta_larga }}, vence el {{ f.verificado.vencimiento|date:"d/m/Y" }}{% if f.verificado.verificado_por_id %}{% else %} (lo verificó el sistema, leyendo el certificado){% endif %}.</div>{% endif %}
   <div class="ap-dos">
     <div>{% include "requisitos/_visor.html" %}
       {% if f.archivos|length > 1 %}<div class="ap-sub mt-2">Presentó {{ f.archivos|length }} archivos: {% for a in f.archivos %}<a href="?{% if grupo %}grupo=proximos&amp;{% endif %}archivo={{ a.pk }}"{% if a.pk == insc.pk %} style="font-weight:700"{% endif %}>{{ a.eventoRelacionado.nombreEvento }} ({{ a.eventoRelacionado.fechaEvento|date:"d/m" }})</a>{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}

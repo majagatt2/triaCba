@@ -65,7 +65,7 @@
     <td>{{ e.etiqueta_larga }}</td>
     <td>{{ e.vencimiento|date:"d/m/Y" }}</td>
     <td>{% if e.rechazado %}<span class="text-danger fw-bold">Rechazado</span>: {{ e.motivo_rechazo }}{% else %}<span class="text-success fw-bold">Verificado</span>{% endif %}</td>
-    <td>{% if e.rechazado %}{{ e.rechazado_por.first_name|default:e.rechazado_por.username }}{% else %}{{ e.verificado_por.first_name|default:e.verificado_por.username }}{% endif %}</td>
+    <td>{% if e.rechazado %}{{ e.rechazado_por.first_name|default:e.rechazado_por.username }}{% elif e.verificado_por %}{{ e.verificado_por.first_name|default:e.verificado_por.username }}{% else %}Sistema{% endif %}</td>
     <td>{% if e.rechazado %}{{ e.rechazado_en|date:"d/m H:i" }}{% else %}{{ e.verificado_en|date:"d/m H:i" }}{% endif %}</td>
     <td>{% if e.archivo %}<a href="{{ e.archivo.url }}" target="_blank" rel="noopener">ver</a>{% endif %}</td>
   </tr>
