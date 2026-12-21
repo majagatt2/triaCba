@@ -329,6 +329,50 @@ class ReglasTests(Base):
         self.assertFalse(Inscripcion.objects.filter(pk=i.pk).exists())
 
 
+class AprobadasAntesTests(Base):
+    """Las aprobadas antes del escritorio siguen aprobadas, pero su certificado se verifica igual."""
+
+    def test_con_certificado_en_el_historial(self):
+        e = srv_emmac.registrar(self.atleta, dias(200))
+        i = self.inscribir(certificado=False, confirm_pago=True, control_pago=True)
+        i.requisitos.all().delete()
+        call_command('crear_requisitos', '--aplicar', verbosity=0)
+        self.client.force_login(self.ale)
+        self.assertContains(self.client.get(reverse('emmac_a_verificar')), self.atleta.last_name.title())
+        srv_emmac.verificar(e, self.ale)
+        i.refresh_from_db()
+        self.assertTrue(i.confirm_pago)
+
+    def test_sin_fechas_cargadas(self):
+        i = self.inscribir(certificado=False, confirm_pago=True, control_pago=True, emmac_file='media/eventos/x.png')
+        self.client.force_login(self.ale)
+        self.assertContains(self.client.get(reverse('emmac_a_verificar')), 'sin fechas cargadas')
+        url = reverse('carga_inicial_ficha', args=[i.pk]) + '?grupo=proximos'
+        self.assertContains(self.client.get(url), 'Verificar')
+        datos = {'tipo': 'emmac', 'emision': dias(-50).isoformat()}
+        self.client.post(url, {**datos, 'vencimiento': dias(100).isoformat()})
+        self.assertEqual(self.req(i, 'certificado').emmac, self.atleta.emmacs.get())
+        i.refresh_from_db()
+        self.assertTrue(i.confirm_pago)
+        # si al mirarlo resulta que vence antes del evento, vuelve a revision
+        self.client.post(url, {**datos, 'vencimiento': dias(5).isoformat()})
+        i.refresh_from_db()
+        self.assertFalse(i.confirm_pago)
+        self.assertEqual(self.estados(i)['certificado'], 'pendiente')
+
+
+class SoloUnTipoTests(Base):
+    def test_un_dia_solo_certificados(self):
+        a, b = self.inscribir(), self.inscribir(self.persona('b', 'Bea'))
+        self.client.force_login(self.ale)
+        self.assertContains(self.client.get(reverse('aprobaciones') + '?ver=certificado'), '?ver=certificado"')
+        r = self.client.get(reverse('aprobaciones_ficha', args=[a.pk]) + '?ver=certificado')
+        self.assertNotContains(r, 'Informó que pagó')
+        r = self.revisar(self.req(a, 'certificado'), 'aprobar', ver='certificado')
+        self.assertRedirects(r, reverse('aprobaciones_ficha', args=[b.pk]) + '?ver=certificado', fetch_redirect_response=False)
+        self.assertEqual(self.estados(a)['pago'], 'pendiente')
+
+
 class RecordatorioTests(Base):
     def en(self, dia, hora=12):
         d = dias(dia)

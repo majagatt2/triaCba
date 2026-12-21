@@ -19,6 +19,9 @@
 </div>
 <p class="ver-sub">Los subieron los atletas desde su cuenta o al inscribirse. Mirá el certificado y verificalo (corregí el tipo o el vencimiento si no coinciden) o rechazalo con el motivo: el atleta lo ve en su cuenta, le llega un email y sube otro.</p>
 
+{% if sin_registrar %}
+<div class="ap-alerta"><b>{{ sin_registrar }}</b> {% if sin_registrar == 1 %}inscripción aprobada tiene{% else %}inscripciones aprobadas tienen{% endif %} un certificado sin fechas cargadas. <a href="{% url 'carga_inicial' %}?grupo=proximos">Revisar uno por uno</a></div>
+{% endif %}
 {% for e in pendientes %}
 <div class="ver-fila" id="e{{ e.pk }}">
   <div>

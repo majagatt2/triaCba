@@ -14,6 +14,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.shortcuts import redirect, render
+from django.urls import reverse
 
 from apps.inscripcion.models import Eventos, Inscripcion, hoy_cordoba
 from apps.requisitos.permisos import hora_de_cordoba, solo_aprobador_general, tipos_que_aprueba
@@ -30,6 +31,18 @@ CUANTOS_EVENTOS = 3
 def ultimos_eventos():
     return list(Eventos.objects.filter(fechaEvento__lte=hoy_cordoba(), inscripcion__isnull=False)
                 .distinct().order_by('-fechaEvento', '-pk')[:CUANTOS_EVENTOS])
+
+
+def proximos_eventos():
+    return list(Eventos.objects.filter(fechaEvento__gt=hoy_cordoba(), inscripcion__isnull=False)
+                .distinct().order_by('fechaEvento', 'pk'))
+
+
+def _grupo(datos):
+    """('proximos', eventos) o ('', los tres ultimos)."""
+    if datos.get('grupo') == 'proximos':
+        return 'proximos', proximos_eventos()
+    return '', ultimos_eventos()
 
 
 def atletas(eventos):
@@ -64,11 +77,12 @@ def _siguiente(filas, pk):
 @login_required
 @solo_aprobador_general
 def lista(request):
-    eventos = ultimos_eventos()
+    grupo, eventos = _grupo(request.GET)
     filas = atletas(eventos)
     cuenta = {c: sum(1 for f in filas if f['estado'] == c) for c in ('pendiente', 'listo', 'sin_archivo')}
     ver = request.GET.get('ver') if request.GET.get('ver') in cuenta else ''
     return render(request, 'requisitos/carga_lista.html', {
+        'grupo': grupo, 'q_grupo': '?grupo=proximos' if grupo else '',
         'eventos': eventos, 'filas': [f for f in filas if not ver or f['estado'] == ver], 'ver': ver, 'cuenta': cuenta,
         'total': len(filas), 'primero': next((f for f in filas if f['estado'] == 'pendiente'), None),
         **_pestanias('carga', tipos_que_aprueba(request.user))})
@@ -101,7 +115,9 @@ def _guardar(insc, usuario, tipo, nombre, emision, vence):
 @login_required
 @solo_aprobador_general
 def ficha(request, pk):
-    filas = atletas(ultimos_eventos())
+    grupo, eventos = _grupo(request.GET)
+    q_grupo = '?grupo=proximos' if grupo else ''
+    filas = atletas(eventos)
     fila = next((f for f in filas if f['id'] == pk), None)
     if fila is None:
         return redirect('carga_inicial')
@@ -121,11 +137,11 @@ def ficha(request, pk):
         if not errores:
             _guardar(insc, request.user, datos['tipo'], datos['nombre_tipo'], datos['emision'], datos['vencimiento'])
             if siguiente:
-                return redirect('carga_inicial_ficha', pk=siguiente['id'])
+                return redirect(reverse('carga_inicial_ficha', args=[siguiente['id']]) + q_grupo)
             messages.success(request, 'Listo: no quedan certificados pendientes en estos eventos.')
-            return redirect('carga_inicial')
+            return redirect(reverse('carga_inicial') + q_grupo)
     return render(request, 'requisitos/carga_ficha.html', {
-        'f': fila, 'p': fila['p'], 'insc': insc, 'archivo': _vista_archivo(insc.emmac_file) if insc else None,
+        'grupo': grupo, 'q_grupo': q_grupo, 'f': fila, 'p': fila['p'], 'insc': insc, 'archivo': _vista_archivo(insc.emmac_file) if insc else None,
         'datos': datos, 'errores': errores, 'siguiente': siguiente, 'tipos_certificado': Emmac.TIPOS,
         'pendientes': sum(1 for x in filas if x['estado'] == 'pendiente'),
         **datos_js(fila['p']), **_pestanias('carga', tipos_que_aprueba(request.user))})

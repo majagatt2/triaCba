@@ -6,6 +6,7 @@
   .ap-num { background:#fff; border:1px solid #E1E7EE; border-radius:12px; padding:12px 14px; color:inherit; display:block; }
   .ap-num strong { display:block; font-size:1.7rem; line-height:1.1; color:#0E2A47; font-variant-numeric:tabular-nums; }
   .ap-num.principal { background:#0E2A47; } .ap-num.principal strong, .ap-num.principal .ap-sub { color:#fff; }
+  .ap-num.elegido { border:2px solid #D62828; }
   .ap-eventos { display:flex; gap:8px 22px; flex-wrap:wrap; }
   .ap-fila { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr) auto; gap:12px; align-items:center; padding:12px 16px; border-bottom:1px solid #EEF2F6; color:inherit; }
   .ap-fila:last-child { border-bottom:0; } .ap-fila:hover { background:#F5F8FB; }
@@ -15,7 +16,7 @@
 
 <div class="ap-resumen">
   <div class="ap-num principal"><strong>{{ est.inscripciones }}</strong><span class="ap-sub">{% if est.inscripciones == 1 %}inscripción{% else %}inscripciones{% endif %} para revisar</span></div>
-  {% for t in est.por_tipo %}<div class="ap-num"><strong>{{ t.cantidad }}</strong><span class="ap-sub">{{ t.nombre }}</span></div>{% endfor %}
+  {% for t in est.por_tipo %}<a class="ap-num{% if ver == t.clave %} elegido{% endif %}" href="?ver={{ t.clave }}"><strong>{{ t.cantidad }}</strong><span class="ap-sub">{{ t.nombre }}</span></a>{% endfor %}
   <a class="ap-num" href="?reenviados=1"><strong>{{ est.reenviados }}</strong><span class="ap-sub">Reenviados por el atleta</span></a>
   <a class="ap-num" href="{% url 'aprobaciones_esperando' %}"><strong>{{ est.esperando }}</strong><span class="ap-sub">Esperando al atleta{% if est.esperando_dias %} (el más viejo, {{ est.esperando_dias }} día{{ est.esperando_dias|pluralize }}){% endif %}</span></a>
 </div>
@@ -28,6 +29,10 @@
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
   <form method="get" class="d-flex gap-2 align-items-center flex-wrap">
+    <select name="ver" class="form-select form-select-sm" style="width:auto" aria-label="Qué revisar" onchange="this.form.submit()">
+      <option value="">Todos los requisitos</option>
+      {% for t in est.por_tipo %}<option value="{{ t.clave }}"{% if ver == t.clave %} selected{% endif %}>Solo {{ t.nombre|lower }}</option>{% endfor %}
+    </select>
     <select name="evento" class="form-select form-select-sm" style="width:auto;max-width:320px" aria-label="Evento" onchange="this.form.submit()">
       <option value="">Todos los eventos</option>
       {% for e in eventos %}<option value="{{ e.pk }}"{% if e.pk == evento %} selected{% endif %}>{{ e.nombreEvento }} ({{ e.fechaEvento|date:"d/m/Y" }})</option>{% endfor %}

@@ -63,12 +63,13 @@ def _volver(request, defecto='emmac_a_verificar'):
 @login_required
 @solo_aprobador_general
 def a_verificar(request):
+    from apps.requisitos.servicio import aprobadas_sin_registrar
     from apps.requisitos.views import _pestanias
     pend = list(srv.pendientes())
     revisados = (Emmac.objects.filter(a_verificar=True).exclude(verificado=False, rechazado_en__isnull=True)
                  .select_related('persona', 'verificado_por', 'rechazado_por').order_by('-modificado_en')[:20])
     return render(request, 'socio/emmac_a_verificar.html', {
-        'pendientes': pend, 'revisados': revisados, 'tipos_certificado': Emmac.TIPOS,
+        'sin_registrar': aprobadas_sin_registrar().count(), 'pendientes': pend, 'revisados': revisados, 'tipos_certificado': Emmac.TIPOS,
         **_pestanias('certificados', tipos_que_aprueba(request.user))})
 
 

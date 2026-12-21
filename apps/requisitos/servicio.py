@@ -359,7 +359,11 @@ def certificado_cambiado(certificado, usuario=None):
             r.emmac = certificado
             _cambiar(r, R.APROBADO, usuario, f'{certificado.etiqueta} verificado, vence el {certificado.vencimiento:%d/%m/%Y}')
             recalcular(r.inscripcion)
-        elif not sirve and r.estado == R.APROBADO and r.emmac_id == certificado.pk:
+        elif sirve and r.emmac_id is None:                 # aprobada antes del escritorio, sin certificado registrado
+            r.emmac = certificado
+            r.save(update_fields=['emmac'])
+        elif not sirve and r.estado == R.APROBADO and (
+                r.emmac_id == certificado.pk or (r.emmac_id is None and certificado.verificado)):
             r.emmac = certificado
             _evaluar(r, r.inscripcion)
             recalcular(r.inscripcion)
@@ -407,6 +411,13 @@ def esperando(tipos):
                              inscripcion__eventoRelacionado__fechaEvento__gte=hoy_cordoba())
             .select_related('inscripcion__persona', 'inscripcion__eventoRelacionado__tipo')
             .order_by('inscripcion__eventoRelacionado__fechaEvento', 'revisado_en'))
+
+
+def aprobadas_sin_registrar():
+    """Inscripciones aprobadas antes del escritorio cuyo certificado nunca se cargo con fechas en el historial."""
+    return (R.objects.filter(tipo=R.CERTIFICADO, estado=R.APROBADO, emmac__isnull=True,
+                             inscripcion__eventoRelacionado__fechaEvento__gt=hoy_cordoba())
+            .exclude(inscripcion__emmac_file__in=SIN_ARCHIVO))
 
 
 def certificados_sueltos():

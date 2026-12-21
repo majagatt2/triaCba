@@ -19,6 +19,7 @@
   </div>
 </div>
 
+{% if solo_un_tipo %}<p class="ap-sub">Estás revisando un solo requisito. <a href="{% url 'aprobaciones_ficha' i.pk %}">Ver todos los de esta inscripción</a></p>{% endif %}
 {% for b in bloques %}{% with r=b.r %}
 {% if r.a_revisar or r.estado == 'rechazado' %}
 <section class="ap-caja" id="r{{ r.pk }}">
@@ -57,6 +58,7 @@
       <form method="post" action="{% url 'requisito_revisar' r.pk %}">
         {% csrf_token %}
         <input type="hidden" name="visto" value="{{ b.visto }}">
+        {% if request.GET.ver %}<input type="hidden" name="ver" value="{{ request.GET.ver }}">{% endif %}
         {% if request.GET.evento %}<input type="hidden" name="evento" value="{{ request.GET.evento }}">{% endif %}
         {% if request.GET.reenviados %}<input type="hidden" name="reenviados" value="{{ request.GET.reenviados }}">{% endif %}
         {% if r.tipo == 'certificado' %}

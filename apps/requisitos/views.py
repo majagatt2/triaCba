@@ -38,13 +38,15 @@ MOTIVOS = {
 }
 
 
-def _filtros(datos):
-    """(evento, solo_reenviados, 'evento=3&reenviados=1') a partir de la direccion o del formulario."""
+def _filtros(datos, tipos):
+    """(tipos a mostrar, evento, solo_reenviados, 'ver=certificado&evento=3') de la direccion o del formulario.
+    `ver` deja un solo tipo de requisito: por ejemplo, un dia dedicado solo a los certificados."""
+    ver = datos.get('ver') if datos.get('ver') in tipos else ''
     ev = datos.get('evento') or ''
     evento = int(ev) if ev.isdigit() else None
     reenviados = datos.get('reenviados') == '1'
-    params = {k: v for k, v in (('evento', evento), ('reenviados', '1' if reenviados else '')) if v}
-    return evento, reenviados, urlencode(params)
+    params = {k: v for k, v in (('ver', ver), ('evento', evento), ('reenviados', '1' if reenviados else '')) if v}
+    return ((ver,) if ver else tipos), evento, reenviados, urlencode(params)
 
 
 def _con_query(url, query):
@@ -64,16 +66,17 @@ def _pestanias(activa, tipos):
 @solo_aprobadores
 def escritorio(request):
     tipos = tipos_que_aprueba(request.user)
-    evento, reenviados, query = _filtros(request.GET)
+    elegidos, evento, reenviados, query = _filtros(request.GET, tipos)
     filas = []
-    for i in srv.cola(tipos, evento, reenviados):
+    for i in srv.cola(elegidos, evento, reenviados):
         filas.append({'i': i, 'requisitos': [r for r in i.requisitos.all()
                                              if r.tipo in tipos and r.estado != Requisito.NO_CORRESPONDE]})
     con_pendientes = Eventos.objects.filter(
-        pk__in=srv.a_revisar(tipos).values('inscripcion__eventoRelacionado')).order_by('fechaEvento')
+        pk__in=srv.a_revisar(elegidos).values('inscripcion__eventoRelacionado')).order_by('fechaEvento')
     return render(request, 'requisitos/escritorio.html', {
         'filas': filas, 'est': srv.estadisticas(tipos), 'eventos': con_pendientes, 'evento': evento,
-        'reenviados': reenviados, 'query': query, **_pestanias('cola', tipos)})
+        'reenviados': reenviados, 'query': query, 'ver': request.GET.get('ver') if len(elegidos) < len(tipos) else '',
+        **_pestanias('cola', tipos)})
 
 
 def _siguiente(actual, tipos, evento, reenviados):
@@ -113,11 +116,11 @@ def _datos_pago(insc):
 @solo_aprobadores
 def ficha(request, pk):
     tipos = tipos_que_aprueba(request.user)
-    evento, reenviados, query = _filtros(request.GET)
+    elegidos, evento, reenviados, query = _filtros(request.GET, tipos)
     insc = get_object_or_404(Inscripcion.objects.select_related('persona', 'eventoRelacionado__tipo'), pk=pk,
                              eventoRelacionado__isnull=False)
     bloques = []
-    for r in (insc.requisitos.filter(tipo__in=tipos).exclude(estado=Requisito.NO_CORRESPONDE)
+    for r in (insc.requisitos.filter(tipo__in=elegidos).exclude(estado=Requisito.NO_CORRESPONDE)
               .select_related('emmac', 'revisado_por').prefetch_related('cambios__usuario')):
         cambios = list(r.cambios.all())
         b = {'r': r, 'cambios': cambios, 'visto': cambios[0].pk if cambios else 0, 'motivos': MOTIVOS[r.tipo],
@@ -137,7 +140,8 @@ def ficha(request, pk):
         'i': insc, 'p': p, 'bloques': bloques, 'query': query, 'tipos_certificado': Emmac.TIPOS,
         'solo_emmac': insc.eventoRelacionado.pide_certificado == Eventos.CERTIFICADO_EMMAC,
         'dni_url': p.fotoDni.url if p.fotoDni and p.fotoDni.name != 'foto Dni' else '',
-        'siguiente': _siguiente(insc, tipos, evento, reenviados), **_pestanias('cola', tipos)})
+        'solo_un_tipo': len(elegidos) < len(tipos),
+        'siguiente': _siguiente(insc, elegidos, evento, reenviados), **_pestanias('cola', tipos)})
 
 
 def _fecha(texto):
@@ -153,7 +157,7 @@ def revisar(request, pk):
     tipos = tipos_que_aprueba(request.user)
     r = get_object_or_404(Requisito.objects.select_related('inscripcion__persona'), pk=pk, tipo__in=tipos)
     insc = r.inscripcion
-    evento, reenviados, query = _filtros(request.POST)
+    elegidos, evento, reenviados, query = _filtros(request.POST, tipos)
     volver = _con_query(reverse('aprobaciones_ficha', args=[insc.pk]), query)
     ultimo = r.cambios.values_list('pk', flat=True).first() or 0
     if request.POST.get('visto') != str(ultimo):
@@ -182,9 +186,9 @@ def revisar(request, pk):
     except srv.ErrorRequisito as e:
         messages.error(request, str(e))
         return redirect(volver)
-    if insc.requisitos.filter(tipo__in=tipos, estado__in=Requisito.A_REVISAR).exists():
+    if insc.requisitos.filter(tipo__in=elegidos, estado__in=Requisito.A_REVISAR).exists():
         return redirect(volver)                                  # le queda algo por revisar: sigue en la misma ficha
-    siguiente = _siguiente(insc, tipos, evento, reenviados)
+    siguiente = _siguiente(insc, elegidos, evento, reenviados)
     if siguiente:
         return redirect(_con_query(reverse('aprobaciones_ficha', args=[siguiente.pk]), query))
     messages.success(request, 'Listo: no queda nada por revisar en esta lista.')
