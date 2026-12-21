@@ -171,8 +171,10 @@ def validar_fechas_emmac(emision, vencimiento, hoy, vencido_ok=False):
     if emision and vencimiento:
         if vencimiento <= emision:
             errores['vencimiento'] = 'El vencimiento tiene que ser posterior a la emisión.'
-        elif vencimiento > emision + _td(days=400):
-            errores['vencimiento'] = 'El EMMAC vale como máximo un año: revisá el vencimiento.'
+        elif vencimiento > emision + _td(days=731):
+            # En el EMMAC manda la vigencia impresa por la Provincia, que puede pasar el año (Mariano,
+            # 21/12/2026: uno del 13/10/2026 al 13/12/2027). Este tope solo ataja errores de tipeo en el año.
+            errores['vencimiento'] = 'Son más de 2 años desde la emisión: revisá el año del vencimiento.'
     if vencimiento and vencimiento < hoy and not vencido_ok and 'vencimiento' not in errores:
         errores['vencimiento'] = 'Este certificado ya está vencido: hace falta uno vigente.'
     return errores

@@ -450,6 +450,14 @@ class CargaInicialTests(Base):
         self.assertEqual(len(mail.outbox), 0)
         self.assertFalse(Aviso.objects.exists())
 
+    def test_emmac_con_vigencia_de_mas_de_un_anio(self):
+        """La Provincia da vigencias de mas de un año (14 meses): vale la fecha impresa."""
+        emision = dias(-69)
+        self.client.post(reverse('carga_inicial_ficha', args=[self.de_bea.pk]),
+                         {'tipo': 'emmac', 'emision': emision.isoformat(),
+                          'vencimiento': (emision + timedelta(days=426)).isoformat()})
+        self.assertEqual(self.bea.emmacs.get().vencimiento, emision + timedelta(days=426))
+
     def test_no_pisa_un_emmac_cargado_despues(self):
         nuevo = srv_emmac.registrar(self.bea, dias(300))
         self.client.post(reverse('carga_inicial_ficha', args=[self.de_bea.pk]),
