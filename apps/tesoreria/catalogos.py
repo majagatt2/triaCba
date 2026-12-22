@@ -4,17 +4,21 @@ No se borran: un proveedor o una unidad que ya no se usa se desactiva, así los 
 """
 import re
 import unicodedata
+from datetime import timedelta
 from difflib import SequenceMatcher
 
 from django import forms
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db.models import Count, Max
+from django.db.models import Count, Max, Q, prefetch_related_objects
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
+from apps.inscripcion.models import Eventos, hoy_cordoba
+
 from .models import Proveedor, Unidad
+from .conciliacion import completar_unidades
 from .views import _contexto, solo_cargar
 
 UNIDAD_DEL_SISTEMA = 'Transferencia'          # la usan las entregas a caja: no se renombra ni se desactiva
@@ -99,14 +103,20 @@ class ProveedorForm(_CatalogoForm):
 class UnidadForm(_CatalogoForm):
     class Meta:
         model = Unidad
-        fields = ['nombre', 'evento']
-        labels = {'evento': 'Evento del portal (opcional)'}
-        help_texts = {'evento': ''}
+        fields = ['nombre', 'eventos']
+        labels = {'eventos': 'Eventos del portal (opcional)'}
+        widgets = {'eventos': forms.CheckboxSelectMultiple}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['evento'].empty_label = 'No corresponde a un evento'
-        self.fields['evento'].label_from_instance = lambda e: f'{e.nombreEvento} ({e.fechaEvento:%d/%m/%Y})'
+        campo = self.fields['eventos']
+        campo.widget.attrs['class'] = 'form-check-input'
+        # los recientes y por venir que no tiene otra unidad, mas los de esta
+        propios = Q(unidades=self.instance) if self.instance.pk else Q(pk__in=[])
+        campo.queryset = (Eventos.objects.filter(Q(fechaEvento__gte=hoy_cordoba() - timedelta(days=400), unidades__isnull=True) | propios)
+                          .distinct().order_by('-fechaEvento', 'nombreEvento'))
+        campo.label_from_instance = lambda e: f'{e.fechaEvento:%d/%m/%Y} · {e.nombreEvento}'
+        campo.error_messages['invalid_choice'] = 'Uno de los eventos ya está en otra unidad.'
 
     def clean_nombre(self):
         nombre = super().clean_nombre()
@@ -141,7 +151,8 @@ def catalogo(request, tipo, pk=None):
             nuevo = form.save()
             if json:
                 return JsonResponse({'ok': True, 'id': nuevo.pk, 'nombre': str(nuevo)})
-            messages.success(request, f'Guardado: {nuevo}.')
+            n = completar_unidades() if tipo == 'unidades' else 0
+            messages.success(request, f'Guardado: {nuevo}.' + (f' {n} ingreso{"s" if n != 1 else ""} de sus inscripciones: clasificado{"s" if n != 1 else ""}.' if n else ''))
             return redirect('tesoreria_catalogo', tipo)
         if json:
             return JsonResponse({'ok': False, 'confirmar': form.pide_confirmar,
@@ -149,6 +160,8 @@ def catalogo(request, tipo, pk=None):
                                  'parecidos': [str(p) for p in form.parecidos] if form.pide_confirmar else []})
     lista = list(c['modelo'].objects.annotate(usos=Count('movimientos'), ultimo=Max('movimientos__fecha'))
                  .order_by('-activa', 'nombre'))
+    if tipo == 'unidades':
+        prefetch_related_objects(lista, 'eventos')
     for o in lista:
         o.del_sistema = tipo == 'unidades' and o.nombre == UNIDAD_DEL_SISTEMA
         o.texto = clave(f"{o.nombre} {getattr(o, 'rubro', '')}") + ' ' + _digitos(getattr(o, 'cuit', ''))

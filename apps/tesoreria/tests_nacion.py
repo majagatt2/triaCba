@@ -51,7 +51,8 @@ class NacionBase(Base):
         self.evento = Eventos.objects.create(
             año=2027, fechaEvento=date(2030, 1, 24), temporada='x', nombreEvento='STANDARD', lugar='-', cupo=1, contenido='-',
             tipo=EventoTipo.objects.create(tipoEvento='Triatlón'))
-        self.unidad = Unidad.objects.create(nombre='STANDARD 2027', evento=self.evento)
+        self.unidad = Unidad.objects.create(nombre='STANDARD 2027')
+        self.unidad.eventos.add(self.evento)
         self.ana = usuario('ana')
         type(self.ana).objects.filter(pk=self.ana.pk).update(first_name='Ana María', last_name='Gómez')
         self.ana.refresh_from_db()
@@ -145,15 +146,22 @@ class ConciliarTests(NacionBase):
         self.assertEqual(con.asignar_automaticamente(), 0)
 
     def test_sin_unidad_queda_a_revisar_hasta_vincularla(self):
-        self.unidad.evento = None
-        self.unidad.save()
+        self.unidad.eventos.clear()
         self.inscribir(self.ana)
         self.pagar(self.ana.cuil)
         self.assertTrue(Movimiento.objects.get().revisar)
-        self.unidad.evento = self.evento
-        self.unidad.save()
-        con.asignar_automaticamente()
-        self.assertFalse(Movimiento.objects.get().revisar)
+        duatlon = Eventos.objects.create(año=2027, fechaEvento=date(2030, 1, 24), temporada='x', nombreEvento='DUATLON', lugar='-', cupo=1,
+                                         contenido='-', tipo=self.evento.tipo)
+        self.client.login(username='guada', password='x')
+        url = reverse('tesoreria_catalogo_editar', args=['unidades', self.unidad.pk])
+        self.assertContains(self.client.get(url), '24/01/2030 · DUATLON')
+        r = self.client.post(url, {'nombre': 'STANDARD 2027', 'eventos': [self.evento.pk, duatlon.pk]}, follow=True)
+        self.assertContains(r, '1 ingreso de sus inscripciones')
+        m = Movimiento.objects.get()
+        self.assertEqual((m.revisar, m.unidad, self.unidad.eventos.count()), (False, self.unidad, 2))
+        otra = Unidad.objects.create(nombre='Otra cosa')                          # un evento no va en dos unidades
+        r = self.client.post(reverse('tesoreria_catalogo_editar', args=['unidades', otra.pk]), {'nombre': 'Otra cosa', 'eventos': [duatlon.pk]})
+        self.assertContains(r, 'ya está en otra unidad')
 
     def test_con_dudas_no_se_asigna(self):
         self.inscribir(self.ana)

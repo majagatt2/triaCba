@@ -84,8 +84,8 @@ class Gestion(models.Model):
 class Unidad(models.Model):
     """Columna "UNIDAD": a qué evento o centro de costo corresponde (General, Escuela, Cruce del Lago...)."""
     nombre = models.CharField(max_length=80, unique=True)
-    evento = models.ForeignKey('inscripcion.Eventos', null=True, blank=True, on_delete=models.SET_NULL,
-                               related_name='+', help_text='Si corresponde a un evento del portal.')
+    eventos = models.ManyToManyField('inscripcion.Eventos', blank=True, related_name='unidades',
+                                     help_text='Los eventos del portal que abarca (el triatlón y el duatlón del mismo día).')
     activa = models.BooleanField(default=True)
 
     class Meta:

@@ -125,7 +125,7 @@ def _misma_persona(m, p, texto):
 def _clasificar(m, pago):
     """Categoria, gestion y unidad del ingreso. Queda revisado si esta todo y no sobra plata sin explicar."""
     if pago.tipo == 'i':
-        cat, ges, unidad = 'Recaudación', 'Inscripciones', Unidad.objects.filter(evento=pago.obj.eventoRelacionado, activa=True).first()
+        cat, ges, unidad = 'Recaudación', 'Inscripciones', Unidad.objects.filter(eventos=pago.obj.eventoRelacionado, activa=True).first()
     else:
         cat, ges, unidad = 'Cuota asociativa', 'Cuota Asociativa', Unidad.objects.filter(nombre__iexact='General').first()
     m.categoria = m.categoria or Categoria.objects.filter(nombre__iexact=cat).first()
@@ -161,12 +161,20 @@ def separar(aplicacion):
     m.save(update_fields=['revisar'])
 
 
-@transaction.atomic
-def asignar_automaticamente(usuario=None):
-    """Une los que no dejan dudas. Devuelve cuantos ingresos unio. Tambien cierra los que esperaban la unidad del evento."""
+def completar_unidades():
+    """Pone la unidad a los ingresos ya unidos que esperaban que su evento tuviera una. Devuelve cuantos quedaron revisados."""
+    n = 0
     for a in (PagoAplicado.objects.filter(movimiento__revisar=True, movimiento__unidad__isnull=True, inscripcion__isnull=False)
               .select_related('movimiento', 'inscripcion__persona', 'inscripcion__eventoRelacionado')):
         _clasificar(a.movimiento, Pago('i', a.inscripcion))
+        n += not a.movimiento.revisar
+    return n
+
+
+@transaction.atomic
+def asignar_automaticamente(usuario=None):
+    """Une los que no dejan dudas. Devuelve cuantos ingresos unio."""
+    completar_unidades()
     pagos = pagos_declarados()
     unidos = 0
     for m in ingresos_sin_asignar():

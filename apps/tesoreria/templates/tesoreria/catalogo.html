@@ -12,9 +12,10 @@
   {% elif form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
   <div class="row g-3">
     {% for campo in form.visible_fields %}
-    <div class="{% if campo.name == 'nombre' or campo.name == 'evento' %}col-12 col-md-6{% else %}col-6 col-md-3{% endif %}">
+    <div class="{% if campo.name == 'nombre' or campo.name == 'eventos' %}col-12 col-md-6{% else %}col-6 col-md-3{% endif %}">
       <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}{% if campo.field.required %} *{% endif %}</label>
-      {{ campo }}
+      {% if campo.name == 'eventos' %}<div class="cat-eventos">{% for op in campo %}<label>{{ op.tag }} {{ op.choice_label }}</label>{% empty %}<small class="text-muted">No hay eventos sin unidad.</small>{% endfor %}</div>
+      <small class="text-muted">Tildá todos los que abarca: por ejemplo, el triatlón y el duatlón del mismo día.</small>{% else %}{{ campo }}{% endif %}
       {% if campo.errors %}<div class="text-danger small">{{ campo.errors|join:" " }}</div>{% endif %}
     </div>
     {% endfor %}
@@ -31,12 +32,12 @@
     <label class="form-check-label text-nowrap"><input type="checkbox" class="form-check-input" id="cat-inactivos"> Ver inactivos ({{ inactivos }})</label>
   </div>
   <table class="table teso-tabla align-middle mb-0">
-    <thead><tr><th>Nombre</th><th class="cat-ancho">{% if tipo == 'proveedores' %}CUIT · Rubro{% else %}Evento{% endif %}</th><th class="teso-num cat-ancho">Movimientos</th><th class="cat-ancho">Último uso</th><th></th></tr></thead>
+    <thead><tr><th>Nombre</th><th class="cat-ancho">{% if tipo == 'proveedores' %}CUIT · Rubro{% else %}Eventos{% endif %}</th><th class="teso-num cat-ancho">Movimientos</th><th class="cat-ancho">Último uso</th><th></th></tr></thead>
     <tbody>
     {% for o in lista %}
       <tr class="cat-fila{% if not o.activa %} inactiva{% endif %}" data-texto="{{ o.texto }}"{% if not o.activa %} hidden{% endif %}>
         <td><b>{{ o.nombre }}</b>{% if not o.activa %} <span class="badge bg-secondary">Inactivo</span>{% endif %}</td>
-        <td class="cat-ancho">{% if tipo == 'proveedores' %}{{ o.cuit }}{% if o.cuit and o.rubro %} · {% endif %}{{ o.rubro }}{% else %}{{ o.evento.nombreEvento|default:"" }}{% endif %}</td>
+        <td class="cat-ancho">{% if tipo == 'proveedores' %}{{ o.cuit }}{% if o.cuit and o.rubro %} · {% endif %}{{ o.rubro }}{% else %}{% for e in o.eventos.all %}<small class="d-block">{{ e.fechaEvento|date:"d/m/Y" }} · {{ e.nombreEvento }}</small>{% endfor %}{% endif %}</td>
         <td class="teso-num cat-ancho">{{ o.usos }}</td>
         <td class="cat-ancho">{{ o.ultimo|date:"d/m/Y"|default:"—" }}</td>
         <td class="text-end text-nowrap">
@@ -57,6 +58,9 @@
   .cat-barra { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 12px 16px; }
   .cat-barra input[type=search] { flex: 1 1 220px; max-width: 420px; }
   .cat-fila.inactiva { opacity: .65; }
+  .cat-eventos { border: 1px solid #DDE3EA; border-radius: 8px; padding: 8px 12px; max-height: 190px; overflow-y: auto; }
+  .cat-eventos label { display: flex; gap: 8px; padding: 4px 0; cursor: pointer; }
+  .cat-eventos input { flex: none; }
   .cat-parecidos { background: #FDF1D8; border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; }
   .cat-parecidos ul { margin: 4px 0 8px; }
   @media (max-width: 720px) { .cat-ancho { display: none; } }
