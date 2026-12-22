@@ -246,3 +246,74 @@ class EjercicioTests(Base):
             gestion=self.ges.pk, unidad=self.uni.pk, archivo=grande))
         self.assertEqual(r.status_code, 200)
         self.assertFalse(Movimiento.objects.exists())
+
+
+class CatalogosTests(Base):
+    """Proveedores y unidades desde la app: alta con control de repetidos y activar / desactivar."""
+    def setUp(self):
+        super().setUp()
+        from .models import Proveedor
+        self.Proveedor = Proveedor
+        self.prov = Proveedor.objects.create(nombre='Gráfica Sur S.R.L.', cuit='30-71234567-8')
+        self.url = reverse('tesoreria_catalogo', args=['proveedores'])
+        self.client.login(username='guada', password='x')
+
+    def test_permisos(self):
+        self.assertContains(self.client.get(self.url), 'Gráfica Sur')
+        for quien in ('conta', 'atleta'):
+            self.client.login(username=quien, password='x')
+            self.assertEqual(self.client.get(self.url).status_code, 403)
+            self.assertEqual(self.client.post(self.url, {'nombre': 'Nuevo'}).status_code, 403)
+        self.assertEqual(self.Proveedor.objects.count(), 1)
+
+    def test_repetido_exacto_no_se_carga_ni_confirmando(self):
+        r = self.client.post(self.url, {'nombre': ' grafica  SUR srl', 'igual': 'on'})
+        self.assertContains(r, 'Ya existe')
+        r = self.client.post(self.url, {'nombre': 'Otro nombre', 'cuit': '30712345678'})
+        self.assertContains(r, 'Ese CUIT ya lo tiene')
+        self.assertEqual(self.Proveedor.objects.count(), 1)
+
+    def test_parecido_pide_confirmar(self):
+        r = self.client.post(self.url, {'nombre': 'Grafica Sur Córdoba'})
+        self.assertContains(r, '¿No es alguno de estos?')
+        self.assertEqual(self.Proveedor.objects.count(), 1)
+        self.client.post(self.url, {'nombre': 'Grafica Sur Córdoba', 'igual': 'on'})
+        self.assertEqual(self.Proveedor.objects.count(), 2)
+
+    def test_alta_rapida_json(self):
+        ajax = {'HTTP_X_REQUESTED_WITH': 'XMLHttpRequest'}
+        r = self.client.post(self.url, {'nombre': 'Grafica Sud SRL'}, **ajax).json()
+        self.assertEqual((r['ok'], r['confirmar'], r['parecidos']), (False, True, ['Gráfica Sur S.R.L.']))
+        r = self.client.post(self.url, {'nombre': 'Ambulancias Norte', 'cuit': '20123456789'}, **ajax).json()
+        p = self.Proveedor.objects.get(pk=r['id'])
+        self.assertEqual((p.nombre, p.cuit, p.activa), ('Ambulancias Norte', '20-12345678-9', True))
+
+    def test_desactivar_y_activar(self):
+        url = reverse('tesoreria_catalogo_activar', args=['proveedores', self.prov.pk])
+        self.client.post(url, {'activa': '0'}, follow=True)          # follow: que se muestre y consuma el aviso
+        self.assertNotContains(self.client.get(reverse('tesoreria_movimiento_nuevo')), 'Gráfica Sur')
+        self.client.post(url, {'activa': '1'})
+        self.assertContains(self.client.get(reverse('tesoreria_movimiento_nuevo')), 'Gráfica Sur')
+        self.client.get(url)
+        self.prov.refresh_from_db()
+        self.assertTrue(self.prov.activa)
+
+    def test_unidades(self):
+        url = reverse('tesoreria_catalogo', args=['unidades'])
+        Unidad.objects.create(nombre='Fecha 1 2026')
+        self.client.post(url, {'nombre': 'Fecha 2 2026'})                # cambia el número: no es un parecido
+        self.assertTrue(Unidad.objects.filter(nombre='Fecha 2 2026').exists())
+        self.assertContains(self.client.post(url, {'nombre': 'GENERAL'}), 'Ya existe')
+        t = Unidad.objects.create(nombre='Transferencia')
+        self.client.post(reverse('tesoreria_catalogo_activar', args=['unidades', t.pk]), {'activa': '0'})
+        self.client.post(reverse('tesoreria_catalogo_editar', args=['unidades', t.pk]), {'nombre': 'Pases'})
+        t.refresh_from_db()
+        self.assertEqual((t.nombre, t.activa), ('Transferencia', True))
+
+    def test_editar_sin_cambiar_el_nombre(self):
+        self.Proveedor.objects.create(nombre='GRAFICA SUR SRL')           # repetido viejo de la planilla
+        self.client.post(reverse('tesoreria_catalogo_editar', args=['proveedores', self.prov.pk]),
+                         {'nombre': self.prov.nombre, 'cuit': self.prov.cuit, 'rubro': 'Imprenta'})
+        self.prov.refresh_from_db()
+        self.assertEqual(self.prov.rubro, 'Imprenta')
+        self.assertEqual(self.client.get(reverse('tesoreria_catalogo', args=['otros'])).status_code, 404)

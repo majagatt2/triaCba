@@ -99,6 +99,7 @@ def recalcular_posiciones(resultados):
     - Solo cuentan los que terminaron (sin DNF/DSQ/DNS) y tienen tiempo.
     - Con el mismo tiempo se respeta el orden del archivo (puede desempatar por milésimas que no vemos).
     - Una posta (un resultado por integrante) cuenta una sola vez.
+    - Las que el archivo no traía y se numeraron quedan en r.completadas = {campo: valor}.
     - Si en una modalidad alguien terminó con posición pero sin tiempo, esa modalidad no se toca."""
     por_modalidad = defaultdict(list)
     for r in resultados:
@@ -135,7 +136,7 @@ def recalcular_posiciones(resultados):
                         nuevas.setdefault(id(r), (r, {}))[1][campo] = numero
     cambiados = []
     for r, valores in nuevas.values():
-        correccion = {}
+        correccion, r.completadas = {}, {}
         for campo, valor in valores.items():
             actual = getattr(r, campo)
             if actual == valor:
@@ -144,6 +145,8 @@ def recalcular_posiciones(resultados):
                 original = (r.posiciones_archivo or {}).get(campo, actual)
                 correccion[campo] = (original, valor)
                 r.posiciones_archivo = dict(r.posiciones_archivo or {}, **{campo: original})
+            else:
+                r.completadas[campo] = valor
             setattr(r, campo, valor)
         if correccion:
             r.correccion = correccion

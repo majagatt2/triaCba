@@ -54,6 +54,7 @@
     <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'anexo_agencia' %}"><i class="bi bi-file-earmark-pdf-fill"></i><span>Anexo Agencia (PDF)</span></a></li>
     <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'lista_inscriptos_publico' %}"><i class="bi bi-globe2"></i><span>Inscriptos Andrés</span></a></li>
     <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'lista_asociados_publico' %}"><i class="bi bi-globe2"></i><span>Personas Asociadas Activas</span></a></li>
+    <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'resultados_publico' %}"><i class="bi bi-trophy-fill"></i><span>Resultados (público)</span></a></li>
     {% endif %}
 
     {% if request.user|aprueba_algo and not request.user|en_grupo:"Admin" %}

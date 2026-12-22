@@ -7,9 +7,13 @@
 * { box-sizing: border-box; }
 body { margin: 0; font-family: 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif; color: #15171a; background: #f4f5f7; }
 
-.rp-cabecera { background: var(--negro); display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; border-bottom: 4px solid var(--rojo); }
-.rp-logo img { height: 48px; display: block; }
-.rp-tag { color: #fff; font-family: 'Barlow Condensed', sans-serif; font-size: 1.05rem; letter-spacing: .04em; opacity: .85; }
+/* Encabezado y pie: los mismos del portal (fondo blanco, logo, boton rojo "Ingresar") */
+.rp-cabecera { background: #fff; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 60px; padding: 0 20px;
+  border-bottom: 1px solid #DDE3EA; position: sticky; top: 0; z-index: 10; }
+.rp-logo img { max-height: 40px; display: block; }
+.rp-accesos { display: flex; gap: 8px; }
+.rp-accesos a { text-decoration: none; font-weight: 600; font-size: .92rem; padding: 7px 14px; border-radius: 6px; border: 1px solid #DDE3EA; color: #0E2A47; white-space: nowrap; }
+.rp-accesos a.rp-acceso-principal { background: #D62828; border-color: #D62828; color: #fff; }
 
 .rp { max-width: 1180px; margin: 0 auto; padding: 18px 16px 40px; }
 .rp-titulo { font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; font-size: 2rem; margin: 6px 0 14px; letter-spacing: .02em; }
@@ -53,12 +57,14 @@ tr.podio.p3 td:first-child { box-shadow: inset 4px 0 0 #b0703b; }
 .rp-movil { display: none; }
 .rp-vacio { background: #fff; border-radius: 12px; padding: 24px; text-align: center; color: var(--gris); }
 
-.rp-pie { background: var(--negro); color: #c8cbd0; display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: center; padding: 18px; font-size: .88rem; }
-.rp-pie a { color: #fff; }
+.rp-pie { border-top: 1px solid #DDE3EA; color: #5B6776; background: #fff; padding: 20px 16px; text-align: center; font-size: 14px; }
+.rp-pie .copyright strong { font-weight: 500; }
+.rp-pie .credits { margin-top: 4px; font-size: .78rem; }
+.rp-pie .credits a { color: inherit; text-decoration: underline dotted; }
 
 /* Celular: cada atleta es una tarjeta compacta */
 @media (max-width: 720px) {
-  .rp-logo img { height: 38px; }
+  .rp-cabecera { padding: 0 12px; } .rp-logo img { max-height: 34px; } .rp-accesos a { padding: 6px 10px; font-size: .85rem; }
   .rp-titulo { font-size: 1.6rem; }
   .rp-campo, .rp-campo-buscar { flex: 1 1 100%; } .rp-campo select, .rp-campo input { width: 100%; }
   .rp-btn-buscar { width: 100%; }

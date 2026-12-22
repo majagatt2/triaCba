@@ -6,12 +6,21 @@
   <title>{% if elegido %}Resultados · {{ elegido.nombre }} · {{ elegido.fecha|date:"d/m/Y" }}{% else %}Resultados{% endif %} · Triatlón Córdoba</title>
   <meta name="description" content="Resultados oficiales de las carreras de la Asociación Cordobesa de Triatlón: tiempos, parciales y posiciones general y por categoría.">
   <link rel="icon" href="{% static 'registro/img/favicon2.png' %}">
+  {% include "base/_app_head.html" %}
   <link rel="stylesheet" href="{% static 'inscripcion/css/resultados_publico.css' %}?v={% version_estaticos %}">
 </head>
 <body>
 <header class="rp-cabecera">
-  <a href="https://triatloncordoba.org" class="rp-logo"><img src="{% static 'registro/logo_triatloncba_relieve.png' %}" alt="Triatlón Córdoba"></a>
-  <div class="rp-tag">#hacemostriatlon</div>
+  <a href="{% url 'index' %}" class="rp-logo"><img src="{% static 'registro/logo_triatloncba.png' %}" alt="Triatlón Córdoba"></a>
+  <nav class="rp-accesos" aria-label="Accesos">
+    {% if request.user.is_authenticated %}
+    <a class="rp-acceso-principal" href="{% url 'mis_carreras' %}">Mis carreras</a>
+    {% if request.user.is_staff %}<a href="{% url 'carreras' %}">Administración</a>{% else %}<a href="{% url 'index' %}">Mi cuenta</a>{% endif %}
+    {% else %}
+    <a class="rp-acceso-principal" href="{% url 'login' %}?next={% url 'mis_carreras' %}">Ingresar</a>
+    <a href="https://triatloncordoba.org">Inicio</a>
+    {% endif %}
+  </nav>
 </header>
 
 <main class="rp">
@@ -84,10 +93,8 @@
   {% endif %}
 </main>
 
-<footer class="rp-pie">
-  <span>Asociación Cordobesa de Triatlón y Duatlón</span>
-  <a href="https://triatloncordoba.org">triatloncordoba.org</a>
-  <a href="{% url 'mis_carreras' %}">Mis carreras (ingresá con tu cuenta)</a>
+<footer id="footer" class="rp-pie">
+  {% include "base/_pie.html" %}
 </footer>
 </body>
 </html>

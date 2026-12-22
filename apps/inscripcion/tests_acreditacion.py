@@ -9,7 +9,7 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from apps.inscripcion.models import Eventos, Inscripcion
+from apps.inscripcion.models import Eventos, Inscripcion, hoy_cordoba
 from apps.usuarios.models import Persona
 
 
@@ -62,6 +62,46 @@ class AcreditacionTests(TestCase):
         r = self.client.get(reverse('acreditacion'))
         self.assertContains(r, 'EVENTO DE PRUEBA')
         self.assertContains(r, 'Acreditación')   # link en el menu lateral
+
+    def _evento(self, nombre, dias):
+        return Eventos.objects.create(
+            año=2026, fechaEvento=hoy_cordoba() + timedelta(days=dias), temporada='x', tipo=self.evento.tipo,
+            nombreEvento=nombre, lugar='-', cupo=1, contenido='-')
+
+    def test_el_evento_sale_al_dia_siguiente_y_aparece_el_proximo(self):
+        self.client.force_login(self.voluntario)
+        Eventos.objects.update(fechaEvento=hoy_cordoba() - timedelta(days=1))
+        self._evento('LEJANO A', 70)
+        self._evento('LEJANO B', 70)
+        self._evento('MUY LEJANO', 120)
+        r = self.client.get(reverse('acreditacion'))
+        self.assertEqual([e.nombreEvento for e in r.context['eventos']], ['LEJANO A', 'LEJANO B'])
+        r = self.client.get(reverse('acreditacion'), {'anteriores': '1'})      # el voluntario no ve los anteriores
+        self.assertNotContains(r, 'EVENTO DE PRUEBA')
+        self._evento('HOY MISMO', 0)
+        r = self.client.get(reverse('acreditacion'))
+        self.assertEqual([e.nombreEvento for e in r.context['eventos']], ['HOY MISMO'])
+        self.client.force_login(Persona.objects.create_user(
+            cuil='20999888778', username='jefe', password='x', dni='2', domicilio='-', ciudad='-', telefono='-',
+            fechaNacimiento=date(1990, 1, 1), is_staff=True))
+        self.assertContains(self.client.get(reverse('acreditacion'), {'anteriores': '1'}), 'EVENTO DE PRUEBA')
+
+    def test_ficha_muestra_si_es_federado(self):
+        from apps.socio.models import Asociado, AsociadoTipo
+        from apps.inscripcion.views_acreditacion import federado
+        self.client.force_login(self.voluntario)
+        self.assertContains(self.client.get(self.url(), {'id': self.insc_otro.pk}), 'No federado')
+        tipo = AsociadoTipo.objects.create(tipoAsociado='Pleno', duracion=364)
+        dia = self.evento.fechaEvento
+        a = Asociado.objects.create(persona=self.otro, tipoAsociado=tipo, obra_social='-', inicio=dia - timedelta(days=10))
+        self.assertEqual(federado(self.otro, dia)['estado'], 'pendiente')
+        Asociado.objects.filter(pk=a.pk).update(estado=True)
+        r = self.client.get(self.url(), {'id': self.insc_otro.pk})
+        self.assertContains(r, '<b>Federado</b>')
+        self.assertContains(r, f'{dia - timedelta(days=10):%d/%m/%Y} al {dia + timedelta(days=354):%d/%m/%Y}')
+        # cuenta el dia del evento, no hoy
+        self.assertEqual(federado(self.otro, dia + timedelta(days=355))['estado'], 'vencido')
+        self.assertEqual(federado(self.otro, dia - timedelta(days=11))['estado'], 'no')
 
     def test_buscar_por_dni_abre_la_ficha(self):
         self.client.force_login(self.voluntario)

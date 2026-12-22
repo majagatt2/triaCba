@@ -361,6 +361,7 @@ def _xlsx_planilla():
     h.append(['DNF', None, None, 11, 'Gomez, Laura', None, 'F', 'Mujer 30/34', None, dtime(0, 15), None, None])
     # la misma gente repetida por categoría, con su propio encabezado (como las planillas de Rumipal)
     h.append(['Gen', 'Pos. Cat', 'Pos. Sexo', 'Número', 'Apellido , Nombre'])
+    h.append(['Gen', 'Pos. Cat', 'Pos. Sexo', 'Número', 'Nombre y Apellido', None, None, 'Modalidad'])
     h.append([1, 1, 1, 825, 'Clementi, Juan', '20111222', 'M', 'Varon 45/49', dtime(1, 14, 59)])
     c = wb.create_sheet('CAMPEONATO')
     c.append(['DNI', 'PARTICIPANTE', 'PUNTOS'])
@@ -439,3 +440,28 @@ class ResultadosPublicoTests(TestCase):
         self.assertNotContains(self.client.get(url, {'q': self.juan.dni}), 'Clementi')   # no se busca por DNI
         r = self.client.get(url, {'evento': self.evento.pk, 'vista': 'categoria'})
         self.assertIn('TRIATLON SPRINT · Mujeres · Mujer 30/34', [x['titulo'] for x in r.context['secciones']])
+
+    def test_encabezado_y_pie_del_portal(self):
+        url = reverse('resultados_publico')
+        r = self.client.get(url)
+        self.assertContains(r, 'Ingresar')
+        self.assertContains(r, 'instagram.com/triatloncordoba')
+        self.assertContains(r, 'Desarrollado por')
+        self.client.force_login(self.staff)
+        r = self.client.get(url)
+        self.assertNotContains(r, 'Ingresar')
+        self.assertContains(r, reverse('carreras'))
+
+    def test_completar_posiciones_por_categoria(self):
+        from io import StringIO
+        from django.core.management import call_command
+        imp = res.preparar(self.evento, TXT, 'x.txt', self.staff)
+        antes = {r.pk: (r.posicion, r.posicion_sexo, r.posicion_categoria) for r in imp.resultados.all()}
+        imp.resultados.update(posicion_categoria=None)
+        salida = StringIO()
+        call_command('recalcular_posiciones', importacion=imp.pk, completar='categoria', stdout=salida)
+        self.assertFalse(imp.resultados.exclude(posicion_categoria=None).exists())       # sin --aplicar no guarda
+        call_command('recalcular_posiciones', importacion=imp.pk, completar='categoria', aplicar=True, stdout=salida)
+        for r in imp.resultados.all():
+            self.assertEqual((r.posicion, r.posicion_sexo), antes[r.pk][:2])
+        self.assertTrue(imp.resultados.filter(posicion_categoria=1).exists())

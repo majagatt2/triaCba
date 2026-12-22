@@ -255,6 +255,7 @@ COLUMNAS_PLANILLA = {
                'tiempo neto', 'neto'],
     'chip': ['chip'],
 }
+ENCABEZADOS_NOMBRE = set(COLUMNAS_PLANILLA['nombre'] + COLUMNAS_PLANILLA['nombre_solo'] + COLUMNAS_PLANILLA['apellido'])
 PARCIALES_PLANILLA = [
     ('Natación', ['swim', 'natacion', 'nado', 'agua']),
     ('T1', ['t1', 'transicion 1']),
@@ -313,7 +314,7 @@ def _filas_hoja(filas_hoja, modalidad_hoja):
         else:
             nombre = f"{valor(f, 'apellido') or ''} {valor(f, 'nombre_solo') or ''}".strip()
         nombre = ' '.join(nombre.replace(',', ' ').split())
-        if not nombre or _clave(nombre) in ('apellido nombre', 'nombre'):
+        if not nombre or _clave(nombre) in ENCABEZADOS_NOMBRE:      # encabezado repetido en el medio de la hoja
             continue
         tiempo_crudo = valor(f, 'tiempo')
         tiempo = _texto_tiempo(tiempo_crudo)

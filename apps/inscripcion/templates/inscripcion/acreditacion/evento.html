@@ -122,6 +122,14 @@
       <div>
         <h2 class="acr-nombre">{{ p.last_name }}, {{ p.first_name }}</h2>
         <div class="acr-sub">DNI {{ p.dni }} · {{ ficha.edad }} años · {% if p.sexo == 'F' %}Mujer{% else %}Hombre{% endif %}</div>
+        {% with f=ficha.federado %}
+        <div class="acr-federado {{ f.estado }}">
+          {% if f.estado == 'si' %}<i class="bi bi-patch-check-fill"></i> <b>Federado</b> <span>{{ f.desde|date:"d/m/Y" }} al {{ f.hasta|date:"d/m/Y" }}</span>
+          {% elif f.estado == 'pendiente' %}<i class="bi bi-hourglass-split"></i> <b>Carnet sin activar</b> <span>{{ f.desde|date:"d/m/Y" }} al {{ f.hasta|date:"d/m/Y" }}</span>
+          {% elif f.estado == 'vencido' %}<i class="bi bi-dash-circle"></i> No federado <span>carnet hasta el {{ f.hasta|date:"d/m/Y" }}</span>
+          {% else %}<i class="bi bi-dash-circle"></i> No federado{% endif %}
+        </div>
+        {% endwith %}
       </div>
       {% if i.acreditacion %}<span class="acr-tag si" style="font-size:1rem">ACREDITADO</span>
       {% elif ficha.alertas %}<span class="acr-tag no" style="font-size:1rem">REVISAR</span>

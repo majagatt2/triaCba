@@ -1,0 +1,27 @@
+{% comment %}
+  Pie comun de todo el portal (base/index1, index3, index5 y la pagina publica de resultados).
+  Las direcciones de las redes se cambian solo aca. Los estilos estan adentro porque cada base carga un CSS distinto.
+{% endcomment %}
+  <div class="pie-redes">
+    <a href="https://www.instagram.com/triatloncordoba/" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1.2" fill="currentColor" stroke="none"/></svg></a>
+    <a href="https://www.facebook.com/triatloncba" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.6 21v-7.9h2.7l.4-3.1h-3.1V8c0-.9.3-1.5 1.6-1.5h1.6V3.7c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4V10H8v3.1h2.6V21z"/></svg></a>
+    <a href="https://www.youtube.com/user/triatloncba" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.3 9.2v5.6l4.7-2.8z" fill="currentColor" stroke="none"/></svg></a>
+  </div>
+  <div class="copyright">
+    &copy; {% now "Y" %} <strong><span>Asociación Cordobesa de Triatlón y Duatlón - Asociación Civil</span></strong>.
+  </div>
+  <div class="credits">
+    <!-- Licencia de la plantilla: https://bootstrapmade.com/license/ (el credito tiene que quedar) -->
+    Desarrollado por <strong>Mariano Gattesco</strong> &middot; Plantilla base: <a href="https://bootstrapmade.com/" target="_blank" rel="noopener">BootstrapMade</a>
+  </div>
+  <style>
+    .pie-redes { display: flex; justify-content: center; gap: 10px; margin-bottom: 8px; }
+    .pie-redes a { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%;
+                   border: 1px solid currentColor; color: inherit; opacity: .8; }
+    .pie-redes a:hover, .pie-redes a:focus-visible { opacity: 1; background: #D62828; border-color: #D62828; color: #fff; }
+    .pie-redes svg { width: 20px; height: 20px; }
+    #footer .credits a { color: inherit; text-decoration: underline dotted; }
+  </style>

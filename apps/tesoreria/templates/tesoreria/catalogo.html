@@ -1,0 +1,79 @@
+{% extends "tesoreria/base.html" %}
+{% block teso %}
+<form method="post" class="teso-card" id="cat-form">
+  {% csrf_token %}
+  <h3>{% if objeto %}Editar {{ cat.uno }}: {{ objeto }}{% else %}{{ cat.nuevo }}{% endif %}</h3>
+  {% if form.pide_confirmar %}
+  <div class="cat-parecidos" role="alert">
+    <b>¿No es alguno de estos?</b>
+    <ul>{% for p in form.parecidos %}<li>{{ p }}{% if not p.activa %} (inactivo){% endif %}</li>{% endfor %}</ul>
+    <button class="btn btn-sm btn-outline-danger" name="igual" value="on">Es otro: guardar igual</button>
+  </div>
+  {% elif form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="row g-3">
+    {% for campo in form.visible_fields %}
+    <div class="{% if campo.name == 'nombre' or campo.name == 'evento' %}col-12 col-md-6{% else %}col-6 col-md-3{% endif %}">
+      <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}{% if campo.field.required %} *{% endif %}</label>
+      {{ campo }}
+      {% if campo.errors %}<div class="text-danger small">{{ campo.errors|join:" " }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <div class="d-flex gap-2 mt-3">
+    <button class="btn btn-primary"><i class="bi bi-check-lg"></i> {% if objeto %}Guardar{% else %}Agregar{% endif %}</button>
+    {% if objeto %}<a class="btn btn-outline-secondary" href="{% url 'tesoreria_catalogo' tipo %}">Cancelar</a>{% endif %}
+  </div>
+</form>
+
+<div class="teso-card p-0">
+  <div class="cat-barra">
+    <input type="search" id="cat-buscar" class="form-control" placeholder="Buscar…" aria-label="Buscar en la lista">
+    <label class="form-check-label text-nowrap"><input type="checkbox" class="form-check-input" id="cat-inactivos"> Ver inactivos ({{ inactivos }})</label>
+  </div>
+  <table class="table teso-tabla align-middle mb-0">
+    <thead><tr><th>Nombre</th><th class="cat-ancho">{% if tipo == 'proveedores' %}CUIT · Rubro{% else %}Evento{% endif %}</th><th class="teso-num cat-ancho">Movimientos</th><th class="cat-ancho">Último uso</th><th></th></tr></thead>
+    <tbody>
+    {% for o in lista %}
+      <tr class="cat-fila{% if not o.activa %} inactiva{% endif %}" data-texto="{{ o.texto }}"{% if not o.activa %} hidden{% endif %}>
+        <td><b>{{ o.nombre }}</b>{% if not o.activa %} <span class="badge bg-secondary">Inactivo</span>{% endif %}</td>
+        <td class="cat-ancho">{% if tipo == 'proveedores' %}{{ o.cuit }}{% if o.cuit and o.rubro %} · {% endif %}{{ o.rubro }}{% else %}{{ o.evento.nombreEvento|default:"" }}{% endif %}</td>
+        <td class="teso-num cat-ancho">{{ o.usos }}</td>
+        <td class="cat-ancho">{{ o.ultimo|date:"d/m/Y"|default:"—" }}</td>
+        <td class="text-end text-nowrap">
+          {% if o.del_sistema %}<small>La usa el sistema</small>{% else %}
+          <a class="btn btn-sm btn-outline-primary" href="{% url 'tesoreria_catalogo_editar' tipo o.pk %}">Editar</a>
+          <form method="post" action="{% url 'tesoreria_catalogo_activar' tipo o.pk %}" class="d-inline">
+            {% csrf_token %}<input type="hidden" name="activa" value="{% if o.activa %}0{% else %}1{% endif %}">
+            <button class="btn btn-sm {% if o.activa %}btn-outline-secondary{% else %}btn-outline-success{% endif %}">{% if o.activa %}Desactivar{% else %}Activar{% endif %}</button>
+          </form>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="text-muted text-center py-3 mb-0" id="cat-nada" hidden>Nada coincide con lo que escribiste.</p>
+</div>
+<style>
+  .cat-barra { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 12px 16px; }
+  .cat-barra input[type=search] { flex: 1 1 220px; max-width: 420px; }
+  .cat-fila.inactiva { opacity: .65; }
+  .cat-parecidos { background: #FDF1D8; border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; }
+  .cat-parecidos ul { margin: 4px 0 8px; }
+  @media (max-width: 720px) { .cat-ancho { display: none; } }
+</style>
+<script>
+(function () {
+  var q = document.getElementById('cat-buscar'), ina = document.getElementById('cat-inactivos');
+  function limpio(t) { return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
+  function filtrar() {
+    var palabras = limpio(q.value).split(/\s+/), n = 0;
+    document.querySelectorAll('.cat-fila').forEach(function (f) {
+      var ver = (ina.checked || !f.classList.contains('inactiva')) && palabras.every(function (p) { return f.dataset.texto.indexOf(p) >= 0; });
+      f.hidden = !ver; if (ver) n++;
+    });
+    document.getElementById('cat-nada').hidden = n > 0;
+  }
+  q.addEventListener('input', filtrar); ina.addEventListener('change', filtrar);
+})();
+</script>
+{% endblock %}

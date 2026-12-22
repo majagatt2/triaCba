@@ -1,7 +1,7 @@
 """
 Pantalla de acreditacion para la mesa del evento (sin entrar al Admin).
 
-- /inscripcion/acreditacion/            eventos de estos dias para elegir
+- /inscripcion/acreditacion/            el proximo evento (un evento sale de aca al dia siguiente de su fecha)
 - /inscripcion/acreditacion/<evento>/   buscar atleta (DNI, apellido, nombre o Nº corredor),
                                          ver su ficha y acreditarlo
 
@@ -28,8 +28,8 @@ from apps.inscripcion.models import Eventos, Inscripcion, hoy_cordoba
 
 GRUPO_ACREDITADOR = 'Acreditador'
 ZONA = ZoneInfo('America/Argentina/Cordoba')
-DIAS_ANTES = 3      # eventos que se muestran: desde hace 3 dias...
-DIAS_DESPUES = 30   # ...hasta dentro de 30 dias
+DIAS_DESPUES = 30   # se muestran la proxima fecha (falte lo que falte) y las que haya dentro de 30 dias
+MAX_ANTERIORES = 6  # con ?anteriores=1 (solo staff): las ultimas que ya pasaron
 MAX_RESULTADOS = 30
 
 
@@ -50,6 +50,20 @@ def _archivo_cargado(archivo, default):
     """True si el FileField tiene un archivo real (no el valor por defecto del modelo)."""
     nombre = getattr(archivo, 'name', '') or ''
     return bool(nombre) and nombre != default
+
+
+def federado(persona, fecha):
+    """Situacion de federado (= asociado activo) el dia del evento, con el periodo del carnet.
+    estado: 'si' | 'pendiente' (carnet cargado, sin activar) | 'vencido' | 'no' (nunca se asocio)."""
+    from apps.socio.situacion import situacion_de
+    s = situacion_de(persona, fecha)
+    if not s.actual:
+        return {'estado': 'no'}
+    desde, hasta = s.actual.inicio_periodo, s.vencimiento
+    if desde > fecha:                       # el unico carnet empieza despues del evento
+        return {'estado': 'no'}
+    estado = 'vencido' if not s.es_socio else 'si' if s.aprobado else 'pendiente'
+    return {'estado': estado, 'desde': desde, 'hasta': hasta}
 
 
 def ficha(inscripcion):
@@ -118,6 +132,7 @@ def ficha(inscripcion):
         'comprobante_url': (inscripcion.comprobPago.url
                             if _archivo_cargado(inscripcion.comprobPago, 'media/pagos/sin_costo.jpg') else ''),
         'alertas': alertas,
+        'federado': federado(p, fecha),
         'acreditado_en': acreditado_en,
         'temporada': temporada_atleta(p, inscripcion.eventoRelacionado),
     }
@@ -127,16 +142,23 @@ def ficha(inscripcion):
 @solo_acreditadores
 def acreditacion_inicio(request):
     hoy = hoy_cordoba()
-    eventos = (Eventos.objects
-               .filter(fechaEvento__gte=hoy - timedelta(days=DIAS_ANTES),
-                       fechaEvento__lte=hoy + timedelta(days=DIAS_DESPUES))
-               .select_related('tipo')
+    ver_anteriores = request.user.is_staff and request.GET.get('anteriores') == '1'
+    if ver_anteriores:
+        eventos = Eventos.objects.filter(fechaEvento__lt=hoy)
+    else:
+        proxima = (Eventos.objects.filter(fechaEvento__gte=hoy).order_by('fechaEvento')
+                   .values_list('fechaEvento', flat=True).first()) or hoy
+        eventos = Eventos.objects.filter(fechaEvento__gte=hoy,
+                                         fechaEvento__lte=max(proxima, hoy + timedelta(days=DIAS_DESPUES)))
+    eventos = (eventos.select_related('tipo')
                .annotate(n_inscriptos=Count('inscripcion'),
                          n_aprobados=Count('inscripcion', filter=Q(inscripcion__confirm_pago=True)),
                          n_acreditados=Count('inscripcion', filter=Q(inscripcion__acreditacion=True)))
-               .order_by('fechaEvento'))
+               .order_by('-fechaEvento' if ver_anteriores else 'fechaEvento', 'nombreEvento'))
+    if ver_anteriores:
+        eventos = eventos[:MAX_ANTERIORES]
     return render(request, 'inscripcion/acreditacion/inicio.html',
-                  {'eventos': eventos, 'hoy': hoy, 'base_acreditacion': base_para(request.user)})
+                  {'eventos': eventos, 'hoy': hoy, 'ver_anteriores': ver_anteriores, 'base_acreditacion': base_para(request.user)})
 
 
 def _buscar(evento, q):

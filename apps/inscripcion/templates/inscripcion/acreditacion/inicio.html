@@ -5,7 +5,7 @@
 <div class="acr">
   <div class="acr-card">
     <h1 class="acr-titulo">Acreditación</h1>
-    <p class="acr-sub">Elegí el evento para acreditar a los atletas en la mesa.</p>
+    <p class="acr-sub">{% if ver_anteriores %}Eventos que ya pasaron, para consultar o corregir.{% else %}Elegí el evento para acreditar a los atletas en la mesa.{% endif %}</p>
   </div>
 
   {% if eventos %}
@@ -23,7 +23,10 @@
     {% endfor %}
   </div>
   {% else %}
-  <div class="acr-card">No hay eventos entre hace 3 días y dentro de 30 días.</div>
+  <div class="acr-card">{% if ver_anteriores %}No hay eventos anteriores.{% else %}No hay ningún evento próximo cargado.{% endif %}</div>
+  {% endif %}
+  {% if request.user.is_staff %}
+  <p class="acr-ayuda">{% if ver_anteriores %}<a class="acr-volver" href="{% url 'acreditacion' %}">← Volver al próximo evento</a>{% else %}<a class="acr-volver" href="?anteriores=1">Ver eventos que ya pasaron</a>{% endif %}</p>
   {% endif %}
 </div>
 {% endblock %}

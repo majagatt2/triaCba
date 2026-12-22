@@ -54,6 +54,11 @@
 .acr-ficha.ya { border-top-color: var(--agua); }
 .acr-ficha-cab { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
 .acr-nombre { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 2.1rem; color: var(--lago); line-height: 1.05; margin: 0; }
+.acr-federado { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: .95rem; color: var(--gris); }
+.acr-federado span { font-variant-numeric: tabular-nums; }
+.acr-federado.si b, .acr-federado.si i { color: #1C7C9C; }
+.acr-federado.si i { font-size: 1.25rem; }
+.acr-federado.pendiente b, .acr-federado.pendiente i { color: #7A5300; }
 .acr-datos { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 18px; margin: 14px 0; }
 .acr-datos div small { display: block; color: var(--gris); font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; }
 .acr-datos div span { font-weight: 600; }
