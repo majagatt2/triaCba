@@ -65,10 +65,19 @@ class Command(BaseCommand):
         except Exception as e:   # nunca frena el envio de mails
             self.stdout.write(f'Mercado Pago: no se pudo sincronizar ({e.__class__.__name__}: {e})')
 
+    def comprobantes(self):
+        """Al final, porque puede tardar un par de minutos: busca los ingresos en los comprobantes que subieron los atletas."""
+        try:
+            from apps.tesoreria.comprobantes import pasada
+            pasada(log=lambda t: self.stdout.write(f"{time.strftime('%d/%m %H:%M')} Comprobantes: {t}"))
+        except Exception as e:
+            self.stdout.write(f'Comprobantes: {e.__class__.__name__}: {e}')
+
     def handle(self, *args, **opciones):
         self.repetir = opciones['cada_minutos'] > 0
         self.tesoreria()
         self.tanda(opciones['cantidad'])
+        self.comprobantes()
         while self.repetir:
             time.sleep(opciones['cada_minutos'] * 60)
             self.tanda(opciones['cantidad'])

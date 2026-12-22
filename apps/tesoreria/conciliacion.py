@@ -3,6 +3,7 @@ Une los ingresos del banco y de Mercado Pago con lo que declararon los atletas (
 
 Se asigna SOLO si no hay dudas: misma persona (por CUIL / DNI o, en Mercado Pago, nombre y apellido), mismo importe (hasta
 $ 100 de diferencia) y fecha cercana. Mercado Pago manda las letras con acento como un espacio ("Mart N Nicol S Sparano"). Lo demás se ofrece como sugerencia en Tesorería > Conciliar pagos y lo confirma una persona.
+Las transferencias sin nombre se unen por el codigo que figura en el comprobante (ver comprobantes.py).
 Un ingreso puede cubrir varios pagos (una familia) y un pago no se puede unir a mas plata de la que declara.
 """
 import re
@@ -16,7 +17,8 @@ from django.db.models import Sum
 from apps.inscripcion.models import Inscripcion
 from apps.socio.models import AsociadoPagos
 
-from .models import Categoria, Cuenta, Gestion, Movimiento, PagoAplicado, Unidad
+from .comprobantes import coincide
+from .models import Categoria, Cuenta, Gestion, LecturaComprobante, Movimiento, PagoAplicado, Unidad
 
 DIAS = {'cuil': 10, 'nombre': 5, 'parecido': 2}       # segun como se reconocio a la persona
 DIAS_CUIL = DIAS['cuil']
@@ -59,6 +61,8 @@ def _saldado(resta, total):
 
 class Pago:
     """Lo que alguien declaro haber pagado: una inscripcion ('i') o una cuota de asociado ('s')."""
+    leido = ''                                    # texto del comprobante, si ya se leyo
+
     def __init__(self, tipo, obj, aplicado=None):
         self.tipo, self.obj, self.clave = tipo, obj, f'{tipo}{obj.pk}'
         self.persona = obj.persona if tipo == 'i' else obj.personaAsociada
@@ -97,6 +101,10 @@ def pagos_declarados(solo_pendientes=True):
     pagos += [Pago('s', s, aplicado.get(f's{s.pk}')) for s in
               AsociadoPagos.objects.filter(fechaPago__gte=desde, montoAbonado__gt=0, personaAsociada__isnull=False)
               .select_related('personaAsociada')]
+    leidos = {(f'i{i}' if i else f's{c}'): t for i, c, t in
+              LecturaComprobante.objects.exclude(texto='').values_list('inscripcion', 'cuota', 'texto')}
+    for p in pagos:
+        p.leido = leidos.get(p.clave, '')
     return [p for p in pagos if not _saldado(p.resta, p.importe)] if solo_pendientes else pagos
 
 
@@ -157,8 +165,8 @@ def unir(m, pago, usuario=None, automatico=False):
 def separar(aplicacion):
     m = aplicacion.movimiento
     aplicacion.delete()
-    m.revisar = True
-    m.save(update_fields=['revisar'])
+    m.revisar = m.no_asignar = True
+    m.save(update_fields=['revisar', 'no_asignar'])
 
 
 def completar_unidades():
@@ -178,8 +186,14 @@ def asignar_automaticamente(usuario=None):
     pagos = pagos_declarados()
     unidos = 0
     for m in ingresos_sin_asignar():
-        if m.unido:                                 # ya lo empezo a unir una persona
+        if m.unido or m.no_asignar:                 # ya lo empezo a unir, o lo separo, una persona
             continue
+        por_codigo = [p for p in pagos if p.leido and p.resta == p.importe and abs(p.importe - m.importe) <= TOLERANCIA
+                      and coincide(m, p, con_errores=True)]
+        if por_codigo:
+            if len(por_codigo) == 1 and unir(m, por_codigo[0], usuario, automatico=True):
+                unidos += 1
+            continue                                # el mismo comprobante en dos pagos: que lo mire alguien
         texto = _texto(m.concepto)
         posibles = []
         for p in pagos:
@@ -215,13 +229,17 @@ def sugerencias(m, pagos, maximo=5):
         elif p.apellido_en(texto):
             puntos += 25
             razones.append('mismo apellido')
+        cod = coincide(m, p, con_errores=abs(p.resta - m.resta) <= TOLERANCIA)
+        if cod:
+            puntos += 60
+            razones.insert(0, 'el código está en su comprobante' if cod == 'codigo' else 'el CUIL de quien pagó está en su comprobante')
         if p.resta == m.resta:
             puntos += 30
             razones.append('mismo importe')
         elif abs(p.resta - m.resta) <= TOLERANCIA:
             puntos += 28
             razones.append('casi el mismo importe')
-        elif p.resta > m.resta and not como:
+        elif p.resta > m.resta and not como and not cod:
             continue
         if dias <= 3:
             puntos += 15

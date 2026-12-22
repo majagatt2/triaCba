@@ -8,10 +8,11 @@ from django.urls import reverse
 
 from apps.inscripcion.models import Eventos, EventoTipo, Inscripcion
 
+from . import comprobantes as comp
 from . import conciliacion as con
 from . import mercadopago as mp
 from . import nacion as bna
-from .models import Categoria, Cuenta, ExtractoBanco, Gestion, Movimiento, PagoAplicado, Unidad
+from .models import Categoria, Cuenta, ExtractoBanco, Gestion, LecturaComprobante, Movimiento, PagoAplicado, Unidad
 from .tests import Base, usuario
 
 HOY = date(2026, 12, 22)
@@ -257,6 +258,73 @@ class ConciliarTests(NacionBase):
         self.assertRedirects(self.client.get(buscar), reverse('tesoreria_conciliar'))
         self.client.login(username='conta', password='x')
         self.assertEqual(self.client.get(desde).status_code, 403)
+
+    def leer(self, pago, texto):
+        from django.utils import timezone
+        LecturaComprobante.objects.create(**{'inscripcion': pago}, archivo='x', texto=comp.limpio(texto), leido_en=timezone.now())
+
+    def test_por_el_codigo_del_comprobante(self):
+        beto, codigo = usuario('beto'), 'XJ8G7V957L1DWLPWNEMPYR'
+        i, otro = self.inscribir(self.ana, 135000), self.inscribir(beto, 135000)
+        m = self.cobro('Transferencia recibida · Bank Transfer', 135000, codigo=codigo, id_externo='mp|131350250702|payment|bruto', referencia='131350250702')
+        self.assertEqual(con.asignar_automaticamente(), 0)
+        self.leer(otro, 'Número de operación AAAA7V957L1DWLPWNEMZZZ')
+        self.leer(i, 'Monto $ 135.000 Número de operación XJ8G7V957LIDWLPVNEMPYR')          # el lector confundio dos letras
+        self.assertIn('código', con.sugerencias(con.ingresos_sin_asignar()[0], con.pagos_declarados())[0][2][0])
+        self.assertEqual(con.asignar_automaticamente(), 1)
+        self.assertEqual(m.aplicaciones.get().inscripcion, i)
+        comp.limpiar()
+        self.assertEqual([x.texto != '' for x in LecturaComprobante.objects.order_by('inscripcion_id')], [False, True])
+        con.separar(m.aplicaciones.get())                                         # si alguien lo separa, no se vuelve a unir solo
+        LecturaComprobante.objects.filter(inscripcion=i).update(texto=codigo)
+        self.assertEqual(con.asignar_automaticamente(), 0)
+
+    def test_comprobante_repetido_o_de_otro_importe_no_se_une_solo(self):
+        i, j = self.inscribir(self.ana, 135000), self.inscribir(usuario('beto'), 135000)
+        m = self.cobro('Transferencia recibida · Bank Transfer', 135000, id_externo='mp|131350250702|payment|bruto', referencia='131350250702')
+        self.leer(i, 'operacion 131350250702'), self.leer(j, 'operacion 131350250702')
+        self.assertEqual(con.asignar_automaticamente(), 0)
+        LecturaComprobante.objects.filter(inscripcion=j).delete()
+        Movimiento.objects.filter(pk=m.pk).update(importe=270000)
+        self.assertEqual(con.asignar_automaticamente(), 0)
+        self.assertEqual(con.sugerencias(con.ingresos_sin_asignar()[0], con.pagos_declarados())[0][1].obj, i)
+
+    def test_cuil_de_un_familiar_en_el_comprobante(self):
+        i = self.inscribir(self.ana)
+        self.leer(i, 'De: MADRE CUIT/CUIL 27416821734 Para: 30-70807931-2 Asociacion')
+        self.assertEqual(self.pagar('27416821734').asignados, 1)
+
+    def test_lee_pdf_foto_y_pide_los_codigos(self):
+        from io import StringIO
+        from unittest import mock
+        from django.core.management import call_command
+        from PIL import Image, ImageDraw, ImageFont
+        from reportlab.pdfgen import canvas
+        if not comp.disponible():
+            self.skipTest('sin tesseract')
+        pdf, png = BytesIO(), BytesIO()
+        c = canvas.Canvas(pdf)
+        for k, t in enumerate(['Transferencia Inmediata', 'Monto $ 195.000,00', 'Apellido y Nombre MADRE DE ANA', 'Operacion XJ8G7V957L1DWLPWNEMPYR']):
+            c.drawString(80, 700 - 30 * k, t)
+        c.save()
+        foto = Image.new('RGB', (900, 300), 'white')
+        ImageDraw.Draw(foto).text((30, 100), 'Operacion 131350250799', fill='black', font=ImageFont.truetype('DejaVuSans.ttf', 44))
+        foto.save(png, 'PNG')
+        a, b = self.inscribir(self.ana), self.inscribir(usuario('beto'))
+        a.comprobPago.save('a.pdf', SimpleUploadedFile('a.pdf', pdf.getvalue()))
+        b.comprobPago.save('b.png', SimpleUploadedFile('b.png', png.getvalue()))
+        ma = self.cobro('Transferencia recibida · Bank Transfer', id_externo='mp|131350250702|payment|bruto', referencia='131350250702')
+        mb = self.cobro('Transferencia recibida · Bank Transfer', id_externo='mp|131350250799|payment|bruto', referencia='131350250799')
+        r = mock.Mock(status_code=200, ok=True, json=lambda: {'point_of_interaction': {'transaction_data': {'e2e_id': 'XJ8G7V957L1DWLPWNEMPYR'}}})
+        nada = mock.Mock(status_code=404, ok=False)
+        with self.settings(MERCADOPAGO_ACCESS_TOKEN='x'), mock.patch('requests.get', side_effect=lambda u, **k: r if u.endswith('702') else nada):
+            salida = StringIO()
+            call_command('leer_comprobantes', stdout=salida)
+        self.assertIn('1 códigos · 2 comprobantes leídos · 2 ingresos unidos', salida.getvalue())
+        self.assertEqual((ma.aplicaciones.get().inscripcion, mb.aplicaciones.get().inscripcion), (a, b))
+        self.assertEqual(Movimiento.objects.get(pk=mb.pk).codigo, '-')
+        self.assertEqual(comp.leer_pendientes(), 0)
+        a.comprobPago.delete(), b.comprobPago.delete()
 
     def test_ficha_de_aprobaciones_y_no_encontrados(self):
         from django.contrib.auth.models import Group

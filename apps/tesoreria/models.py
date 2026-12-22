@@ -235,6 +235,9 @@ class Movimiento(models.Model):
     cuit = models.CharField('CUIL / CUIT del otro', max_length=11, blank=True, default='', db_index=True)
     persona = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                                 related_name='movimientos', verbose_name='Persona')
+    codigo = models.CharField('Código de la transferencia', max_length=40, blank=True, default='',
+                              help_text='El "número de operación" que figura en el comprobante (ver comprobantes.py).')
+    no_asignar = models.BooleanField(default=False, help_text='Alguien lo separó a mano: no se vuelve a unir solo.')
     creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                                    related_name='+')
     creado_en = models.DateTimeField(auto_now_add=True)
@@ -306,6 +309,15 @@ class ExtractoBanco(models.Model):
 
     def __str__(self):
         return f'{self.cuenta} {self.desde:%d/%m/%Y} a {self.hasta:%d/%m/%Y}'
+
+
+class LecturaComprobante(models.Model):
+    """El texto leido de un comprobante de pago, mientras se busca su ingreso (ver comprobantes.py)."""
+    inscripcion = models.OneToOneField('inscripcion.Inscripcion', null=True, blank=True, on_delete=models.CASCADE, related_name='+')
+    cuota = models.OneToOneField('socio.AsociadoPagos', null=True, blank=True, on_delete=models.CASCADE, related_name='+')
+    archivo = models.CharField(max_length=250)
+    texto = models.TextField(blank=True)
+    leido_en = models.DateTimeField()
 
 
 class PagoAplicado(models.Model):
