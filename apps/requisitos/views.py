@@ -108,7 +108,8 @@ def _datos_pago(insc):
         alertas.append(f'Informó $ {precio - insc.montoAbonado:,} menos que el precio.'.replace(',', '.'))
     if costo and costo.asociado == '1' and not socio:
         alertas.append('Eligió el precio de asociado y hoy no tiene la asociación aprobada y vigente.')
-    return {'costo': costo, 'precio': precio, 'socio': socio, 'alertas': alertas}
+    from apps.tesoreria.conciliacion import estado_del_pago
+    return {'costo': costo, 'precio': precio, 'socio': socio, 'alertas': alertas, 'cuenta': estado_del_pago(insc)}
 
 
 @hora_de_cordoba

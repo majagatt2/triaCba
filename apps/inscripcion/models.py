@@ -155,6 +155,17 @@ class Eventos(models.Model):
     deslinde_en_papel = models.BooleanField(
         'Deslinde en papel', default=False,
         help_text='Normalmente se declara al inscribirse y queda aprobado solo. Tildar si se entrega firmado en papel.')
+    # Acreditacion (22/12/2026, ver qr.py): van en el email de aprobacion y en el recordatorio con el QR
+    acreditacion_cuando = models.CharField(
+        'Acreditación: día y hora', max_length=200, blank=True, default='',
+        help_text='Ej: "Sábado 23/01 de 17 a 20 h, o domingo 24/01 de 6 a 7 h". '
+                  'Si está vacío, no sale el recordatorio con el QR.')
+    acreditacion_lugar = models.CharField(
+        'Acreditación: lugar', max_length=150, blank=True, default='',
+        help_text='Ej: "Club Náutico, Costanera s/n". Si está vacío, se usa el lugar del evento.')
+    recordatorio_dias = models.PositiveSmallIntegerField(
+        'Recordatorio con el QR: días antes', default=1,
+        help_text='1 = el día anterior al evento. Si se acreditan desde el día anterior, conviene 2. 0 = no enviar.')
 
     class Meta:
         verbose_name = 'EVENTO'
@@ -334,6 +345,11 @@ class Inscripcion(models.Model):
     # la pone el sistema al crearse (el atleta no la ve ni la escribe). Las inscripciones anteriores
     # a este campo tienen la fecha de pago (ver migracion 0033).
     creado = models.DateTimeField('Inscripto el', default=timezone.now, editable=False, db_index=True)
+    # QR (22/12/2026, ver qr.py). juego: el codigo del juego de stickers entregado (para el control de transicion)
+    juego_stickers = models.CharField('Juego de stickers', max_length=4, blank=True, default='', editable=False)
+    qr_pendiente = models.BooleanField('Falta enviarle el QR', default=False, editable=False)
+    qr_enviado_en = models.DateTimeField('Email con el QR', null=True, blank=True, editable=False)
+    recordatorio_evento_en = models.DateTimeField('Recordatorio del evento', null=True, blank=True, editable=False)
 
 
     class Meta:
@@ -386,6 +402,17 @@ class Inscripcion(models.Model):
 
 
 
+
+
+class InscripcionCambio(models.Model):
+    """Lo que se corrigio en la mesa de acreditacion: que, quien y cuando (ver correcciones.py)."""
+    inscripcion = models.ForeignKey(Inscripcion, on_delete=models.CASCADE, related_name='cambios')
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+')
+    fecha = models.DateTimeField(auto_now_add=True)
+    detalle = models.CharField(max_length=500)
+
+    class Meta:
+        ordering = ['-fecha', '-id']
 
 
 # ---------------------------------------------------------------------------------------------------------

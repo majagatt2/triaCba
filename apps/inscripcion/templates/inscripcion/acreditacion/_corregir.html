@@ -1,0 +1,59 @@
+{# Correccion de datos en la mesa. Usa ficha, opciones, cambios, ver, mod. Las reglas las controla correcciones.py #}
+<details class="acr-corregir">
+  <summary><i class="bi bi-pencil-square"></i> Corregir datos</summary>
+  <form method="post" id="acr-corregir">
+    {% csrf_token %}
+    <input type="hidden" name="inscripcion" value="{{ i.pk }}">{% if ver %}<input type="hidden" name="ver" value="{{ ver }}"><input type="hidden" name="mod" value="{{ mod }}">{% endif %}
+    <div class="acr-corregir-campos">
+      {% if request.user.is_staff %}
+      <label>Fecha de nacimiento<input type="date" name="fechaNacimiento" class="form-control" value="{{ p.fechaNacimiento|date:'Y-m-d' }}"></label>
+      <label>Sexo<select name="sexo" class="form-select"><option value="F"{% if p.sexo == 'F' %} selected{% endif %}>Mujer</option><option value="M"{% if p.sexo == 'M' %} selected{% endif %}>Hombre</option></select></label>
+      {% endif %}
+      <label>Modalidad<select name="modalidad" class="form-select" data-actual="{{ i.modalidad }}"></select></label>
+      <label>Distancia<select name="distancia" class="form-select" data-actual="{{ i.distancia }}"></select></label>
+      <label>Categoría<select name="categoria" class="form-select" data-actual="{{ i.categoria }}"></select></label>
+      <label>Bici<select name="bici" class="form-select" data-actual="{{ i.bici }}"></select></label>
+      <label>Equipo (posta)<input name="nombreEquipoPosta" class="form-control" maxlength="40" value="{{ i.nombreEquipoPosta|default:'' }}"></label>
+      <label>Obra social<input name="obra_social" class="form-control" maxlength="60" value="{{ i.obra_social }}"></label>
+    </div>
+    <p class="acr-ayuda" id="acr-corregir-edad"></p>
+    <button type="submit" name="accion" value="corregir" class="btn btn-primary">Guardar corrección</button>
+    {% if not request.user.is_staff %}<span class="acr-ayuda">La fecha de nacimiento la corrige la Asociación.</span>{% endif %}
+  </form>
+</details>
+{% if cambios %}
+<details class="acr-corregir"><summary>Ya se corrigió ({{ cambios|length }})</summary>
+  <ul class="acr-cambios">{% for c in cambios %}<li>{{ c.detalle }}<small> · {{ c.usuario.first_name|default:c.usuario.username }}</small></li>{% endfor %}</ul>
+</details>
+{% endif %}
+{{ opciones|json_script:"acr-opciones" }}
+<script>
+  (function () {
+    var op = JSON.parse(document.getElementById('acr-opciones').textContent), f = document.getElementById('acr-corregir'), e = f.elements;
+    var calculo = '{{ evento.fecha_calculo_edad|date:"Y-m-d" }}', nacActual = '{{ p.fechaNacimiento|date:"Y-m-d" }}', sexoActual = '{{ p.sexo }}';
+    function edad() {
+      var n = (e.fechaNacimiento ? e.fechaNacimiento.value : nacActual).split('-'), c = calculo.split('-');
+      if (n.length !== 3 || +n[0] < 1900) return null;
+      return c[0] - n[0] - ((c[1] + c[2] < n[1] + n[2]) ? 1 : 0);
+    }
+    function llenar(sel, valores, elegido) {
+      var actual = sel.dataset.actual, lista = valores.slice();
+      if (!lista.length && actual) lista = [actual];
+      sel.innerHTML = '';
+      if (lista.indexOf(elegido) < 0) { var v = new Option(elegido && elegido !== 'Elegir' ? 'Elegir (tenía ' + elegido + ')' : 'Elegir', ''); v.selected = true; sel.add(v); sel.required = sel.name !== 'bici'; }
+      lista.forEach(function (x) { sel.add(new Option(x, x, x === elegido, x === elegido)); });
+    }
+    function armar(primera) {
+      var m = op[e.modalidad.value] || {distancias: [], bicis: [], categorias: []}, a = edad(), s = e.sexo ? e.sexo.value : sexoActual;
+      var aptas = m.categorias.filter(function (c) {
+        return (a === null || ((c.d === null || a >= c.d) && (c.h === null || a <= c.h))) && (!c.s || !s || c.s === s);
+      }).map(function (c) { return c.n; });
+      var antes = function (x) { return primera ? x.dataset.actual : (x.value || x.dataset.actual); };
+      llenar(e.distancia, m.distancias, antes(e.distancia)); llenar(e.bici, m.bicis, antes(e.bici)); llenar(e.categoria, aptas, antes(e.categoria));
+      document.getElementById('acr-corregir-edad').textContent = a === null ? '' : 'Categorías para ' + a + ' años (al ' + calculo.split('-').reverse().join('/') + ').';
+    }
+    llenar(e.modalidad, Object.keys(op), e.modalidad.dataset.actual);
+    armar(true);
+    [e.modalidad, e.fechaNacimiento, e.sexo].forEach(function (x) { if (x) x.addEventListener('change', function () { armar(false); }); });
+  })();
+</script>

@@ -5,7 +5,7 @@ from django.conf.urls.static import static
 #from apps.inscripcion.views import *
 from apps.inscripcion.views import EventosListDetalles, EventosList, EventosPublicoList,InscripcionEventoUsuarioList,InscripcionEventoCreate, InscripcionEventoList,InscripcionEventoListPublico, listPruebas, InscripcionPublicoEventoCreate, inscripcion_recibida, cuil_registrado
 from django.contrib.auth.decorators import login_required
-from apps.inscripcion.views_acreditacion import acreditacion_inicio, acreditacion_evento
+from apps.inscripcion.views_acreditacion import acreditacion_inicio, acreditacion_evento, acreditacion_leer_qr
 from apps.inscripcion import views_resultados as vr
 
 
@@ -32,6 +32,7 @@ urlpatterns = [
     # mesa de acreditacion del evento (staff o grupo Acreditador)
     path('acreditacion/', acreditacion_inicio, name='acreditacion'),
     path('acreditacion/<int:pk>/', acreditacion_evento, name='acreditacion_evento'),
+    path('acreditacion/<int:pk>/leer_qr/', acreditacion_leer_qr, name='acreditacion_leer_qr'),
 
     # cronometraje: Excel para Time Control, resultados de la carrera y "Mis carreras"
     path('timecontrol/<int:pk>/excel/', vr.exportar_timecontrol, name='exportar_timecontrol'),

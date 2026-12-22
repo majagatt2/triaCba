@@ -23,6 +23,7 @@ Reglas de la importacion:
 import csv
 import io
 import json
+import re
 from datetime import date, datetime, time, timedelta, timezone as tz
 from decimal import Decimal, InvalidOperation
 
@@ -261,6 +262,8 @@ def importar_csv(texto, log=lambda *a: None):
                                                 origen__in=[Movimiento.ORIGEN_HISTORICO, Movimiento.ORIGEN_MANUAL],
                                                 fecha__gte=desde_inicial()))   # lo anterior ya esta completo en la planilla
     nuevos, unidos, saldo, saldo_fecha, vistos = [], [], None, None, 0
+    from .nacion import _buscador_de_personas
+    persona_de = _buscador_de_personas()
     for fila in filas:
         tipo = (fila.get('RECORD_TYPE') or '').strip()
         cuando = _fecha(fila.get('DATE'))
@@ -299,16 +302,21 @@ def importar_csv(texto, log=lambda *a: None):
                     candidatos.remove(otro)
                     unidos.append(otro)
                     continue
+            documento = re.sub(r'\D', '', fila.get('PAYER_ID_NUMBER') or '')[:11] if importe > 0 else ''
             nuevos.append(Movimiento(
+                cuit=documento, persona=persona_de(documento) if documento else None,
                 cuenta=cuenta, fecha=dia, importe=importe, concepto=_texto(fila, parte),
                 detalle_banco=f'{fila.get("DESCRIPTION", "")} · {fila.get("PAYMENT_METHOD", "")}'.strip(' ·')[:250],
                 referencia=fila['SOURCE_ID'].strip()[:60], categoria=gastos if es_gasto else None,
                 comprobante_tipo=Comprobante.TRANSFERENCIA if (fila.get('DESCRIPTION') == 'payout') else '',
                 origen=Movimiento.ORIGEN_IMPORTADO, clave_origen=clave, id_externo=clave, revisar=not es_gasto))
     Movimiento.objects.bulk_create(nuevos)
+    from .conciliacion import asignar_automaticamente
+    asignados = asignar_automaticamente()
     a_revisar = sum(1 for m in nuevos if m.revisar)
     resumen = (f'{vistos} operaciones de Mercado Pago · {len(nuevos)} movimientos nuevos ({a_revisar} a revisar)'
-               f' · {len(unidos)} ya estaban cargados y se unieron')
+               f' · {len(unidos)} ya estaban cargados y se unieron'
+               f' · {asignados} pagos de atletas asignados solos')
     log(resumen)
     return {'nuevos': len(nuevos), 'unidos': len(unidos), 'a_revisar': a_revisar, 'saldo': saldo,
             'saldo_fecha': saldo_fecha, 'resumen': resumen}

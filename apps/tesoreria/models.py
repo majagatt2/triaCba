@@ -231,6 +231,10 @@ class Movimiento(models.Model):
                                   help_text='Lo completa la importación automática: así un movimiento nunca entra dos veces.')
     revisar = models.BooleanField('A revisar', default=False,
                                   help_text='Entró solo desde el banco o Mercado Pago y falta confirmar categoría, gestión y unidad.')
+    # quien mando o recibio la plata, segun el banco (22/12/2026, ver nacion.py)
+    cuit = models.CharField('CUIL / CUIT del otro', max_length=11, blank=True, default='', db_index=True)
+    persona = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                related_name='movimientos', verbose_name='Persona')
     creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                                    related_name='+')
     creado_en = models.DateTimeField(auto_now_add=True)
@@ -275,3 +279,49 @@ class SincronizacionMP(models.Model):
 
     def __str__(self):
         return f'{self.desde:%d/%m/%Y} a {self.hasta:%d/%m/%Y} · {self.get_estado_display()}'
+
+
+class ExtractoBanco(models.Model):
+    """Cada archivo del banco que se subio (ver nacion.py)."""
+    cuenta = models.ForeignKey(Cuenta, on_delete=models.PROTECT, related_name='extractos')
+    archivo = models.CharField(max_length=200, blank=True)
+    desde = models.DateField()
+    hasta = models.DateField()
+    saldo = models.DecimalField('Saldo según el banco', max_digits=14, decimal_places=2)
+    diferencia = models.DecimalField('Portal menos banco', max_digits=14, decimal_places=2, default=0)
+    diferencia_inicial = models.DecimalField('Diferencia que ya había antes del primer archivo', max_digits=14, decimal_places=2,
+                                             null=True, blank=True)
+    nuevos = models.PositiveIntegerField(default=0)
+    unidos = models.PositiveIntegerField(default=0)
+    repetidos = models.PositiveIntegerField(default=0)
+    asignados = models.PositiveIntegerField(default=0)
+    sin_completar = models.PositiveIntegerField(default=0)
+    subido_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    subido_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-id']
+        verbose_name = 'Extracto del banco'
+        verbose_name_plural = 'Extractos del banco'
+
+    def __str__(self):
+        return f'{self.cuenta} {self.desde:%d/%m/%Y} a {self.hasta:%d/%m/%Y}'
+
+
+class PagoAplicado(models.Model):
+    """Que pago declarado cubre un ingreso (ver conciliacion.py): una inscripcion o una cuota de asociado."""
+    movimiento = models.ForeignKey(Movimiento, on_delete=models.CASCADE, related_name='aplicaciones')
+    inscripcion = models.ForeignKey('inscripcion.Inscripcion', null=True, blank=True, on_delete=models.CASCADE,
+                                    related_name='pagos_aplicados')
+    cuota = models.ForeignKey('socio.AsociadoPagos', null=True, blank=True, on_delete=models.CASCADE,
+                              related_name='pagos_aplicados')
+    importe = models.DecimalField(max_digits=14, decimal_places=2)
+    automatico = models.BooleanField(default=False)
+    creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-id']
+        constraints = [models.CheckConstraint(
+            name='pago_aplicado_a_una_sola_cosa',
+            check=(models.Q(inscripcion__isnull=False, cuota__isnull=True) | models.Q(inscripcion__isnull=True, cuota__isnull=False)))]

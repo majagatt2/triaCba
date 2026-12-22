@@ -8,6 +8,8 @@
     {% if puede_cargar %}
     <a href="{% url 'tesoreria_movimiento_nuevo' %}" class="teso-nav-accion {% if seccion == 'nuevo' %}activo{% endif %}"><i class="bi bi-plus-circle"></i> Gasto o ingreso</a>
     <a href="{% url 'tesoreria_transferencia_nueva' %}" class="teso-nav-accion {% if seccion == 'transferencia' %}activo{% endif %}"><i class="bi bi-arrow-left-right"></i> Entrega a caja</a>
+    <a href="{% url 'tesoreria_nacion' %}" class="{% if seccion == 'nacion' %}activo{% endif %}"><i class="bi bi-bank"></i> Banco Nación</a>
+    <a href="{% url 'tesoreria_conciliar' %}" class="{% if seccion == 'conciliar' %}activo{% endif %}"><i class="bi bi-link-45deg"></i> Conciliar pagos</a>
     <a href="{% url 'tesoreria_catalogo' 'proveedores' %}" class="{% if seccion == 'proveedores' %}activo{% endif %}"><i class="bi bi-shop"></i> Proveedores</a>
     <a href="{% url 'tesoreria_catalogo' 'unidades' %}" class="{% if seccion == 'unidades' %}activo{% endif %}"><i class="bi bi-diagram-3"></i> Unidades / eventos</a>
     {% endif %}
@@ -23,6 +25,7 @@
   .teso-nav a.teso-nav-accion { border-color: #EA3B45; color: #B8242D; }
   .teso-nav a.teso-nav-accion.activo { background: #EA3B45; color: #fff; }
   .teso-card { background: #fff; border: 1px solid var(--linea, #DDE3EA); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
+  .teso .form-check-input:not(:checked) { background-color: #fff; border: 2px solid #5B6776; }
   .teso-card h3 { font-size: 1.05rem; color: #17466A; margin: 0 0 10px; }
   .teso-num { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
   .teso-ing { color: #1F6E3A; }

@@ -8,6 +8,7 @@ Envio de los mails del sistema (confirmaciones de inscripcion, socios, pagos, re
 """
 import logging
 import re
+from email.mime.image import MIMEImage
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
@@ -29,8 +30,9 @@ def texto_plano(html):
     return re.sub(r'\n{3,}', '\n\n', texto).strip()
 
 
-def enviar_html(asunto, plantilla, contexto, destinatarios, reply_to=None):
-    """Arma y envia el mail. Devuelve True si salio; si falla lo deja en el log y devuelve False."""
+def enviar_html(asunto, plantilla, contexto, destinatarios, reply_to=None, imagenes=None):
+    """Arma y envia el mail. Devuelve True si salio; si falla lo deja en el log y devuelve False.
+    imagenes: {'qr': bytes_png} para mostrarlas adentro del mail con <img src="cid:qr">."""
     destinatarios = [d for d in dict.fromkeys(destinatarios) if d]
     if not destinatarios:
         return False
@@ -39,6 +41,13 @@ def enviar_html(asunto, plantilla, contexto, destinatarios, reply_to=None):
         msg = EmailMultiAlternatives(asunto, texto_plano(html), settings.EMAIL_HOST_USER, destinatarios,
                                      reply_to=reply_to or [EMAIL_ASOCIACION])
         msg.attach_alternative(html, 'text/html')
+        if imagenes:
+            msg.mixed_subtype = 'related'
+            for nombre, datos in imagenes.items():
+                img = MIMEImage(datos, 'png')
+                img.add_header('Content-ID', f'<{nombre}>')
+                img.add_header('Content-Disposition', 'inline', filename=f'{nombre}.png')
+                msg.attach(img)
         msg.send(fail_silently=False)
         return True
     except Exception:

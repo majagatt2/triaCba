@@ -1,0 +1,16 @@
+{% extends "base/index1.html" %}
+{% block content %}
+<div class="acceso" style="text-align:center">
+  {% if numero %}
+  <h1>Corredor Nº {{ numero }}</h1>
+  <p>Este código lo usa la Asociación en la acreditación y en el área de transición.</p>
+  {% elif valido %}
+  <h1>QR para acreditarse</h1>
+  <p>Es personal: mostralo en la mesa de acreditación del evento, junto con tu DNI. No hace falta abrirlo.</p>
+  <p><a href="{% url 'mis_inscripciones' %}">Ver mis inscripciones</a></p>
+  {% else %}
+  <h1>Este QR no es válido</h1>
+  <p>Entrá a <a href="{% url 'mis_inscripciones' %}">Mis inscripciones</a> para ver el tuyo.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -19,6 +19,7 @@
         <b style="color:var(--tinta)">{{ ev.n_acreditados }}</b> acreditados de {{ ev.n_aprobados }} aprobados
         <span style="opacity:.75">({{ ev.n_inscriptos }} inscriptos)</span>
       </div>
+      {% if request.user.is_staff and not ver_anteriores and not ev.acreditacion_cuando and ev.recordatorio_dias %}<div class="acr-tag pend" style="margin-top:8px; white-space:normal">Falta cargar día y hora de acreditación: sin eso no sale el recordatorio con el QR</div>{% endif %}
     </a>
     {% endfor %}
   </div>

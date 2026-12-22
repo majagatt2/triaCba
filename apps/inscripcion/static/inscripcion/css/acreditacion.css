@@ -139,3 +139,24 @@
 .acr-temp-lista li .r { font-size: .85rem; text-align: right; }
 .acr-temp-lista li.si .r { color: #1E5B22; font-weight: 700; }
 .acr-temp-lista li.no { color: #8A9099; }
+
+/* escanear QR y corregir datos (22/12/2026) */
+.acr-escanear { width: 100%; font-size: 1.2rem; padding: 12px; margin-bottom: 12px; }
+.acr-numero-caja { display: flex; gap: 6px; }
+.acr-numero-caja .btn { font-size: 1.5rem; padding: 0 14px; }
+.acr-corregir { border: 1px solid var(--linea); border-radius: 8px; margin: 0 0 12px; }
+.acr-corregir > summary { padding: 10px 14px; cursor: pointer; font-weight: 600; color: var(--agua); }
+.acr-corregir form, .acr-cambios { padding: 0 14px 14px; margin: 0; }
+.acr-cambios { padding-left: 32px; font-size: .92rem; }
+.acr-corregir-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 14px; }
+.acr-corregir-campos label { font-size: .85rem; color: var(--gris); font-weight: 600; }
+.acr-corregir-campos .form-control, .acr-corregir-campos .form-select { font-size: 1rem; }
+.esc { border: 0; padding: 0; border-radius: 14px; width: min(460px, 96vw); background: #0E2A47; color: #fff; }
+.esc::backdrop { background: rgba(10, 20, 32, .8); }
+.esc-cab { display: flex; justify-content: space-between; align-items: center; padding: 10px 10px 10px 16px; font-size: 1.1rem; }
+.esc-x { border: 0; border-radius: 8px; background: #fff; color: #0E2A47; font-weight: 700; font-size: 1.1rem; width: 44px; height: 44px; }
+.esc-video { position: relative; background: #000; aspect-ratio: 1; }
+.esc-video video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.esc-marco { position: absolute; inset: 14%; border: 3px solid rgba(255, 255, 255, .85); border-radius: 14px; }
+.esc-aviso { margin: 0; padding: 14px 16px; min-height: 52px; font-weight: 600; }
+.esc-aviso.mal { background: #B8242D; }

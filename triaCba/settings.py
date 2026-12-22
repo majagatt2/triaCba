@@ -73,6 +73,8 @@ EMAILS_POR_TANDA = int(os.environ.get('EMAILS_POR_TANDA', 40))
 RECORDATORIOS_LIMITE_DIARIO = int(os.environ.get('RECORDATORIOS_LIMITE_DIARIO', 40))
 # recordatorios de requisitos rechazados (apps/requisitos/recordatorios.py), tambien con cupo propio
 REQUISITOS_LIMITE_DIARIO = int(os.environ.get('REQUISITOS_LIMITE_DIARIO', 40))
+# emails con el QR de acreditacion (apps/inscripcion/qr.py): tienen prioridad, se descuentan del cupo de los masivos
+EVENTO_LIMITE_DIARIO = int(os.environ.get('EVENTO_LIMITE_DIARIO', 300))
 # clave del link de Andres (Time Control) para la lista de inscriptos y el Excel; vacia = solo staff
 TIME_CONTROL_CLAVE = os.environ.get('TIME_CONTROL_CLAVE', '')
 # link para terceros (seguro, Agencia) a las listas con datos personales; vacia = solo staff

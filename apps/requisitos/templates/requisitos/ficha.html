@@ -47,6 +47,11 @@
         <div class="ap-dato"><span>Fecha de pago</span><b>{{ i.fechaPago|date:"d/m/Y" }}</b></div>
         <div class="ap-dato"><span>Asociado hoy</span><b>{{ b.pago.socio|yesno:"Sí,No" }}</b></div>
         {% if i.grupo %}<div class="ap-dato"><span>Código de descuento</span><b>{{ i.grupo }}</b></div>{% endif %}
+        {% with c=b.pago.cuenta %}{% if c %}
+        {% for a in c.unidas %}<div class="ap-alerta" style="background:#E6F4EA;color:#1E5B22"><i class="bi bi-check-circle-fill"></i> <b>El pago está en la cuenta:</b> {{ a.movimiento.cuenta }}, {{ a.movimiento.fecha|date:"d/m/Y" }}, $ {{ a.importe|floatformat:"-2g" }}. {{ a.movimiento.concepto }}</div>
+        {% empty %}{% if c.hasta %}<div class="ap-alerta" style="background:#EEF2F6;color:#1B2430"><i class="bi bi-search"></i> Todavía no se unió con ningún ingreso. Hay datos hasta: {% for n, f in c.hasta %}{{ n }} {{ f|date:"d/m" }}{% if not forloop.last %} · {% endif %}{% endfor %}.</div>{% endif %}{% endfor %}
+        {% if c.unidas and c.falta > 0 %}<div class="ap-alerta">Faltan encontrar $ {{ c.falta|floatformat:"-2g" }} de lo que informó.</div>{% endif %}
+        {% endif %}{% endwith %}
         {% for a in b.pago.alertas %}<div class="ap-alerta">{{ a }}</div>{% endfor %}
       {% elif r.tipo == 'menor' %}
         <div class="ap-dato"><span>Responsable</span><b>{{ i.responsable_tutor|default:"—" }}</b></div>

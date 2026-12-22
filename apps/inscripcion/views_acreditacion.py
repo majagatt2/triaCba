@@ -9,21 +9,26 @@ Pueden entrar el staff y los usuarios del grupo "Acreditador" (se crea en el Adm
 Grupos, y se le agrega a cada voluntario de la mesa). Usa el mismo campo "Acreditado" del
 Admin, asi que se puede acreditar desde los dos lados.
 
-Pensado para sumar mas adelante: lectura de QR (el campo de busqueda ya recibe lo que
-"escribe" un lector USB) y asignacion automatica de numeros por rango de modalidad
-(hoy el Nº de corredor se carga a mano y se controla que no este repetido en el evento).
+QR (22/12/2026, ver qr.py): "Escanear" lee con la camara el QR del atleta y abre su ficha; el boton al lado
+del Nº lee el sticker del numero. El campo de busqueda tambien recibe lo que "escribe" un lector USB.
+Solo se acreditan inscripciones aprobadas. "Corregir datos" (ver correcciones.py) cambia modalidad, distancia,
+categoria, bici, etc. en el momento y deja anotado quien y que.
 """
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Count, Q
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 from urllib.parse import urlencode
 from apps.inscripcion.resultados import temporada_atleta
 
+from apps.inscripcion import qr
+from apps.inscripcion.correcciones import ErrorCorreccion, corregir, opciones
 from apps.inscripcion.models import Eventos, Inscripcion, hoy_cordoba
 
 GRUPO_ACREDITADOR = 'Acreditador'
@@ -167,6 +172,9 @@ def _buscar(evento, q):
     q = (q or '').strip()
     if not q:
         return base.none()
+    leida = qr.inscripcion_del_qr(q)            # lector USB de QR
+    if leida:
+        return base.filter(pk=leida.pk)
     if q.isdigit():
         # DNI exacto o Nº de corredor exacto primero (lo normal en la mesa); si no hay, DNI parcial
         exactos = base.filter(Q(persona__dni=q) | Q(numero=int(q)))
@@ -258,6 +266,17 @@ def acreditacion_evento(request, pk):
         volver = f'{url_evento}?id={insc.pk}'
         if request.POST.get('ver') in LISTAS:
             volver += '&' + urlencode({k: request.POST[k] for k in ('ver', 'mod') if request.POST.get(k)})
+        if accion == 'corregir':
+            try:
+                texto = corregir(insc, request.POST, request.user)
+            except ErrorCorreccion as e:
+                _avisar(request, 'error', f'No se guardó. {e}')
+            else:
+                _avisar(request, 'ok' if texto else 'aviso', texto or 'No había nada para cambiar.')
+            return redirect(volver)
+        if accion == 'acreditar' and not insc.confirm_pago:
+            _avisar(request, 'error', f'La inscripción de {nombre} no está aprobada: primero hay que aprobarla.')
+            return redirect(volver)
         if accion == 'acreditar':
             numero = _entero(request.POST.get('numero'))
             chip = _entero(request.POST.get('chip'))
@@ -268,10 +287,12 @@ def acreditacion_evento(request, pk):
                 return redirect(volver)
             insc.numero = numero or 0
             insc.numero_chip = chip or 0
+            sticker = qr.leer_sticker(request.POST.get('sticker'))      # si el Nº se leyo del sticker
+            insc.juego_stickers = sticker['juego'] if sticker and sticker['numero'] == numero else ''
             insc.acreditacion = True
             insc.acreditado_en = timezone.now()
             insc.acreditado_por = request.user
-            insc.save(update_fields=['numero', 'numero_chip', 'acreditacion',
+            insc.save(update_fields=['numero', 'numero_chip', 'juego_stickers', 'acreditacion',
                                      'acreditado_en', 'acreditado_por'])
             _avisar(request, 'ok', f'✔ {nombre} acreditado/a' + (f' con el Nº {numero}.' if numero else '.'))
             return redirect(_url_volver(url_evento, request.POST, insc.pk))
@@ -328,8 +349,48 @@ def acreditacion_evento(request, pk):
         'resultados': resultados[:MAX_RESULTADOS],
         'hay_mas': len(resultados) > MAX_RESULTADOS,
         'ficha': ficha(elegida) if elegida else None,
+        'opciones': opciones(evento) if elegida else None,
+        'cambios': elegida.cambios.select_related('usuario')[:10] if elegida else [],
         'resumen': filas,
         'total': total,
         'base_acreditacion': base_para(request.user),
     }
     return render(request, 'inscripcion/acreditacion/evento.html', contexto)
+
+
+@login_required
+@solo_acreditadores
+@require_POST
+def acreditacion_leer_qr(request, pk):
+    """Lo que leyo la camara: {'ir': url de la ficha} o {'error': texto}."""
+    evento = get_object_or_404(Eventos, pk=pk)
+    texto = request.POST.get('texto', '')[:300]
+    url = reverse('acreditacion_evento', args=[evento.pk])
+    sticker = qr.leer_sticker(texto)
+    if sticker:
+        i = Inscripcion.objects.filter(eventoRelacionado=evento, numero=sticker['numero'], acreditacion=True).first()
+        if i:
+            return JsonResponse({'ir': f'{url}?id={i.pk}'})
+        return JsonResponse({'error': f'Es el sticker del Nº {sticker["numero"]}, todavía sin entregar. Leé el QR del atleta.'})
+    i = qr.inscripcion_del_qr(texto)
+    if i is None:
+        return JsonResponse({'error': 'Ese QR no es de una inscripción. Pedile el que recibió por email o buscalo por DNI.'})
+    if i.eventoRelacionado_id != evento.pk:
+        e = i.eventoRelacionado
+        return JsonResponse({'error': f'{i.persona.first_name} {i.persona.last_name}: ese QR es de otro evento '
+                                      f'({e.nombreEvento}, {e.fechaEvento:%d/%m/%Y}).'})
+    return JsonResponse({'ir': f'{url}?id={i.pk}'})
+
+
+def qr_abierto(request, token):
+    """Alguien leyo el QR con la camara comun: si es de la mesa, va a la ficha; si no, una pagina sin datos."""
+    i = qr.inscripcion_del_qr(f'/qr/{token}/')
+    if i and puede_acreditar(request.user):
+        return redirect(reverse('acreditacion_evento', args=[i.eventoRelacionado_id]) + f'?id={i.pk}')
+    return render(request, 'inscripcion/qr_abierto.html', {'valido': bool(i)}, status=200 if i else 404)
+
+
+def sticker_abierto(request, codigo):
+    """Alguien leyo un sticker con la camara comun: solo el numero, sin decir de quien es."""
+    s = qr.leer_sticker(f'/n/{codigo}/')
+    return render(request, 'inscripcion/qr_abierto.html', {'valido': bool(s), 'numero': s and s['numero']}, status=200 if s else 404)

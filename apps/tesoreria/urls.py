@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import catalogos, views
+from . import catalogos, views, views_conciliar
 
 urlpatterns = [
     path('', views.tablero, name='tesoreria_tablero'),
@@ -14,6 +14,10 @@ urlpatterns = [
     path('catalogos/<slug:tipo>/', catalogos.catalogo, name='tesoreria_catalogo'),
     path('catalogos/<slug:tipo>/<int:pk>/', catalogos.catalogo, name='tesoreria_catalogo_editar'),
     path('catalogos/<slug:tipo>/<int:pk>/activar/', catalogos.catalogo_activar, name='tesoreria_catalogo_activar'),
+    path('nacion/', views_conciliar.nacion, name='tesoreria_nacion'),
+    path('conciliar/', views_conciliar.conciliar, name='tesoreria_conciliar'),
+    path('conciliar/<int:pk>/unir/', views_conciliar.unir, name='tesoreria_unir'),
+    path('conciliar/separar/<int:pk>/', views_conciliar.separar, name='tesoreria_separar'),
     path('importar/', views.importar_planilla, name='tesoreria_importar'),
     path('movimientos/asignar/', views.asignar, name='tesoreria_asignar'),
     path('mercadopago/actualizar/', views.mp_actualizar, name='tesoreria_mp_actualizar'),

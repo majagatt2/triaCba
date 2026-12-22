@@ -1,0 +1,31 @@
+{% extends "email/base_email.html" %}
+{% block asunto %}Tu QR para acreditarte en {{ evento.nombreEvento }}{% endblock %}
+{% block contenido %}
+<p style="margin:0 0 14px;">Hola {{ persona.first_name|title }}:</p>
+{% if recordatorio %}
+<p style="margin:0 0 14px;">{% if faltan == 1 %}<b>Mañana</b>{% else %}En {{ faltan }} días{% endif %} es <b>{{ evento.nombreEvento }}</b> ({{ evento.lugar }}, {{ evento.fechaEvento|date:"d/m/Y" }}) y te esperamos para acreditarte.</p>
+{% else %}
+<p style="margin:0 0 14px;">Tu inscripción a <b>{{ evento.nombreEvento }}</b> ({{ evento.lugar }}, {{ evento.fechaEvento|date:"d/m/Y" }}) está <b>aprobada</b>. No tenés que hacer nada más hasta el evento.</p>
+{% endif %}
+{% if evento.acreditacion_cuando %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px; background:#F3F5F8; border-radius:8px;">
+  <tr><td style="padding:14px 16px;">
+    <b style="color:#0E2A47;">Acreditación</b><br>
+    Cuándo: {{ evento.acreditacion_cuando }}<br>
+    Dónde: {{ evento.acreditacion_lugar|default:evento.lugar }}{% if evento.link_mapa %} · <a href="{{ evento.link_mapa }}" style="color:#1C7C9C;">ver mapa del evento</a>{% endif %}
+  </td></tr>
+</table>
+{% endif %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px; border:1px solid #DDE3EA; border-radius:8px;">
+  <tr><td align="center" style="padding:18px 16px;">
+    <b style="color:#0E2A47; font-size:18px;">Tu QR para acreditarte</b><br>
+    <img src="cid:qr" alt="Código QR para acreditarte (si no lo ves, está en Mis inscripciones)" width="240" height="240" style="display:block; width:240px; height:240px; margin:10px auto;">
+    {{ persona.first_name|title }} {{ persona.last_name|title }}<br>
+    <span style="color:#5B6776;">{{ i.modalidad }} · {{ i.distancia }} · {{ i.categoria }}</span>
+  </td></tr>
+</table>
+<p style="margin:0 0 10px;">Mostralo en la mesa de acreditación, en el celular o impreso, junto con tu <b>DNI</b>. Es personal y sirve solo para este evento.</p>
+<p style="margin:0; font-size:14px; color:#5B6776;">Sacale una captura de pantalla, por si en el lugar no hay señal. También lo tenés en "Mis inscripciones". Si algún dato está mal, avisanos antes del evento respondiendo este email.</p>
+{% endblock %}
+{% block boton_url %}{{ mis_inscripciones }}{% endblock %}
+{% block boton_texto %}Ver mis inscripciones{% endblock %}

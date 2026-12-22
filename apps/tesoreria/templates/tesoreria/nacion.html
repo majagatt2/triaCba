@@ -1,0 +1,31 @@
+{% extends "tesoreria/base.html" %}
+{% load tesoreria_tags tz %}
+{% block teso %}
+<form method="post" enctype="multipart/form-data" class="teso-card" data-sin-control-archivos>
+  {% csrf_token %}
+  <h3>Actualizar el Banco Nación</h3>
+  <p>{% if ultimo %}Cargado hasta el <b>{{ ultimo.hasta|date:"d/m/Y" }}</b>.{% else %}Todavía no se subió ningún archivo.{% endif %}
+    En BNA + Empresas, bajá <b>Últimos movimientos</b> en Excel y subilo acá. Podés hacerlo todos los días: lo que ya estaba no se repite.</p>
+  <div class="d-flex flex-wrap gap-2 align-items-end">
+    <div style="flex:1 1 280px; max-width:460px">{{ form.archivo.label_tag }}{{ form.archivo }}{% if form.archivo.errors %}<div class="text-danger small">{{ form.archivo.errors|join:" " }}</div>{% endif %}</div>
+    <button class="btn btn-primary"><i class="bi bi-upload"></i> Subir y actualizar</button>
+  </div>
+  <p class="text-muted small mb-0 mt-2">Los movimientos de hoy entran mañana: el banco los muestra incompletos hasta el día siguiente.</p>
+</form>
+
+{% if ultimo %}
+<div class="teso-card">
+  <h3>Última carga</h3>
+  <p class="mb-2"><b>{{ ultimo.nuevos }}</b> movimientos nuevos · {{ ultimo.repetidos }} que ya estaban{% if ultimo.unidos %} · {{ ultimo.unidos }} unidos con los cargados a mano{% endif %}{% if ultimo.sin_completar %} · {{ ultimo.sin_completar }} para mañana{% endif %} · <b>{{ ultimo.asignados }}</b> pagos de atletas asignados solos</p>
+  {% if ultimo.diferencia == 0 %}<p class="teso-ing"><i class="bi bi-check-circle-fill"></i> El saldo coincide con el banco: {{ ultimo.saldo|pesos }} al {{ ultimo.hasta|date:"d/m/Y" }}.</p>
+  {% else %}<p class="teso-egr"><i class="bi bi-exclamation-triangle-fill"></i> El banco dice {{ ultimo.saldo|pesos }} al {{ ultimo.hasta|date:"d/m/Y" }} y el portal tiene {{ ultimo.diferencia|pesos }} de diferencia.{% if primero.diferencia_inicial == ultimo.diferencia %} Es anterior al {{ primero.desde|date:"d/m/Y" }}: desde ese día coincide todo.{% endif %}</p>{% endif %}
+  {% if sin_asignar %}<a class="btn btn-sm btn-primary" href="{% url 'tesoreria_conciliar' %}">Conciliar los {{ sin_asignar }} ingresos que faltan</a>{% endif %}
+  <a class="btn btn-sm btn-outline-primary" href="{% url 'tesoreria_movimientos' %}?cuenta={{ ultimo.cuenta_id }}">Ver los movimientos</a>
+</div>
+<div class="teso-card p-0" style="overflow-x:auto">
+  <table class="table teso-tabla mb-0"><thead><tr><th>Subido</th><th>Período</th><th>Quién</th><th class="teso-num">Nuevos</th><th class="teso-num">Asignados</th><th class="teso-num">Saldo del banco</th></tr></thead><tbody>
+  {% for e in extractos %}<tr><td>{{ e.subido_en|timezone:"America/Argentina/Cordoba"|date:"d/m/Y H:i" }}</td><td>{{ e.desde|date:"d/m/Y" }} al {{ e.hasta|date:"d/m/Y" }}</td><td>{{ e.subido_por.first_name|default:"" }}</td><td class="teso-num">{{ e.nuevos }}</td><td class="teso-num">{{ e.asignados }}</td><td class="teso-num">{{ e.saldo|pesos }}</td></tr>{% endfor %}
+  </tbody></table>
+</div>
+{% endif %}
+{% endblock %}

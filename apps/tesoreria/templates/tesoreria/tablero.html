@@ -29,7 +29,7 @@
 {% endif %}
 {% if a_revisar %}
 <a class="teso-aviso teso-aviso-revisar" href="{% url 'tesoreria_movimientos' %}?revisar=on&ejercicio=todos">
-  <i class="bi bi-flag-fill"></i> Hay {{ a_revisar }} movimiento{{ a_revisar|pluralize }} traído{{ a_revisar|pluralize }} de Mercado Pago para revisar: ponerles categoría, gestión y unidad. <u>Revisar ahora</u></a>
+  <i class="bi bi-flag-fill"></i> Hay {{ a_revisar }} movimiento{{ a_revisar|pluralize }} importado{{ a_revisar|pluralize }} (Nación y Mercado Pago) para revisar: ponerles categoría, gestión y unidad. <u>Revisar ahora</u></a>
 {% endif %}
 
 <div class="teso-saldos">

@@ -148,7 +148,9 @@ def recalcular(inscripcion, avisar=True):
         from apps.avisos import servicio as avisos
         avisos.crear(inscripcion.persona, avisos.TIPO_INSCRIPCION_OK, 'Tu inscripción está aprobada',
                      f'{inscripcion.eventoRelacionado.nombreEvento}, '
-                     f'{inscripcion.eventoRelacionado.fechaEvento:%d/%m/%Y}.', enlace=reverse('mis_inscripciones'))
+                     f'{inscripcion.eventoRelacionado.fechaEvento:%d/%m/%Y}. Ya tenés tu QR para acreditarte.', enlace=reverse('mis_inscripciones'))
+        from apps.inscripcion import qr
+        qr.aprobada(inscripcion)                     # le manda el email con el QR para acreditarse
 
 
 def evento_cambiado(evento, usuario=None):

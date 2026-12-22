@@ -39,6 +39,13 @@ class Command(BaseCommand):
         except Exception as e:
             self.stderr.write(f'Error en los recordatorios de inscripciones: {e}')
         try:
+            from apps.inscripcion.qr import enviar_pendientes
+            n = enviar_pendientes()
+            if n:
+                self.stdout.write(f"{time.strftime('%d/%m %H:%M')} Emails con el QR de acreditacion: {n}")
+        except Exception as e:
+            self.stderr.write(f'Error en los emails con el QR: {e}')
+        try:
             r = enviar_tanda(limite=cantidad)
         except Exception as e:     # un error (base caida, etc.) no termina el proceso siempre encendido
             self.stderr.write(f'Error en la tanda: {e}')

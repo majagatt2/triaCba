@@ -18,6 +18,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.urls import path, include
 from apps.inscripcion import views_resultados
+from apps.inscripcion import views_acreditacion
 from django.http import HttpResponse
 from django.templatetags.static import static as static_url
 from django.views.generic import RedirectView, TemplateView
@@ -55,6 +56,8 @@ urlpatterns = [
     path('asociado/', include('apps.socio.urls')),
     path('inscripcion/', include('apps.inscripcion.urls')),
     path('resultados/', views_resultados.resultados_publico, name='resultados_publico'),
+    path('qr/<str:token>/', views_acreditacion.qr_abierto, name='qr_abierto'),
+    path('n/<str:codigo>/', views_acreditacion.sticker_abierto, name='sticker_abierto'),
     path('', include('apps.usuarios.urls')),
     path('cuentas/', include('apps.usuarios.urls_social')),
     path('manifest.webmanifest', views_app.manifest, name='app_manifest'),

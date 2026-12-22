@@ -178,6 +178,8 @@ def cupo_disponible():
     hace_24h = timezone.now() - timedelta(hours=24)
     usados = EnvioEmail.objects.filter(estado=EnvioEmail.ENVIADO, enviado_en__gte=hace_24h).count()
     usados += Asociado.objects.filter(recordatorio_enviado__gte=hace_24h).count()
+    from apps.inscripcion.qr import enviados_24h
+    usados += enviados_24h()                         # los emails con el QR del evento tienen prioridad
     return max(0, LIMITE_DIARIO - usados)
 
 

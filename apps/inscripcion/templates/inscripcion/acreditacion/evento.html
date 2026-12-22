@@ -25,9 +25,10 @@
   {% if aviso %}<div class="acr-aviso {{ aviso.tipo }}" role="status">{{ aviso.texto }}</div>{% endif %}
 
   <div class="acr-card">
+    <button type="button" class="btn btn-primary acr-escanear" id="acr-escanear"><i class="bi bi-qr-code-scan"></i> Escanear QR del atleta</button>
     <form method="get" class="acr-buscar" autocomplete="off">
       <input type="search" name="q" id="acr-q" value="{{ q }}" placeholder="DNI, apellido o Nº de corredor"
-             aria-label="Buscar atleta"{% if not ver %}{% if not ficha or ficha.i.acreditacion %} autofocus{% endif %}{% endif %}>
+             aria-label="Buscar atleta"{% if not ver %}{% if not ficha or ficha.i.acreditacion %} data-foco{% endif %}{% endif %}>
       <button type="submit" class="btn btn-primary">Buscar</button>
     </form>
     <p class="acr-ayuda">Escribí el DNI (o parte), el apellido o el número de corredor y apretá Enter.</p>
@@ -145,6 +146,7 @@
       <div><small>Obra social</small><span>{{ i.obra_social|default:"—" }}</span></div>
       <div><small>Teléfono</small><span>{{ p.telefono|default:"—" }}</span></div>
     </div>
+    {% include "inscripcion/acreditacion/_corregir.html" %}
 
     {% with t=ficha.temporada %}{% if t %}
     <details class="acr-temporada">
@@ -207,6 +209,7 @@
                 onclick="return confirm('¿Aprobar la inscripción de {{ p.last_name|escapejs }}? Quedan aprobados todos los requisitos que falten (pago, certificado y datos).')">Aprobar</button>
         <a href="{% url 'aprobaciones_ficha' i.pk %}">revisar uno por uno</a>
       </form>
+      {% elif not ficha.pago_ok %}<p class="mb-0 mt-2"><b>No se puede acreditar todavía:</b> la tiene que aprobar la Asociación.</p>
       {% endif %}
     </div>
     {% endif %}
@@ -231,13 +234,15 @@
       <button type="submit" name="accion" value="deshacer" class="btn btn-outline-secondary btn-deshacer"
               onclick="return confirm('¿Quitar la acreditación de {{ p.last_name|escapejs }}?')">Quitar acreditación</button>
     </form>
-    {% else %}
+    {% elif ficha.pago_ok %}
     <form method="post" class="acr-form">
       {% csrf_token %}
       <input type="hidden" name="inscripcion" value="{{ i.pk }}">{% if ver %}<input type="hidden" name="ver" value="{{ ver }}"><input type="hidden" name="mod" value="{{ mod }}">{% endif %}
       <div>
         <label for="acr-numero">Nº corredor</label>
-        <input class="numero" type="number" min="1" id="acr-numero" name="numero" value="{% if i.numero %}{{ i.numero }}{% endif %}" inputmode="numeric" autofocus>
+        <span class="acr-numero-caja"><input class="numero" type="number" min="1" id="acr-numero" name="numero" value="{% if i.numero %}{{ i.numero }}{% endif %}" inputmode="numeric" data-foco>
+        <button type="button" class="btn btn-outline-primary" id="acr-escanear-numero" title="Leer el QR del sticker" aria-label="Leer el QR del sticker del número"><i class="bi bi-qr-code-scan"></i></button></span>
+        <input type="hidden" name="sticker" id="acr-sticker">
       </div>
       <div>
         <label for="acr-chip">Nº chip</label>
@@ -251,6 +256,33 @@
   {% endwith %}{% endif %}
 
 </div>
+<script src="{% static 'inscripcion/js/escaner.js' %}?v={% version_estaticos %}"></script>
+<script>
+  (function () {
+    // en la computadora se puede escribir directo; en el celular no, porque abre el teclado y tapa la ficha y los avisos
+    var foco = window.matchMedia('(pointer: fine)').matches && document.querySelector('[data-foco]');
+    if (foco) foco.focus();
+    document.getElementById('acr-escanear').addEventListener('click', function () {
+      abrirEscaner({titulo: 'QR del atleta', ayuda: 'Apuntá al QR que muestra el atleta.', alLeer: function (texto) {
+        var d = new FormData(); d.append('texto', texto);
+        return fetch('{% url "acreditacion_leer_qr" evento.pk %}', {method: 'POST', body: d, headers: {'X-CSRFToken': '{{ csrf_token }}'}})
+          .then(function (r) { if (!r.ok) throw r; return r.json(); })
+          .then(function (r) { if (r.ir) { location.href = r.ir; return ''; } return r.error; });
+      }});
+    });
+    var boton = document.getElementById('acr-escanear-numero');
+    if (!boton) return;
+    var numero = document.getElementById('acr-numero'), sticker = document.getElementById('acr-sticker');
+    numero.addEventListener('input', function () { sticker.value = ''; });
+    boton.addEventListener('click', function () {
+      abrirEscaner({titulo: 'Sticker del número', ayuda: 'Apuntá al QR del sticker que vas a entregar.', alLeer: function (texto) {
+        var m = texto.match(/\/n\/(\d{1,5})-([A-Z0-9]{2,4})-([A-Z])\/?$/);
+        if (!m) return 'Ese QR no es de un sticker con número.';
+        numero.value = m[1]; sticker.value = texto; return '';
+      }});
+    });
+  })();
+</script>
 <script>
   (function () {
     var caja = document.getElementById('acr-filtro-rapido');

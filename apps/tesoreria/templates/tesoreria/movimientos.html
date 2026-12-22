@@ -43,7 +43,7 @@
         {% if asignar %}<td>{% if not m.transferencia_id %}<input type="checkbox" class="form-check-input teso-mov" name="mov" value="{{ m.pk }}">{% endif %}</td>{% endif %}
         <td>{{ m.fecha|date:"d/m/Y" }}</td>
         <td>{{ m.cuenta }}</td>
-        <td>{% if m.revisar %}<span class="badge teso-badge-revisar" title="Traído de Mercado Pago: falta ponerle categoría, gestión y unidad">A revisar</span> {% endif %}{{ m.concepto|default:m.detalle_banco|truncatechars:70 }}
+        <td>{% if m.revisar %}<span class="badge teso-badge-revisar" title="Importado del banco o de Mercado Pago: falta ponerle categoría, gestión y unidad">A revisar</span> {% endif %}{{ m.concepto|default:m.detalle_banco|truncatechars:70 }}
           <small class="d-block">{{ m.unidad|default:"" }}{% if m.proveedor %} · {{ m.proveedor }}{% endif %}</small></td>
         <td>{{ m.categoria|default:"—" }}<small class="d-block">{{ m.gestion|default:"" }}</small></td>
         <td><small>{{ m.get_comprobante_tipo_display }} {{ m.comprobante_numero }}</small>

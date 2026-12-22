@@ -122,7 +122,11 @@ def importar(archivo, log=print):
     caja, provs = hojas['CAJA'], hojas['Proveedores']
     from django.conf import settings
     desde_mp = getattr(settings, 'TESORERIA_MP_DESDE', date.max)
-    resumen = {'leidos': len(caja), 'nuevos': 0, 'actualizados': 0, 'sin_fecha': 0, 'proveedores': 0, 'omitidos_mp': 0}
+    from .models import ExtractoBanco
+    primero = ExtractoBanco.objects.order_by('desde').first()
+    desde_nacion = primero.desde if primero else date.max
+    resumen = {'leidos': len(caja), 'nuevos': 0, 'actualizados': 0, 'sin_fecha': 0, 'proveedores': 0, 'omitidos_mp': 0,
+               'omitidos_nacion': 0}
 
     with transaction.atomic():
         # ---- proveedores (por su id de AppSheet)
@@ -207,6 +211,9 @@ def importar(archivo, log=print):
             if cuenta.nombre == 'Mercado Pago' and fecha >= desde_mp and clave not in actuales:
                 resumen['omitidos_mp'] += 1          # desde esa fecha Mercado Pago viene de la API
                 continue
+            if cuenta.nombre == 'Banco Nación' and fecha >= desde_nacion and clave not in actuales:
+                resumen['omitidos_nacion'] += 1      # desde esa fecha viene del extracto del banco (nacion.py)
+                continue
             tc = _texto(f.get('TC'))
             valores = dict(
                 cuenta=cuenta, fecha=fecha, importe=importe,
@@ -233,5 +240,6 @@ def importar(archivo, log=print):
     log(f"Leídos {resumen['leidos']} · nuevos {resumen['nuevos']} · actualizados {resumen['actualizados']} · "
         f"proveedores nuevos {resumen['proveedores']} · sin fecha {resumen['sin_fecha']} · "
         f"en el sistema pero ya no en la planilla {resumen['ya_no_estan']} · "
-        f"de Mercado Pago omitidos (vienen de la API) {resumen['omitidos_mp']}")
+        f"de Mercado Pago omitidos (vienen de la API) {resumen['omitidos_mp']} · "
+        f"del Nación omitidos (vienen del extracto) {resumen['omitidos_nacion']}")
     return resumen

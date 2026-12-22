@@ -1,6 +1,6 @@
 {% extends "base/index3.html" %}
 {% block content %}
-{% load aprobaciones_tags %}
+{% load aprobaciones_tags acreditacion_tags %}
 <style>.insc-req{font-size:.82rem;color:#5B6776;margin-top:4px;white-space:normal}.insc-req.aprobado i{color:#2E9E5B}.insc-req.rechazado{color:#B8242D}</style>
 <div class="historico">
   <div class="historico-cabecera">
@@ -13,6 +13,19 @@
       <a class="btn btn-primary" href="{% url 'eventos' %}"><i class="bi bi-calendar2-plus"></i> Inscribirme a un evento</a>
     </div>
   </div>
+
+  {% for q in object_list|con_qr %}{% with ev=q.eventoRelacionado %}
+  <section class="mi-qr">
+    <div class="mi-qr-codigo">{{ q|qr_svg }}</div>
+    <div>
+      <h3>Tu QR para acreditarte</h3>
+      <p><b>{{ ev.nombreEvento }}</b> · {{ ev.fechaEvento|date:"d/m/Y" }}<br><small>{{ q.modalidad }} · {{ q.distancia }} · {{ q.categoria }}</small></p>
+      {% if ev.acreditacion_cuando %}<p><i class="bi bi-clock"></i> {{ ev.acreditacion_cuando }}<br><i class="bi bi-geo-alt"></i> {{ ev.acreditacion_lugar|default:ev.lugar }}</p>{% endif %}
+      <p class="mb-0"><small>Mostralo en la mesa de acreditación con tu DNI. Sacale una captura de pantalla, por si en el lugar no hay señal.</small></p>
+    </div>
+  </section>
+  {% endwith %}{% endfor %}
+  <style>.mi-qr{display:flex;gap:20px;align-items:center;background:#fff;border-radius:12px;border-top:6px solid #2E9E5B;box-shadow:3px 6px 16px rgba(14,42,71,.12);padding:18px 20px;margin-bottom:18px}.mi-qr h3{font-size:1.35rem;margin:0 0 6px}.mi-qr p{margin:0 0 8px}.mi-qr-codigo{flex:0 0 210px}.mi-qr-codigo svg{display:block;width:100%;height:auto}@media(max-width:600px){.mi-qr{flex-direction:column;text-align:center}.mi-qr-codigo{flex-basis:auto;width:min(270px,75vw)}}</style>
 
   {% if object_list %}
   <div class="historico-tabla">
