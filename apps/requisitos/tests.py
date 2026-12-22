@@ -17,6 +17,7 @@ from apps.inscripcion.views_acreditacion import ficha as ficha_mesa
 from apps.requisitos import recordatorios
 from apps.requisitos import servicio as srv
 from apps.requisitos.models import Requisito
+from apps.requisitos import views_carga
 from apps.requisitos.views_carga import atletas, ultimos_eventos
 from apps.socio import emmac as srv_emmac
 from apps.socio.models import Emmac
@@ -451,6 +452,8 @@ class CargaInicialTests(Base):
         for n in range(4):
             e = Eventos.objects.get(pk=self.evento.pk)
             e.pk, e.nombreEvento, e.fechaEvento = None, f'PASADO {n}', dias(-10 * (n + 1))
+            if n == 3:                                   # antes del comienzo de la carga inicial: no cuenta
+                e.fechaEvento = views_carga.DESDE - timedelta(days=1)
             e.save()
             self.pasados.append(e)
         self.bea = self.persona('bea', 'Bea')
@@ -464,7 +467,7 @@ class CargaInicialTests(Base):
             persona=persona, eventoRelacionado=evento, formaPago='1', montoDebeAbonar=1, fechaPago=evento.fechaEvento,
             obra_social='-', emmac_file=nombre, creado=timezone.now() - timedelta(days=30))
 
-    def test_tres_eventos_sin_repetir(self):
+    def test_eventos_desde_el_17_10_sin_repetir(self):
         self.assertEqual(ultimos_eventos(), self.pasados[:3])
         filas = atletas(ultimos_eventos())
         self.assertEqual({f['p'].pk: len(f['archivos']) for f in filas}, {self.atleta.pk: 3, self.bea.pk: 1})

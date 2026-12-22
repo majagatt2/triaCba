@@ -40,6 +40,7 @@
           {{ n.progreso.enviados }} / {{ n.progreso.total }}
           {% if n.progreso.pendientes %}<span class="estado-tag estado-aprobado">{{ n.progreso.pendientes }} en cola</span>{% endif %}
           {% if n.progreso.errores %}<span class="estado-tag estado-pendiente">{{ n.progreso.errores }} con error</span>{% endif %}
+          {% if n.progreso.cancelados %}<span class="estado-tag estado-pasado">{{ n.progreso.cancelados }} no salen</span>{% endif %}
         {% else %}—{% endif %}
       </td>
       <td><a class="btn btn-sm btn-outline-secondary" href="{% url 'detail_email' n.pk %}">Ver</a></td>

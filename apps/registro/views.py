@@ -484,7 +484,7 @@ class InscriptosList(ListView):
 
     def base(self):
         return (Inscripcion.objects.filter(eventoRelacionado=self.kwargs.get('pk'))
-                .select_related('persona', 'eventoRelacionado__tipo'))
+                .select_related('persona', 'eventoRelacionado__tipo').prefetch_related('requisitos'))
 
     def estado(self):
         estado = self.request.GET.get('estado', '')

@@ -18,7 +18,8 @@
       {% if progreso.total %}
       <p><b>Progreso:</b> {{ progreso.enviados }} de {{ progreso.total }} enviados
         {% if progreso.pendientes %}<br><span class="estado-tag estado-aprobado">{{ progreso.pendientes }} en cola</span> salen solos de a tandas{% endif %}
-        {% if progreso.errores %}<br><span class="estado-tag estado-pendiente">{{ progreso.errores }} con error</span>{% endif %}</p>
+        {% if progreso.errores %}<br><span class="estado-tag estado-pendiente">{{ progreso.errores }} con error</span>{% endif %}
+        {% if progreso.cancelados %}<br><span class="estado-tag estado-pasado">{{ progreso.cancelados }} no se envían</span> (detenidos o que ya lo recibían por otro envío){% endif %}</p>
       {% elif destinatarios_estimados is not None %}
       <p>Si lo enviás, le llega a <b>{{ destinatarios_estimados }}</b> destinatario{{ destinatarios_estimados|pluralize }}.</p>
       {% endif %}
@@ -35,6 +36,8 @@
         <button class="btn btn-success" name="accion" value="publicar"
                 onclick="return confirm('¿Enviar este email a: {{ grupo|escapejs }}?')"><i class="bi bi-send"></i> Enviar al grupo</button>
         {% endif %}
+        {% if progreso.pendientes %}<button class="btn btn-outline-danger" name="accion" value="detener"
+                onclick="return confirm('¿Detener el envío? Los {{ progreso.pendientes }} que faltan ya no lo van a recibir. No se puede deshacer.')"><i class="bi bi-stop-circle"></i> Detener envío</button>{% endif %}
         {% if progreso.errores %}<button class="btn btn-outline-danger" name="accion" value="reintentar">Reintentar los que dieron error</button>{% endif %}
       </form>
 

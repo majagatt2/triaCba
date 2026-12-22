@@ -102,6 +102,30 @@ class EmailsTests(TestCase):
         self.assertTrue(r['frenado_por_gmail'])
         self.assertEqual(n.envios.filter(estado=EnvioEmail.PENDIENTE).count(), total)
 
+    def test_detener_envio(self):
+        n = self.nuevo(status='Publicar')
+        envios.encolar(n)
+        total = n.envios.count()
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse('detail_email', args=[n.pk])), 'Detener envío')
+        self.client.post(reverse('detail_email', args=[n.pk]), {'accion': 'detener'})
+        p = envios.progreso(n)
+        self.assertEqual((p['pendientes'], p['cancelados']), (0, total))
+        with mock.patch.object(envios, 'PAUSA', 0):
+            envios.enviar_tanda()
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_mismo_email_a_varios_grupos_llega_una_vez(self):
+        a = self.nuevo(status='Publicar')
+        envios.encolar(a)
+        b = self.nuevo(status='Publicar', subject='Novedades!')        # mismo texto, otro asunto
+        envios.encolar(b)
+        self.assertEqual(envios.progreso(b)['pendientes'], 0)
+        self.assertEqual(envios.progreso(b)['cancelados'], envios.progreso(a)['pendientes'])
+        c = self.nuevo(status='Publicar', body='<p>Otro texto</p>')
+        envios.encolar(c)
+        self.assertEqual(envios.progreso(c)['cancelados'], 0)
+
     def test_publicar_desde_el_formulario(self):
         self.client.force_login(self.admin)
         with mock.patch.object(envios, 'POR_TANDA', 3), mock.patch.object(envios, 'PAUSA', 0):

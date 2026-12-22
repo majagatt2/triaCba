@@ -1,5 +1,5 @@
 """
-Carga inicial (provisoria, pedida por Mariano el 20/12/2026): los atletas de los tres ultimos eventos, sin
+Carga inicial (provisoria, pedida por Mariano el 20/12/2026): los atletas de los eventos ya corridos desde el 17/10/2026, sin
 repetir, para mirar el certificado que presentaron, ponerle la emision y dejarlo verificado.
 
 - /aprobaciones/carga/            lista con el avance
@@ -25,12 +25,13 @@ from apps.socio.forms import validar_certificado
 from apps.socio.models import Emmac
 from apps.socio.views_emmac import datos_js
 
-CUANTOS_EVENTOS = 3
+# Mariano, 22/12/2026: todos los eventos de la temporada ya corridos, desde el 17/10/2026 inclusive.
+DESDE = date(2026, 10, 17)
 
 
 def ultimos_eventos():
-    return list(Eventos.objects.filter(fechaEvento__lte=hoy_cordoba(), inscripcion__isnull=False)
-                .distinct().order_by('-fechaEvento', '-pk')[:CUANTOS_EVENTOS])
+    return list(Eventos.objects.filter(fechaEvento__gte=DESDE, fechaEvento__lte=hoy_cordoba(), inscripcion__isnull=False)
+                .distinct().order_by('-fechaEvento', '-pk'))
 
 
 def proximos_eventos():

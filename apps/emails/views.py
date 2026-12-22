@@ -147,6 +147,10 @@ class NewsletterDetailView(SoloStaff, View):
             return _publicar(request, newsletter)
         if accion == 'prueba':
             _mandar_prueba(request, newsletter)
+        if accion == 'detener':
+            n = envios.detener(newsletter)
+            messages.success(request, f'Envío detenido: {n} destinatarios ya no lo van a recibir.' if n
+                             else 'No había nada pendiente para detener.')
         if accion == 'reintentar':
             n = newsletter.envios.filter(estado=EnvioEmail.ERROR).update(estado=EnvioEmail.PENDIENTE, error='')
             messages.success(request, f'{n} destinatarios con error vuelven a la cola.')

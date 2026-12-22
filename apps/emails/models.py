@@ -44,8 +44,9 @@ class NewsletterAdjunto(models.Model):
 class EnvioEmail(models.Model):
     """Un destinatario de un email masivo. Los envios se hacen de a tandas (ver apps/emails/envios.py)
     para no pasar el limite diario de Gmail, que si se supera bloquea tambien los mails de inscripcion."""
-    PENDIENTE, ENVIADO, ERROR = 'pendiente', 'enviado', 'error'
-    ESTADOS = ((PENDIENTE, 'Pendiente'), (ENVIADO, 'Enviado'), (ERROR, 'Error'))
+    PENDIENTE, ENVIADO, ERROR, CANCELADO = 'pendiente', 'enviado', 'error', 'cancelado'
+    ESTADOS = ((PENDIENTE, 'Pendiente'), (ENVIADO, 'Enviado'), (ERROR, 'Error'),
+               (CANCELADO, 'No se envía (detenido o repetido)'))
 
     newsletter = models.ForeignKey(Newsletter, on_delete=models.CASCADE, related_name='envios')
     email = models.EmailField()

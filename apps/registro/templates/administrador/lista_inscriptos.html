@@ -3,6 +3,7 @@
 
 {% block content %}
 {% load aprobaciones_tags %}{% load static %}
+<style>.falta-req{font-size:.78rem;color:#5B6776;white-space:normal;max-width:240px;margin-top:3px}.falta-req.rechazado{color:#B8242D}.falta-req.reenviado{color:#0B4F8A}</style>
 {%  if user.is_authenticated %}
 {% if request.user.is_staff or request.user|en_grupo:"Inscripciones" %}
 
@@ -166,7 +167,8 @@
                             {% elif inscripto.confirm_pago %}
                             <td><span class="estado-tag estado-aprobado">Aprobada</span></td>
                             {% else %}
-                            <td><span class="estado-tag estado-pendiente">Pendiente</span></td>
+                            <td>{% if request.user|aprueba_algo %}<a href="{% url 'aprobaciones_ficha' inscripto.pk %}?evento={{ evento.pk }}" title="Revisar en Aprobaciones"><span class="estado-tag estado-pendiente">Pendiente <i class="bi bi-box-arrow-up-right"></i></span></a>{% else %}<span class="estado-tag estado-pendiente">Pendiente</span>{% endif %}
+                              {% for r in inscripto.requisitos.all %}{% if r.estado != 'aprobado' and r.estado != 'no_corresponde' %}<div class="falta-req {{ r.estado }}">{{ r.get_tipo_display }}: {{ r.get_estado_display|lower }}{% if r.motivo %} · {{ r.motivo }}{% endif %}{% if r.recordatorio_en %} · recordado {{ r.recordatorio_en|date:"d/m" }}{% endif %}</div>{% endif %}{% endfor %}</td>
                             {% endif %}
 
 

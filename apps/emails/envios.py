@@ -27,7 +27,7 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.html import strip_tags
 
-from apps.emails.models import EnvioEmail
+from apps.emails.models import EnvioEmail, Newsletter
 
 log = logging.getLogger(__name__)
 
@@ -105,7 +105,37 @@ def encolar(newsletter):
     existentes = set(e.lower() for e in newsletter.envios.values_list('email', flat=True))
     nuevos = [EnvioEmail(newsletter=newsletter, email=e) for e in destinatarios if e.lower() not in existentes]
     EnvioEmail.objects.bulk_create(nuevos, ignore_conflicts=True)
+    sin_repetir(newsletter)
     return len(nuevos)
+
+
+DIAS_REPETIDO = 7
+
+
+def sin_repetir(newsletter):
+    """Un mismo email (mismo texto) mandado a varios grupos en pocos dias le llega una sola vez a cada persona:
+    a quien ya lo recibio o lo tiene en cola por otro envio no se le manda de nuevo (22/12/2026: Ale mando el mismo
+    email a tres grupos y 43 personas estaban en mas de uno). Devuelve cuantos se cancelaron."""
+    desde = newsletter.created - timedelta(days=DIAS_REPETIDO)
+    iguales = (Newsletter.objects.filter(created__gte=desde, created__lte=newsletter.created, body=newsletter.body)
+               .exclude(pk=newsletter.pk).exclude(created=newsletter.created, pk__gt=newsletter.pk))
+    if not iguales.exists():
+        return 0
+    ya = {}
+    for e, n in (EnvioEmail.objects.filter(newsletter__in=iguales, estado__in=[EnvioEmail.PENDIENTE, EnvioEmail.ENVIADO])
+                 .values_list('email', 'newsletter_id')):
+        ya.setdefault(e.lower(), n)
+    cancelar = [(x.pk, ya[x.email.lower()]) for x in newsletter.envios.filter(estado=EnvioEmail.PENDIENTE)
+                if x.email.lower() in ya]
+    for pk, n in cancelar:
+        EnvioEmail.objects.filter(pk=pk).update(estado=EnvioEmail.CANCELADO, error=f'Repetido: ya lo recibe por el email #{n}')
+    return len(cancelar)
+
+
+def detener(newsletter):
+    """Los pendientes de este email ya no salen (no se puede deshacer). Devuelve cuantos se detuvieron."""
+    return newsletter.envios.filter(estado=EnvioEmail.PENDIENTE).update(
+        estado=EnvioEmail.CANCELADO, error=f'Detenido el {timezone.localtime():%d/%m/%Y %H:%M}')
 
 
 # ---------------------------------------------------------------- armado del mensaje
@@ -200,4 +230,5 @@ def progreso(newsletter):
     filas = dict(newsletter.envios.order_by().values_list('estado').annotate(n=Count('id')))
     total = sum(filas.values())
     return {'total': total, 'enviados': filas.get(EnvioEmail.ENVIADO, 0),
-            'pendientes': filas.get(EnvioEmail.PENDIENTE, 0), 'errores': filas.get(EnvioEmail.ERROR, 0)}
+            'pendientes': filas.get(EnvioEmail.PENDIENTE, 0), 'errores': filas.get(EnvioEmail.ERROR, 0),
+            'cancelados': filas.get(EnvioEmail.CANCELADO, 0)}

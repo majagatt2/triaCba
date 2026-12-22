@@ -1,10 +1,10 @@
 {% extends "base/index2.html" %}
 {% block content %}
 {% include "requisitos/_pestanias.html" %}
-<div class="mb-3 d-flex gap-2"><a class="btn btn-sm {% if grupo %}btn-outline-primary{% else %}btn-primary{% endif %}" href="{% url 'carga_inicial' %}">Últimos tres eventos</a><a class="btn btn-sm {% if grupo %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?grupo=proximos">Próximos eventos</a></div>
+<div class="mb-3 d-flex gap-2"><a class="btn btn-sm {% if grupo %}btn-outline-primary{% else %}btn-primary{% endif %}" href="{% url 'carga_inicial' %}">Eventos desde el 17/10</a><a class="btn btn-sm {% if grupo %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?grupo=proximos">Próximos eventos</a></div>
 <div class="ap-caja">
   <div class="d-flex justify-content-between flex-wrap gap-3 align-items-center">
-    <div><h4>{% if grupo %}Certificados de los próximos eventos{% else %}Certificados de los últimos {{ eventos|length }} eventos{% endif %}</h4>
+    <div><h4>{% if grupo %}Certificados de los próximos eventos{% else %}Certificados de los eventos desde el 17/10/2026 ({{ eventos|length }}){% endif %}</h4>
       <div class="ap-sub">{% for e in eventos %}{{ e.nombreEvento }} ({{ e.fechaEvento|date:"d/m/Y" }}){% if not forloop.last %} · {% endif %}{% endfor %}</div>
       <div class="ap-sub">Cada atleta aparece una sola vez. No se envía ningún email.</div></div>
     {% if primero %}<a class="btn btn-danger" href="{% url 'carga_inicial_ficha' primero.id %}{{ q_grupo }}">Empezar con los pendientes</a>{% endif %}
