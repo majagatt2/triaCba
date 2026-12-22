@@ -192,6 +192,64 @@ class ConciliarTests(NacionBase):
         self.assertEqual(con.asignar_automaticamente(), 1)
         self.assertTrue(m.aplicaciones.exists() and not otra.aplicaciones.exists())
 
+    def cobro(self, concepto, importe=195000, fecha=date(2026, 12, 14), **k):
+        c = Cuenta.objects.get_or_create(nombre='Mercado Pago', defaults={'tipo': Cuenta.BILLETERA})[0]
+        return Movimiento.objects.create(cuenta=c, concepto=concepto, importe=importe, fecha=fecha, revisar=True, origen=Movimiento.ORIGEN_IMPORTADO, **k)
+
+    def llamar(self, nombre, apellido):
+        type(self.ana).objects.filter(pk=self.ana.pk).update(first_name=nombre, last_name=apellido)
+        self.ana.refresh_from_db()
+
+    def test_nombres_como_los_manda_mercado_pago(self):
+        p = lambda n, a, texto: (self.llamar(n, a), con.Pago('i', self.inscribir(self.ana)).nombre_en(con._texto(texto)))[1]
+        for n, a, texto, esperado in [
+                ('Martin Nicolas', 'Sparano', 'Cobro de Mart N Nicol S Sparano', 'nombre'),
+                ('Martín', 'Núñez', 'Cobro de Mart N N Ez', ''), ('Ana', 'Núñez', 'Cobro de Ana Nu Ez', 'nombre'),
+                ('José', 'Álvarez', 'Cobro de Jos  Lvarez', 'nombre'),
+                ('Carlos Nicolas', 'Moroni', 'Cobro de Nico Moroni', 'parecido'),
+                ('Juan Sebastian', 'Cuello', 'Cobro de Sebastián Cuello', 'parecido'),
+                ('Nicolás Agustin', 'Romero Saez', 'Cobro de Nicolas Romero', 'parecido'),
+                ('Martina', 'Sparano', 'Cobro de Martin Sparano', ''), ('Mariano', 'Goris', 'Cobro de Maria Goris', ''),
+                ('Juana', 'Paz', 'Cobro de Juan Paz', ''), ('Ana', 'Gómez', 'Cobro de Ana Lopez', '')]:
+            self.assertEqual(p(n, a, texto), esperado, (n, a, texto))
+
+    def test_acentos_rotos_sobrenombre_y_pesos_de_diferencia_se_asignan(self):
+        self.llamar('Martin Nicolas', 'Sparano')
+        i = self.inscribir(self.ana, 194996)
+        m = self.cobro('Cobro de Mart N Nicol S Sparano')
+        self.assertEqual(con.asignar_automaticamente(), 1)
+        m.refresh_from_db()
+        self.assertEqual((m.revisar, m.aplicaciones.get().inscripcion), (False, i))
+        self.assertEqual((con.pagos_declarados(), con.ingresos_libres()), ([], []))
+        PagoAplicado.objects.all().delete()
+        Movimiento.objects.update(concepto='Cobro de Nico Sparano', revisar=True, fecha=date(2026, 12, 18))
+        self.assertEqual(con.asignar_automaticamente(), 0)                        # parecido, pero a 4 dias: lo confirma alguien
+        self.assertEqual(con.sugerencias(con.ingresos_sin_asignar()[0], con.pagos_declarados())[0][2][0], 'nombre parecido')
+
+    def test_unir_desde_los_que_no_aparecen_y_desde_movimientos(self):
+        i = self.inscribir(self.ana, fecha=date(2026, 12, 1))
+        self.pagar('27999999990', '10', fecha=date(2026, 12, 14))
+        self.cobro('Otra cosa', 5, date(2026, 12, 20))
+        m = self.cobro('Cobro de Pedro Suegro', fecha=date(2026, 12, 1), importe=195000)
+        self.client.login(username='guada', password='x')
+        r = self.client.get(reverse('tesoreria_conciliar') + '?ver=faltan')
+        self.assertContains(r, 'Pedro Suegro')
+        self.assertContains(r, reverse('tesoreria_unir', args=[m.pk]))
+        buscar = reverse('tesoreria_buscar_ingreso', args=[f'i{i.pk}'])
+        self.assertContains(self.client.get(buscar, {'q': 'suegro'}), 'Pedro Suegro')
+        self.assertContains(self.client.get(buscar, {'q': '195.000'}), 'Pedro Suegro')
+        self.assertContains(self.client.get(buscar, {'q': 'nadie'}), 'No hay nada sin unir')
+        self.assertContains(self.client.get(reverse('tesoreria_movimientos') + '?ejercicio=todos'), reverse('tesoreria_buscar_pago', args=[m.pk]))
+        desde = reverse('tesoreria_buscar_pago', args=[m.pk])
+        self.assertContains(self.client.get(desde, {'q': 'gomez', 'volver': 'texto=suegro'}), 'Gómez')
+        r = self.client.post(reverse('tesoreria_unir', args=[m.pk]), {'pago': f'i{i.pk}', 'a': 'movimientos', 'volver': 'texto=suegro&ejercicio=todos'})
+        self.assertRedirects(r, reverse('tesoreria_movimientos') + '?texto=suegro&ejercicio=todos')
+        self.assertContains(self.client.get(r.url), 'Gómez')
+        self.assertContains(self.client.get(desde), 'Unido con')
+        self.assertRedirects(self.client.get(buscar), reverse('tesoreria_conciliar'))
+        self.client.login(username='conta', password='x')
+        self.assertEqual(self.client.get(desde).status_code, 403)
+
     def test_ficha_de_aprobaciones_y_no_encontrados(self):
         from django.contrib.auth.models import Group
         from apps.requisitos.servicio import asegurar

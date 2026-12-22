@@ -171,7 +171,8 @@ def movimientos(request):
         return _exportar(qs)
     totales = qs.aggregate(ingresos=Sum('importe', filter=Q(importe__gt=0)), egresos=Sum('importe', filter=Q(importe__lt=0)),
                            saldo=Sum('importe'), n=Count('id'))
-    pagina = Paginator(qs, 100).get_page(request.GET.get('pagina'))
+    pagina = Paginator(qs.prefetch_related('aplicaciones__inscripcion__persona', 'aplicaciones__cuota__personaAsociada'), 100
+                       ).get_page(request.GET.get('pagina'))
     params = request.GET.copy()
     params.pop('pagina', None)
     return render(request, 'tesoreria/movimientos.html', _contexto(

@@ -44,12 +44,12 @@
         <td>{{ m.fecha|date:"d/m/Y" }}</td>
         <td>{{ m.cuenta }}</td>
         <td>{% if m.revisar %}<span class="badge teso-badge-revisar" title="Importado del banco o de Mercado Pago: falta ponerle categoría, gestión y unidad">A revisar</span> {% endif %}{{ m.concepto|default:m.detalle_banco|truncatechars:70 }}
-          <small class="d-block">{{ m.unidad|default:"" }}{% if m.proveedor %} · {{ m.proveedor }}{% endif %}</small></td>
+          <small class="d-block">{{ m.unidad|default:"" }}{% if m.proveedor %} · {{ m.proveedor }}{% endif %}</small>{% for a in m.aplicaciones.all %}<small class="d-block"><i class="bi bi-link-45deg"></i> {% if a.inscripcion %}{{ a.inscripcion.persona }}{% else %}{{ a.cuota.personaAsociada }}{% endif %}</small>{% endfor %}</td>
         <td>{{ m.categoria|default:"—" }}<small class="d-block">{{ m.gestion|default:"" }}</small></td>
         <td><small>{{ m.get_comprobante_tipo_display }} {{ m.comprobante_numero }}</small>
           {% if m.archivo %}<a href="{{ m.archivo.url }}" target="_blank" title="Ver comprobante"><i class="bi bi-paperclip"></i></a>{% endif %}</td>
         <td class="teso-num {% if m.importe < 0 %}teso-egr{% else %}teso-ing{% endif %}">{{ m.importe|pesos }}</td>
-        <td>{% if puede_cargar and not m.transferencia_id %}<a href="{% url 'tesoreria_movimiento_editar' m.pk %}" title="Editar"><i class="bi bi-pencil"></i></a>{% elif m.transferencia_id %}<i class="bi bi-arrow-left-right text-muted" title="Transferencia"></i>{% endif %}</td>
+        <td class="text-nowrap">{% if puede_cargar and not m.transferencia_id %}{% if m.importe > 0 %}<a class="me-2" href="{% url 'tesoreria_buscar_pago' m.pk %}?volver={{ params|urlencode:"" }}" title="Unir con el pago de un atleta"><i class="bi bi-link-45deg"></i></a>{% endif %}<a href="{% url 'tesoreria_movimiento_editar' m.pk %}" title="Editar"><i class="bi bi-pencil"></i></a>{% elif m.transferencia_id %}<i class="bi bi-arrow-left-right text-muted" title="Transferencia"></i>{% endif %}</td>
       </tr>
     {% empty %}
       <tr><td colspan="8" class="text-center text-muted py-4">No hay movimientos con esos filtros.</td></tr>

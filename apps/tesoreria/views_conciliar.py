@@ -49,7 +49,9 @@ def conciliar(request):
                 'cuentas': Cuenta.objects.filter(nombre__in=['Mercado Pago', bna.CUENTA]),
                 'unidos_total': Movimiento.objects.filter(aplicaciones__isnull=False).distinct().count(), 'hasta': con.datos_hasta()}
     if ver == 'faltan':
-        contexto['faltan'] = faltan
+        libres = con.ingresos_libres()
+        contexto['filas'] = [{'p': p, 'ingresos': [{'m': m, 'razones': r, 'fuerte': n >= 80}
+                                                   for n, m, r in con.ingresos_parecidos(p, libres)]} for p in faltan]
     elif ver == 'unidos':
         contexto['pagina'] = Paginator(PagoAplicado.objects.select_related(
             'movimiento__cuenta', 'movimiento__unidad', 'inscripcion__persona', 'inscripcion__eventoRelacionado', 'cuota__personaAsociada'), 50
@@ -69,8 +71,50 @@ def conciliar(request):
     return render(request, 'tesoreria/conciliar.html', _contexto(request, **contexto))
 
 
+def _buscar(q, texto, importe):
+    """Por importe si es un numero ("195.000"); si no, por todas las palabras."""
+    numero = q.replace('$', '').replace('.', '').replace(' ', '').split(',')[0]
+    if numero.isdigit():
+        return numero in texto or abs(importe - int(numero)) <= con.TOLERANCIA
+    return all(con._aparece(p, con._texto(texto)) or f' {p}' in con._texto(texto) for p in con._palabras(q))
+
+
+@solo_cargar
+def buscar_ingreso(request, clave):
+    """Desde un pago declarado: con que ingreso se une."""
+    pago = next((p for p in con.pagos_declarados() if p.clave == clave), None)
+    if pago is None:
+        messages.info(request, 'Ese pago ya está unido.')
+        return redirect('tesoreria_conciliar')
+    q, libres = request.GET.get('q', '').strip(), con.ingresos_libres()
+    if q:
+        filas = [(m, []) for m in libres if _buscar(q, f'{m.concepto} {m.detalle_banco} {m.persona or ""} {m.cuit}', m.resta)]
+        filas.sort(key=lambda x: abs((x[0].fecha - pago.fecha).days))
+    else:
+        filas = [(m, r) for _, m, r in con.ingresos_parecidos(pago, libres, 10)]
+    return render(request, 'tesoreria/unir_buscar.html', _contexto(request, seccion='conciliar', pago=pago, q=q, filas=filas[:50]))
+
+
+@solo_cargar
+def buscar_pago(request, pk):
+    """Desde un ingreso (Movimientos): con que pago declarado se une."""
+    m = get_object_or_404(Movimiento.objects.select_related('cuenta', 'persona'), pk=pk, importe__gt=0, transferencia__isnull=True)
+    unidos = list(m.aplicaciones.select_related('inscripcion__persona', 'inscripcion__eventoRelacionado', 'cuota__personaAsociada'))
+    m.resta = m.importe - sum((a.importe for a in unidos), con.CERO)
+    q, pagos = request.GET.get('q', '').strip(), con.pagos_declarados() if m.resta > 0 else []
+    if q:
+        filas = [(p, []) for p in pagos if _buscar(q, f'{p.persona} {getattr(p.persona, "dni", "")}', p.resta)]
+        filas.sort(key=lambda x: abs((x[0].fecha - m.fecha).days))
+    else:
+        filas = [(p, r) for _, p, r in con.sugerencias(m, pagos, 10)]
+    return render(request, 'tesoreria/unir_buscar.html', _contexto(
+        request, seccion='conciliar', m=m, unidos=unidos, q=q, filas=filas[:50], volver=request.GET.get('volver', '')))
+
+
 def _volver(request, pk=None):
     query = request.POST.get('volver', '')
+    if request.POST.get('a') == 'movimientos':
+        return redirect(reverse('tesoreria_movimientos') + ('?' + query if query else ''))
     return redirect(reverse('tesoreria_conciliar') + ('?' + query if query else ''))
 
 

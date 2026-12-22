@@ -29,8 +29,9 @@
     <label class="{% if s.fuerte %}fuerte{% endif %}"><input type="checkbox" class="form-check-input" name="pago" value="{{ s.p.clave }}"{% if s.fuerte and forloop.first %} checked{% endif %}>
       <span><b>{{ s.p.persona }}</b> · {{ s.p.resta|pesos }} · {{ s.p.fecha|date:"d/m" }}<small>{{ s.p.que }} · {{ s.razones|join:", " }}</small></span></label>
     {% empty %}<p class="text-muted mb-0">Ningún pago declarado se parece. Si no es de un atleta, clasificalo a mano.</p>{% endfor %}
-    <div class="d-flex gap-2 mt-2">
+    <div class="d-flex flex-wrap gap-2 mt-2">
       {% if f.sugerencias %}<button class="btn btn-sm btn-success"><i class="bi bi-link-45deg"></i> Unir</button>{% endif %}
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'tesoreria_buscar_pago' m.pk %}"><i class="bi bi-search"></i> Buscar otro pago</a>
       <a class="btn btn-sm btn-outline-secondary" href="{% url 'tesoreria_movimiento_editar' m.pk %}">Clasificar a mano</a>
     </div>
   </div>
@@ -39,10 +40,25 @@
 {% include "tesoreria/_paginas.html" %}
 
 {% elif ver == 'faltan' %}
-<p class="text-muted">Inscriptos a eventos por venir que informaron un pago que no aparece en ninguna cuenta. Puede haber pagado otra persona (buscalo en "Ingresos sin unir") o el comprobante puede no ser correcto.</p>
-<div class="teso-card p-0" style="overflow-x:auto"><table class="table teso-tabla mb-0"><thead><tr><th>Pagó el</th><th>Atleta</th><th>Evento</th><th class="teso-num">Informó</th><th>Inscripción</th><th></th></tr></thead><tbody>
-{% for p in faltan %}<tr><td>{{ p.fecha|date:"d/m/Y" }}</td><td><b>{{ p.persona }}</b></td><td>{{ p.que }}</td><td class="teso-num">{{ p.resta|pesos }}</td><td>{% if p.obj.confirm_pago %}Aprobada{% else %}Sin aprobar{% endif %}</td><td><a href="{% url 'aprobaciones_ficha' p.obj.pk %}">Ver ficha</a></td></tr>
-{% empty %}<tr><td colspan="6" class="text-center text-muted py-4">Aparecieron todos.</td></tr>{% endfor %}</tbody></table></div>
+<p class="text-muted">Inscriptos a eventos por venir que informaron un pago que todavía no se unió con ningún ingreso. Si uno de los parecidos es el correcto, unilo desde acá; si pagó otra persona, buscalo por nombre o importe.</p>
+{% for f in filas %}{% with p=f.p %}
+<div class="teso-card con-fila">
+  <div class="con-mov">
+    <span class="con-importe">{{ p.resta|pesos }}</span>
+    <b>{{ p.persona }}</b>
+    <small>Informó el pago del {{ p.fecha|date:"d/m/Y" }} · {{ p.que }}</small>
+    <small>Inscripción {% if p.obj.confirm_pago %}aprobada{% else %}sin aprobar{% endif %} · <a href="{% url 'aprobaciones_ficha' p.obj.pk %}">Ver ficha</a></small>
+  </div>
+  <div class="con-sug">
+    {% for i in f.ingresos %}
+    <form method="post" action="{% url 'tesoreria_unir' i.m.pk %}" class="con-ing{% if i.fuerte %} fuerte{% endif %}">{% csrf_token %}<input type="hidden" name="pago" value="{{ p.clave }}"><input type="hidden" name="volver" value="ver=faltan">
+      <span><b>{{ i.m.concepto }}</b> · {{ i.m.resta|pesos }}<small>{{ i.m.cuenta }} · {{ i.m.fecha|date:"d/m/Y" }} · {{ i.razones|join:", " }}</small></span>
+      <button class="btn btn-sm text-nowrap {% if i.fuerte %}btn-success{% else %}btn-outline-success{% endif %}"><i class="bi bi-link-45deg"></i> Unir</button></form>
+    {% empty %}<p class="text-muted mb-0">Ningún ingreso se parece.</p>{% endfor %}
+    <a class="btn btn-sm btn-outline-secondary mt-1" href="{% url 'tesoreria_buscar_ingreso' p.clave %}"><i class="bi bi-search"></i> Buscar otro ingreso</a>
+  </div>
+</div>
+{% endwith %}{% empty %}<div class="teso-card text-center text-muted">Aparecieron todos.</div>{% endfor %}
 
 {% else %}
 <div class="teso-card p-0" style="overflow-x:auto"><table class="table teso-tabla align-middle mb-0"><thead><tr><th>Ingreso</th><th>Pago declarado</th><th class="teso-num">Importe</th><th>Cómo</th><th></th></tr></thead><tbody>
@@ -53,17 +69,5 @@
 {% empty %}<tr><td colspan="5" class="text-center text-muted py-4">Todavía no hay ninguno.</td></tr>{% endfor %}</tbody></table></div>
 {% include "tesoreria/_paginas.html" %}
 {% endif %}
-<style>
-  .con-cab { display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center; }
-  .con-solapas { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
-  .con-solapas a { padding:9px 14px; border-radius:8px; background:#fff; border:1px solid #DDE3EA; color:#0E2A47; text-decoration:none; font-weight:600; }
-  .con-solapas a.activo { background:#17466A; color:#fff; }
-  .con-filtro a { margin-left:8px; } .con-filtro a.activo { font-weight:700; color:#0E2A47; text-decoration:none; }
-  .con-fila { display:grid; grid-template-columns:minmax(230px,1fr) minmax(300px,1.5fr); gap:16px; }
-  .con-mov { display:flex; flex-direction:column; gap:2px; } .con-mov small, .con-sug small { color:#5B6776; }
-  .con-importe { font-family:'Barlow Condensed',sans-serif; font-weight:700; font-size:1.7rem; color:#1F6E3A; line-height:1.1; }
-  .con-sug label { display:flex; gap:10px; align-items:flex-start; padding:8px 10px; border:1px solid #DDE3EA; border-radius:8px; margin-bottom:6px; cursor:pointer; }
-  .con-sug label.fuerte { border-color:#2E9E5B; background:#F1FAF4; } .con-sug small { display:block; }
-  @media (max-width:760px) { .con-fila { grid-template-columns:1fr; } }
-</style>
+{% include "tesoreria/_conciliar_css.html" %}
 {% endblock %}

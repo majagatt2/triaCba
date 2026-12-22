@@ -1,8 +1,8 @@
 """
 Une los ingresos del banco y de Mercado Pago con lo que declararon los atletas (22/12/2026).
 
-Se asigna SOLO si no hay dudas: misma persona (por CUIL / DNI o, en Mercado Pago, nombre y apellido), mismo importe y
-fecha cercana. Lo demás se ofrece como sugerencia en Tesorería > Conciliar pagos y lo confirma una persona.
+Se asigna SOLO si no hay dudas: misma persona (por CUIL / DNI o, en Mercado Pago, nombre y apellido), mismo importe (hasta
+$ 100 de diferencia) y fecha cercana. Mercado Pago manda las letras con acento como un espacio ("Mart N Nicol S Sparano"). Lo demás se ofrece como sugerencia en Tesorería > Conciliar pagos y lo confirma una persona.
 Un ingreso puede cubrir varios pagos (una familia) y un pago no se puede unir a mas plata de la que declara.
 """
 import re
@@ -18,14 +18,43 @@ from apps.socio.models import AsociadoPagos
 
 from .models import Categoria, Cuenta, Gestion, Movimiento, PagoAplicado, Unidad
 
-DIAS_CUIL, DIAS_NOMBRE = 10, 5
+DIAS = {'cuil': 10, 'nombre': 5, 'parecido': 2}       # segun como se reconocio a la persona
+DIAS_CUIL = DIAS['cuil']
+TOLERANCIA = Decimal('100')            # hay quien transfiere unos pesos de mas o de menos para que lo identifiquen
 DESDE = date(2026, 10, 1)              # desde cuando hay movimientos importados
 CERO = Decimal('0')
 
 
 def _palabras(texto):
+    return [p for p in _texto(texto).split() if len(p) > 1]
+
+
+def _texto(texto):
+    """Minusculas, sin acentos y con un espacio a cada lado de cada palabra (tambien las letras sueltas)."""
     t = unicodedata.normalize('NFKD', texto or '').encode('ascii', 'ignore').decode().lower()
-    return re.findall(r'[a-z]{2,}', t)
+    return ' ' + ' '.join(re.findall(r'[a-z]+', t)) + ' '
+
+
+def _aparece(palabra, texto):
+    """La palabra esta en el texto, entera o con una vocal o una eñe perdida (Martin = "mart n", Nuñez = "nu ez")."""
+    if f' {palabra} ' in texto:
+        return True
+    for i, letra in enumerate(palabra):
+        if len(palabra) < 4 or letra not in 'aeioun' or (i == len(palabra) - 1 and letra in 'an'):   # Martina no es Martin
+            continue
+        if f' {(palabra[:i] + " " + palabra[i + 1:]).strip()} ' in texto:
+            return True
+    return False
+
+
+def _sobrenombre(nombre, texto):
+    """Nico por Nicolas, Seba por Sebastian. Un nombre completo (Maria, Juan) no es sobrenombre de otro."""
+    return any(4 <= len(p) <= len(nombre) - 2 and nombre.startswith(p) and p not in ('maria', 'juan', 'jose', 'luis')
+               for p in texto.split())
+
+
+def _saldado(resta, total):
+    return resta <= 0 or (resta < total and resta <= TOLERANCIA)
 
 
 class Pago:
@@ -36,12 +65,25 @@ class Pago:
         self.persona_id = obj.persona_id if tipo == 'i' else obj.personaAsociada_id
         self.importe, self.fecha = Decimal(obj.montoAbonado or 0), obj.fechaPago
         self.resta = self.importe - (aplicado or CERO)
-        self.apellido = set(_palabras(self.persona.last_name)) if self.persona else set()
+        self.apellidos = _palabras(self.persona.last_name) if self.persona else []
         self.nombres = _palabras(self.persona.first_name) if self.persona else []
         self.que = obj.eventoRelacionado.nombreEvento if tipo == 'i' else 'Cuota de asociado'
 
-    def nombre_en(self, palabras):
-        return bool(self.apellido and self.nombres and self.apellido <= palabras and self.nombres[0] in palabras)
+    def nombre_en(self, texto):
+        """'nombre' (apellido completo y primer nombre), 'parecido' (segundo nombre, sobrenombre o un solo apellido) o ''."""
+        if not self.apellidos or not self.nombres:
+            return ''
+        completo = all(_aparece(a, texto) for a in self.apellidos)
+        if completo and _aparece(self.nombres[0], texto):
+            return 'nombre'
+        if not (completo or self.apellido_en(texto)):
+            return ''
+        return 'parecido' if any(len(n) > 2 and (_aparece(n, texto) or _sobrenombre(n, texto)) for n in self.nombres) else ''
+
+    def apellido_en(self, texto):
+        """Todos los apellidos, o el primero si no es una particula (De la Torre)."""
+        return bool(self.apellidos) and (all(_aparece(a, texto) for a in self.apellidos)
+                                         or (len(self.apellidos[0]) > 3 and _aparece(self.apellidos[0], texto)))
 
 
 def pagos_declarados(solo_pendientes=True):
@@ -55,25 +97,29 @@ def pagos_declarados(solo_pendientes=True):
     pagos += [Pago('s', s, aplicado.get(f's{s.pk}')) for s in
               AsociadoPagos.objects.filter(fechaPago__gte=desde, montoAbonado__gt=0, personaAsociada__isnull=False)
               .select_related('personaAsociada')]
-    return [p for p in pagos if p.resta > 0] if solo_pendientes else pagos
+    return [p for p in pagos if not _saldado(p.resta, p.importe)] if solo_pendientes else pagos
 
 
 def ingresos_sin_asignar():
     """Ingresos importados que falta revisar y todavia tienen plata sin unir."""
-    movs = (Movimiento.objects.filter(revisar=True, importe__gt=0, transferencia__isnull=True, fecha__gte=DESDE,
-                                      origen=Movimiento.ORIGEN_IMPORTADO)
+    return ingresos_libres(revisar=True, origen=Movimiento.ORIGEN_IMPORTADO)
+
+
+def ingresos_libres(**filtros):
+    """Ingresos con plata sin unir, tambien los ya clasificados a mano o que vinieron de la planilla."""
+    movs = (Movimiento.objects.filter(importe__gt=0, transferencia__isnull=True, fecha__gte=DESDE, **filtros)
             .select_related('cuenta', 'persona').annotate(unido=Sum('aplicaciones__importe')).order_by('fecha', 'id'))
     movs = list(movs)
     for m in movs:
         m.resta = m.importe - (m.unido or CERO)
-    return [m for m in movs if m.resta > 0]
+    return [m for m in movs if not _saldado(m.resta, m.importe)]
 
 
-def _misma_persona(m, p, palabras):
-    """'cuil', 'nombre' o ''."""
+def _misma_persona(m, p, texto):
+    """'cuil', 'nombre', 'parecido' o ''."""
     if m.persona_id:
         return 'cuil' if m.persona_id == p.persona_id else ''
-    return 'nombre' if p.nombre_en(palabras) else ''
+    return p.nombre_en(texto)
 
 
 def _clasificar(m, pago):
@@ -91,7 +137,7 @@ def _clasificar(m, pago):
 
 def _cerrar(m):
     unido = m.aplicaciones.aggregate(s=Sum('importe'))['s'] or CERO
-    m.revisar = not (unido >= m.importe and m.categoria_id and m.gestion_id and m.unidad_id)
+    m.revisar = not (_saldado(m.importe - unido, m.importe) and m.categoria_id and m.gestion_id and m.unidad_id)
     m.save(update_fields=['revisar'])
 
 
@@ -122,21 +168,19 @@ def asignar_automaticamente(usuario=None):
               .select_related('movimiento', 'inscripcion__persona', 'inscripcion__eventoRelacionado')):
         _clasificar(a.movimiento, Pago('i', a.inscripcion))
     pagos = pagos_declarados()
-    por_importe = {}
-    for p in pagos:
-        por_importe.setdefault(p.importe, []).append(p)
     unidos = 0
     for m in ingresos_sin_asignar():
         if m.unido:                                 # ya lo empezo a unir una persona
             continue
-        palabras = set(_palabras(m.concepto))
+        texto = _texto(m.concepto)
         posibles = []
-        for p in por_importe.get(m.importe, []):
-            if p.resta != p.importe:
+        for p in pagos:
+            diferencia, dias = abs(p.importe - m.importe), abs((p.fecha - m.fecha).days)
+            if p.resta != p.importe or diferencia > TOLERANCIA or dias > DIAS_CUIL:
                 continue
-            como, dias = _misma_persona(m, p, palabras), abs((p.fecha - m.fecha).days)
-            if (como == 'cuil' and dias <= DIAS_CUIL) or (como == 'nombre' and dias <= DIAS_NOMBRE):
-                posibles.append((dias, p))
+            como = _misma_persona(m, p, texto)
+            if como and dias <= DIAS[como]:
+                posibles.append(((diferencia, dias), p))
         posibles.sort(key=lambda x: x[0])
         if not posibles or len({p.persona_id for _, p in posibles}) > 1:
             continue
@@ -149,23 +193,26 @@ def asignar_automaticamente(usuario=None):
 
 def sugerencias(m, pagos, maximo=5):
     """Los pagos declarados que mas se parecen a este ingreso: [(puntos, pago, razones)]."""
-    palabras = set(_palabras(m.concepto)) | (set(_palabras(m.persona.last_name)) if m.persona_id else set())
+    texto = _texto(f'{m.concepto} {m.persona.last_name if m.persona_id else ""}')
     salida = []
     for p in pagos:
         dias = abs((p.fecha - m.fecha).days)
         if p.resta <= 0 or dias > 45:
             continue
         puntos, razones = 0, []
-        como = _misma_persona(m, p, palabras)
+        como = _misma_persona(m, p, texto)
         if como:
-            puntos += 50
-            razones.append('mismo CUIL' if como == 'cuil' else 'mismo nombre')
-        elif p.apellido & palabras:
+            puntos += 40 if como == 'parecido' else 50
+            razones.append({'cuil': 'mismo CUIL', 'nombre': 'mismo nombre', 'parecido': 'nombre parecido'}[como])
+        elif p.apellido_en(texto):
             puntos += 25
             razones.append('mismo apellido')
         if p.resta == m.resta:
             puntos += 30
             razones.append('mismo importe')
+        elif abs(p.resta - m.resta) <= TOLERANCIA:
+            puntos += 28
+            razones.append('casi el mismo importe')
         elif p.resta > m.resta and not como:
             continue
         if dias <= 3:
@@ -177,6 +224,13 @@ def sugerencias(m, pagos, maximo=5):
         if puntos >= 40:
             salida.append((puntos, p, razones))
     salida.sort(key=lambda x: (-x[0], abs((x[1].fecha - m.fecha).days)))
+    return salida[:maximo]
+
+
+def ingresos_parecidos(pago, ingresos, maximo=3):
+    """Al reves: los ingresos que mas se parecen a un pago declarado: [(puntos, movimiento, razones)]."""
+    salida = [(n, m, razones) for m in ingresos for n, _, razones in sugerencias(m, [pago])]
+    salida.sort(key=lambda x: (-x[0], abs((pago.fecha - x[1].fecha).days)))
     return salida[:maximo]
 
 
@@ -198,7 +252,8 @@ def estado_del_pago(inscripcion):
     if inscripcion.fechaPago < DESDE or not inscripcion.montoAbonado:
         return None
     unidas = list(inscripcion.pagos_aplicados.select_related('movimiento__cuenta', 'movimiento__persona'))
-    return {'unidas': unidas, 'total': sum((a.importe for a in unidas), CERO), 'falta': Decimal(inscripcion.montoAbonado) - sum((a.importe for a in unidas), CERO),
+    total, declarado = sum((a.importe for a in unidas), CERO), Decimal(inscripcion.montoAbonado)
+    return {'unidas': unidas, 'total': total, 'falta': CERO if _saldado(declarado - total, declarado) else declarado - total,
             'hasta': datos_hasta()}
 
 
