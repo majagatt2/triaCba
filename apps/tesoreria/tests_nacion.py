@@ -324,6 +324,8 @@ class ConciliarTests(NacionBase):
         self.assertEqual((ma.aplicaciones.get().inscripcion, mb.aplicaciones.get().inscripcion), (a, b))
         self.assertEqual(Movimiento.objects.get(pk=mb.pk).codigo, '-')
         self.assertEqual(comp.leer_pendientes(), 0)
+        self.inscribir(usuario('cata'))
+        self.assertEqual(comp.leer_pendientes(por_dia=2), 0)                      # tope del dia
         a.comprobPago.delete(), b.comprobPago.delete()
 
     def test_ficha_de_aprobaciones_y_no_encontrados(self):

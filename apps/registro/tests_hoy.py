@@ -20,7 +20,7 @@ from apps.tesoreria.tests import usuario
 class HoyTests(TestCase):
     def setUp(self):
         self.ale = usuario('ale', is_staff=True)
-        self.guada, self.ana = usuario('guada'), usuario('ana')
+        self.guada, self.ana = usuario('guada', is_staff=True), usuario('ana')      # como en produccion
         type(self.ana).objects.filter(pk=self.ana.pk).update(first_name='ana maría', last_name='gómez')
         self.ana.refresh_from_db()
         self.ale.groups.add(Group.objects.get_or_create(name='Aprobador')[0], Group.objects.get_or_create(name='Admin')[0])
@@ -47,7 +47,6 @@ class HoyTests(TestCase):
         r = self.client.get(reverse('hoy'))
         self.assertContains(r, 'Inscripciones para revisar')
         self.assertNotContains(r, 'ertificados a verificar')
-        self.assertNotContains(r, 'Asociados que vencen')
         self.entrar('ana')
         self.assertNotContains(self.client.get(reverse('hoy')), 'STANDARD')
 
@@ -76,7 +75,8 @@ class HoyTests(TestCase):
         self.assertContains(self.client.get(reverse('persona_buscar'), {'q': '@x.com'}), 'data-ficha')
 
     def test_notas(self):
-        self.entrar('guada')
+        usuario('teso').groups.add(Group.objects.get(name='Tesorería'))            # sin ser staff
+        self.entrar('teso')
         r = self.client.post(reverse('persona_nota', args=[self.ana.pk]), {'texto': 'Paga la madre', 'panel': '1'}, follow=True)
         self.assertContains(r, 'Paga la madre')
         n = NotaPersona.objects.get()

@@ -29,6 +29,7 @@ SIN_CODIGO = '-'
 CONFUSAS = str.maketrans('OIL', '011')  # letras que el lector de fotos confunde con numeros
 DIAS_CODIGO, DIAS_CUIL = 20, 10
 PARECIDO = 0.88
+POR_DIA = 80                           # PythonAnywhere frena las tareas si se pasa la cuota diaria de procesador (cada foto usa unos segundos)
 
 
 def limpio(texto):
@@ -91,7 +92,8 @@ def disponible():
 
 
 def _correr(*args):
-    return subprocess.run(args, capture_output=True, text=True, errors='replace', timeout=60).stdout
+    return subprocess.run(args, capture_output=True, text=True, errors='replace', timeout=60,
+                          env={**os.environ, 'OMP_THREAD_LIMIT': '1'}).stdout         # un solo hilo, para no ocupar todo el servidor
 
 
 def leer(ruta):
@@ -108,10 +110,13 @@ def leer(ruta):
     return limpio(texto)
 
 
-def leer_pendientes(limite=20, segundos=150):
+def leer_pendientes(limite=20, segundos=150, por_dia=POR_DIA):
     """Lee los comprobantes de los pagos sin unir que tienen algun ingreso del mismo importe y fecha cercana."""
     from . import conciliacion as con
     if not disponible():
+        return 0
+    limite = min(limite, por_dia - LecturaComprobante.objects.filter(leido_en__gte=timezone.now() - timedelta(days=1)).count())
+    if limite <= 0:
         return 0
     ingresos = con.ingresos_sin_asignar()
     pagos = con.pagos_declarados()

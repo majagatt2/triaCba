@@ -44,8 +44,8 @@ def puede_ver_ficha(user):
 
 
 def ve_salud(user):
-    """Los certificados medicos son datos de salud: Guada y Tesoreria no los ven."""
-    return user.is_staff or aprueba_todo(user)
+    """Los certificados medicos son datos de salud: quien aprueba solo pagos (Guada) no los ve, aunque sea staff."""
+    return aprueba_todo(user) or (user.is_staff and not aprueba_algo(user))
 
 
 solo_ficha = user_passes_test(puede_ver_ficha)
@@ -104,15 +104,17 @@ def _plata(hoy):
     return t
 
 
-def _emails():
+def _emails(user):
     from apps.emails.models import EnvioEmail
     desde = timezone.now() - timedelta(days=3)
     fallados = EmailEnviado.objects.filter(ok=False, creado__gte=desde)
     f = fallados.first()
-    return [_tarea('cola', EnvioEmail.objects.filter(estado=EnvioEmail.PENDIENTE).count(), 'Emails masivos en cola', reverse('desk_email'),
-                   'Salen de a tandas, solos', 'bi-envelope-paper-fill'),
-            _tarea('fallados', fallados.count(), 'Emails automáticos que no salieron', reverse('emails_automaticos') + '?ver=error',
-                   f'{f.para}: {f.asunto}'[:90] if f else '', 'bi-envelope-x-fill', urgente=True)]
+    t = [_tarea('cola', EnvioEmail.objects.filter(estado=EnvioEmail.PENDIENTE).count(), 'Emails masivos en cola', reverse('desk_email'),
+                   'Salen de a tandas, solos', 'bi-envelope-paper-fill')]
+    if ve_salud(user):                          # el registro muestra los motivos de rechazo
+        t.append(_tarea('fallados', fallados.count(), 'Emails automáticos que no salieron', reverse('emails_automaticos') + '?ver=error',
+                        f'{f.para}: {f.asunto}'[:90] if f else '', 'bi-envelope-x-fill', urgente=True))
+    return t
 
 
 def _eventos(hoy):
@@ -135,7 +137,7 @@ def hoy(request):
     if _tesoreria(user, cargar=True):
         grupos.append(('Tesorería', _plata(dia)))
     if user.is_staff:
-        grupos.append(('Emails', _emails()))
+        grupos.append(('Emails', _emails(user)))
     listos = [{**t, 'titulo': LISTOS[t['clave']]} for _, ts in grupos for t in ts if not t['n']]
     grupos = [(nombre, [t for t in ts if t['n']]) for nombre, ts in grupos]
     return render(request, 'registro/hoy.html', {
