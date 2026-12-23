@@ -13,8 +13,8 @@
     <div class="text-end">
       {% if i.confirm_pago %}<span class="ap-chip aprobado"><i class="bi bi-check-lg"></i> Inscripción aprobada</span>{% endif %}
       <div class="mt-2 d-flex gap-2 justify-content-end">
-        <a class="btn btn-sm btn-outline-secondary" href="{% url 'aprobaciones' %}{% if query %}?{{ query }}{% endif %}">Volver a la lista</a>
-        {% if siguiente %}<a class="btn btn-sm btn-outline-primary" href="{% url 'aprobaciones_ficha' siguiente.pk %}{% if query %}?{{ query }}{% endif %}">Siguiente <i class="bi bi-arrow-right"></i></a>{% endif %}
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'aprobaciones' %}{% if query %}?{{ query }}{% endif %}" data-cerrar>Volver a la lista</a>
+        {% if siguiente and not request.GET.sola %}<a class="btn btn-sm btn-outline-primary" href="{% url 'aprobaciones_ficha' siguiente.pk %}{% if query %}?{{ query }}{% endif %}">Siguiente <i class="bi bi-arrow-right"></i></a>{% endif %}
       </div>
     </div>
   </div>
@@ -44,7 +44,7 @@
       {% elif r.tipo == 'pago' %}
         <div class="ap-dato"><span>Forma de pago</span><b>{{ b.pago.costo.formaPago|default:"—" }}</b></div>
         <div class="ap-dato"><span>Precio del evento{% if b.pago.costo %} ({{ b.pago.costo.get_asociado_display|lower }}){% endif %}</span><b>$ {{ b.pago.precio|floatformat:"-3g" }}</b></div>
-        <div class="ap-dato"><span>Informó que pagó</span><b>$ {{ i.montoAbonado|floatformat:"-3g" }}</b></div>
+        <div class="ap-dato"><span>Informó que pagó</span><b>$ {{ i.montoAbonado|floatformat:"-3g" }} <a class="ap-corregir" href="{% url 'inscripcion_pago' i.pk %}?a=aprobaciones&volver={{ query|urlencode:"" }}"><i class="bi bi-pencil"></i> Corregir</a></b></div>
         <div class="ap-dato"><span>Fecha de pago</span><b>{{ i.fechaPago|date:"d/m/Y" }}</b></div>
         <div class="ap-dato"><span>Asociado hoy</span><b>{{ b.pago.socio|yesno:"Sí,No" }}</b></div>
         {% if i.grupo %}<div class="ap-dato"><span>Código de descuento</span><b>{{ i.grupo }}</b></div>{% endif %}
@@ -68,6 +68,7 @@
         {% if request.GET.ver %}<input type="hidden" name="ver" value="{{ request.GET.ver }}">{% endif %}
         {% if request.GET.evento %}<input type="hidden" name="evento" value="{{ request.GET.evento }}">{% endif %}
         {% if request.GET.reenviados %}<input type="hidden" name="reenviados" value="{{ request.GET.reenviados }}">{% endif %}
+        {% if request.GET.sola %}<input type="hidden" name="sola" value="1">{% endif %}
         {% if r.tipo == 'certificado' %}
         <div class="ap-campo"><label>Tipo</label><div class="d-flex gap-2 flex-wrap">{% include "requisitos/_tipo_certificado.html" with elegido=r.emmac.tipo|default:'emmac' nombre=r.emmac.nombre_tipo %}</div></div>
         <div class="ap-campo"><label for="v{{ r.pk }}">Vencimiento</label>
@@ -100,14 +101,14 @@
 <section class="ap-caja">
   <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
     <h4>{{ r.get_tipo_display }}</h4>
-    <div>{% if b.archivo %}<a class="ap-sub me-2" href="{{ b.archivo.url }}" target="_blank" rel="noopener">ver archivo</a>{% endif %}<span class="ap-chip aprobado"><i class="bi bi-check-lg"></i> Aprobado{% if r.automatico %} por el sistema{% elif r.revisado_por %} por {{ r.revisado_por.first_name|default:r.revisado_por.username }}{% endif %}</span></div>
+    <div>{% if r.tipo == 'pago' %}<a class="ap-sub me-2" href="{% url 'inscripcion_pago' i.pk %}?a=aprobaciones&volver={{ query|urlencode:"" }}">informó $ {{ i.montoAbonado|floatformat:"-3g" }} <i class="bi bi-pencil"></i></a>{% endif %}{% if b.archivo %}<a class="ap-sub me-2" href="{{ b.archivo.url }}" target="_blank" rel="noopener">ver archivo</a>{% endif %}<span class="ap-chip aprobado"><i class="bi bi-check-lg"></i> Aprobado{% if r.automatico %} por el sistema{% elif r.revisado_por %} por {{ r.revisado_por.first_name|default:r.revisado_por.username }}{% endif %}</span></div>
   </div>
   {% if r.tipo == 'pago' %}{% for a in b.pago.cuenta.unidas %}<div class="ap-sub mt-1"><i class="bi bi-check-circle-fill" style="color:#1F7A3D"></i> En la cuenta: {{ a.movimiento.cuenta }}, {{ a.movimiento.fecha|date:"d/m/Y" }}, $ {{ a.importe|floatformat:"-2g" }}</div>{% endfor %}{% include "requisitos/_unir_pago.html" with u=b.pago.unir %}{% endif %}
   {% if r.nota %}<div class="ap-alerta mt-2" style="background:#EEF2F6;color:#1B2430"><i class="bi bi-sticky"></i> Nota: {{ r.nota }}</div>{% endif %}
   {% if r.tipo != 'deslinde' %}
   <details class="mt-2"><summary class="ap-sub">Deshacer: rechazarlo</summary>
     <form method="post" action="{% url 'requisito_revisar' r.pk %}" class="d-flex gap-2 mt-2 flex-wrap">
-      {% csrf_token %}<input type="hidden" name="visto" value="{{ b.visto }}"><input type="hidden" name="accion" value="rechazar">
+      {% csrf_token %}<input type="hidden" name="visto" value="{{ b.visto }}"><input type="hidden" name="accion" value="rechazar">{% if request.GET.sola %}<input type="hidden" name="sola" value="1">{% endif %}
       <input type="text" name="motivo" required maxlength="200" class="form-control" style="flex:1;min-width:220px" placeholder="Motivo (lo lee el atleta)" aria-label="Motivo">
       <button class="btn btn-outline-danger">Rechazar y avisarle</button>
     </form></details>

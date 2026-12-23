@@ -303,7 +303,7 @@ class ConciliarTests(NacionBase):
         self.assertContains(r, 'Pagos sin unir de')
         self.assertContains(r, 'Gómez')
         self.assertContains(self.client.get(reverse('tesoreria_movimiento_editar', args=[m.pk])), 'Ver pagos pendientes de')
-        self.assertContains(self.client.get(lista, {'ejercicio': 'todos'}), '#a-caja')
+        self.assertNotContains(self.client.get(lista, {'ejercicio': 'todos'}), 'a-caja')    # va adentro de la edicion
         self.assertContains(self.client.get(reverse('tesoreria_movimiento_editar', args=[gasto.pk])), 'Pasar a esa caja')
         self.client.post(reverse('tesoreria_movimiento_a_caja', args=[gasto.pk]), {'destino': caja.pk})
         self.assertEqual(caja.saldo(), 80000)

@@ -509,6 +509,8 @@ class InscriptosList(ListView):
 
     def get_context_data(self, **kwargs):
         context = super(InscriptosList, self).get_context_data(**kwargs)
+        from apps.requisitos.views_pago import puede_corregir_pago
+        context['corrige_pago'] = puede_corregir_pago(self.request.user)
         filtro = self.kwargs.get('pk', None)
 
         cant_inscriptos_total = 0

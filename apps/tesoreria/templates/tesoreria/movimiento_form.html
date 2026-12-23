@@ -3,9 +3,9 @@
 {% block teso %}
 {% if mov and mov.importe > 0 %}
 <div class="teso-card teso-form teso-atajo"><span><b>¿Es el pago de un atleta?</b> Unilo y se clasifica solo.</span>
-  <a class="btn btn-success" href="{% url 'tesoreria_buscar_pago' mov.pk %}"><i class="bi bi-link-45deg"></i> Ver pagos pendientes de {{ mov.importe|pesos }}</a></div>
+  <a class="btn btn-success" href="{% url 'tesoreria_buscar_pago' mov.pk %}?volver={{ volver|urlencode:"" }}"><i class="bi bi-link-45deg"></i> Ver pagos pendientes de {{ mov.importe|pesos }}</a></div>
 {% elif cajas %}
-<form method="post" action="{% url 'tesoreria_movimiento_a_caja' mov.pk %}" class="teso-card teso-form teso-atajo" id="a-caja">{% csrf_token %}
+<form method="post" action="{% url 'tesoreria_movimiento_a_caja' mov.pk %}" class="teso-card teso-form teso-atajo" id="a-caja">{% csrf_token %}{% if volver %}<input type="hidden" name="volver" value="{{ volver }}">{% endif %}
   <span><b>¿Fue una transferencia a la caja de alguien?</b> Sale de {{ mov.cuenta }} y entra en la caja que elijas. No cuenta como gasto: los gastos los rinde después esa caja.</span>
   <div class="d-flex flex-wrap gap-2">
     <select name="destino" class="form-select" style="width:auto;padding-right:2.4rem" required aria-label="Caja que recibe">
@@ -38,12 +38,12 @@
   <div class="d-flex flex-wrap gap-2 mt-4">
     <button class="btn btn-primary"><i class="bi bi-check-lg"></i> Guardar</button>
     {% if not mov %}<button class="btn btn-outline-primary" name="otro" value="1">Guardar y cargar otro</button>{% endif %}
-    <a class="btn btn-outline-secondary" href="{% url 'tesoreria_movimientos' %}">Cancelar</a>
+    <a class="btn btn-outline-secondary" href="{% url 'tesoreria_movimientos' %}{% if volver %}?{{ volver }}{% endif %}" data-cerrar>Cancelar</a>
   </div>
 </form>
 {% if mov %}
 <form method="post" action="{% url 'tesoreria_movimiento_borrar' mov.pk %}" onsubmit="return confirm('¿Borrar este movimiento?')" class="text-end">
-  {% csrf_token %}<button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Borrar movimiento</button>
+  {% csrf_token %}{% if volver %}<input type="hidden" name="volver" value="{{ volver }}">{% endif %}<button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Borrar movimiento</button>
 </form>
 {% if mov.revisar %}<p class="small" style="color:#7A5800"><i class="bi bi-flag-fill"></i> Traído automáticamente de Mercado Pago. Al guardar queda como revisado.</p>{% endif %}
 {% if mov.origen == 'historico' %}<p class="small text-muted">Este movimiento vino de la planilla de AppSheet. Si la planilla se vuelve a importar, los cambios hechos acá se pisan con los de la planilla.</p>{% endif %}

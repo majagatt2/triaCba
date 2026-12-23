@@ -1,31 +1,5 @@
 {% comment %} Pestañas del escritorio de aprobacion y estilos compartidos. {% endcomment %}
-<style>
-  main { opacity: 1 !important; }
-  .ap-tabs { display:flex; gap:4px; flex-wrap:wrap; border-bottom:2px solid #DCE3EB; margin-bottom:18px; }
-  .ap-tabs a { padding:9px 14px; color:#46566A; font-weight:600; border-radius:8px 8px 0 0; margin-bottom:-2px; border-bottom:3px solid transparent; }
-  .ap-tabs a:hover { background:#EAF0F6; }
-  .ap-tabs a.activa { color:#0E2A47; border-bottom-color:#D62828; background:#fff; }
-  .ap-tabs b { background:#D62828; color:#fff; border-radius:999px; padding:1px 8px; font-size:.75rem; margin-left:4px; }
-  .ap-tabs b.gris { background:#6B7B8D; }
-  .ap-caja { background:#fff; border-radius:12px; padding:16px 18px; margin-bottom:14px; border:1px solid #E1E7EE; }
-  .ap-caja h4 { color:#0E2A47; font-weight:700; font-size:1.08rem; margin:0; }
-  .ap-sub { color:#5B6776; font-size:.9rem; }
-  .ap-chip { display:inline-flex; align-items:center; gap:5px; border-radius:999px; padding:3px 10px; font-size:.8rem; font-weight:700; white-space:nowrap; background:#EEF2F6; color:#46566A; }
-  .ap-chip.pendiente { background:#FDF1D8; color:#7A4F00; }
-  .ap-chip.reenviado { background:#DCEBFB; color:#0B4F8A; }
-  .ap-chip.aprobado { background:#E3F4EA; color:#1E7044; }
-  .ap-chip.rechazado { background:#FDE8E9; color:#A81E27; }
-  .ap-vacio { background:#E3F4EA; color:#1E7044; border-radius:12px; padding:18px; font-weight:600; }
-  .ap-visor { background:#EEF2F6; border-radius:10px; overflow:hidden; min-height:180px; display:flex; align-items:center; justify-content:center; }
-  .ap-visor img { width:100%; max-height:640px; object-fit:contain; cursor:zoom-in; }
-  .ap-visor iframe { width:100%; height:600px; border:0; }
-  .ap-dos { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:20px; }
-  @media (max-width:900px) { .ap-dos { grid-template-columns:1fr; } .ap-visor iframe { height:420px; } }
-  .ap-dato { display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid #EEF2F6; }
-  .ap-dato span { color:#5B6776; } .ap-dato b { text-align:right; color:#1B2430; }
-  .ap-alerta { background:#FDF1D8; color:#6E4700; border-radius:8px; padding:8px 12px; margin:8px 0; font-size:.92rem; }
-  .ap-campo { margin-top:10px; } .ap-campo label { font-weight:600; color:#0E2A47; font-size:.9rem; }
-</style>
+{% include "requisitos/_estilos.html" %}
 <nav class="ap-tabs" aria-label="Aprobaciones">
   <a href="{% url 'aprobaciones' %}"{% if pestania == 'cola' %} class="activa" aria-current="page"{% endif %}>Inscripciones{% if n_cola %} <b>{{ n_cola }}</b>{% endif %}</a>
   <a href="{% url 'aprobaciones_esperando' %}"{% if pestania == 'esperando' %} class="activa" aria-current="page"{% endif %}>Esperando al atleta{% if n_esperando %} <b class="gris">{{ n_esperando }}</b>{% endif %}</a>

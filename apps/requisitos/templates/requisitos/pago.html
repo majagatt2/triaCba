@@ -1,0 +1,23 @@
+{% extends "base/index2.html" %}
+{% block content %}
+{% include "requisitos/_estilos.html" %}
+<div class="ap-caja">
+  <h3 style="color:#0E2A47;font-weight:700;margin:0">{{ p.last_name|title }}, {{ p.first_name|title }}</h3>
+  <div><b>{{ i.eventoRelacionado.nombreEvento }}</b> · {{ i.eventoRelacionado.fechaEvento|date:"d/m/Y" }} · {{ i.modalidad }} · {{ i.distancia }}</div>
+</div>
+<div class="ap-caja ap-dos">
+  <div>{% include "requisitos/_visor.html" %}</div>
+  <div>
+    <div class="ap-dato"><span>Precio del evento{% if pago.costo %} ({{ pago.costo.get_asociado_display|lower }}){% endif %}</span><b>$ {{ pago.precio|floatformat:"-3g" }}</b></div>
+    <div class="ap-dato"><span>Informó que pagó</span><b>$ {{ i.montoAbonado|floatformat:"-3g" }}</b></div>
+    {% for a in pago.cuenta.unidas %}<div class="ap-alerta" style="background:#E6F4EA;color:#1E5B22"><i class="bi bi-check-circle-fill"></i> En la cuenta: {{ a.movimiento.cuenta }}, {{ a.movimiento.fecha|date:"d/m/Y" }}, $ {{ a.importe|floatformat:"-2g" }}</div>{% endfor %}
+    <form method="post">{% csrf_token %}
+      {% for c in form %}<div class="ap-campo"><label for="{{ c.id_for_label }}">{{ c.label }}</label>{{ c }}{% if c.errors %}<div class="text-danger small">{{ c.errors|join:" " }}</div>{% endif %}</div>{% endfor %}
+      <div class="d-flex gap-2 mt-3"><button class="btn btn-primary"><i class="bi bi-check-lg"></i> Guardar</button>
+        <a class="btn btn-outline-secondary" href="{{ salida }}"{% if not desde_aprobaciones %} data-cerrar{% endif %}>Cancelar</a></div>
+    </form>
+    {% if cambios %}<details class="mt-3"{% if cambios|length < 4 %} open{% endif %}><summary class="ap-sub">Correcciones anteriores</summary>
+      <ul class="ap-sub mb-0">{% for c in cambios %}<li>{{ c.fecha|date:"d/m/Y H:i" }}{% if c.usuario %} · {{ c.usuario.first_name|default:c.usuario.username }}{% endif %} · {{ c.detalle }}</li>{% endfor %}</ul></details>{% endif %}
+  </div>
+</div>
+{% endblock %}

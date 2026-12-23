@@ -7,7 +7,7 @@
   <thead><tr><th>Atleta</th><th>Evento</th><th>Requisito</th><th>Motivo</th><th>Hace</th><th>Último recordatorio</th><th>Teléfono</th></tr></thead>
   <tbody>{% for f in filas %}{% with i=f.r.inscripcion %}
   <tr>
-    <td><a href="{% url 'aprobaciones_ficha' i.pk %}"><b>{{ i.persona.last_name|title }}, {{ i.persona.first_name|title }}</b></a></td>
+    <td><a href="{% url 'aprobaciones_ficha' i.pk %}?sola=1" data-ventana="Aprobaciones"><b>{{ i.persona.last_name|title }}, {{ i.persona.first_name|title }}</b></a></td>
     <td>{{ i.eventoRelacionado.nombreEvento }}<div class="ap-sub">{{ i.eventoRelacionado.fechaEvento|date:"d/m/Y" }}</div></td>
     <td>{{ f.r.get_tipo_display }}</td><td>{{ f.r.motivo }}</td>
     <td>{% if f.dias == 0 %}hoy{% else %}{{ f.dias }} día{{ f.dias|pluralize }}{% endif %}</td>

@@ -8,7 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Count, Q, Sum
-from django.db.models.functions import TruncMonth
+from django.db.models.functions import Abs, TruncMonth
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
@@ -121,10 +121,23 @@ def convertir_en_entrega(request, pk):
         try:
             t = Transferencia.desde_movimiento(m, destino, usuario=request.user, concepto=request.POST.get('concepto', ''))
             messages.success(request, f'Listo: {pesos(t.importe)} quedaron como entrega de {t.origen} a {t.destino}.')
-            return redirect('tesoreria_caja', destino.pk) if destino.es_caja else redirect('tesoreria_movimientos')
+            return _despues(request, destino)
         except ValueError as e:
             messages.error(request, str(e))
     return redirect('tesoreria_movimiento_editar', pk)
+
+
+def _a_movimientos(request, volver=None):
+    """A la lista, con los filtros que tenia (viajan en `volver`)."""
+    q = volver if volver is not None else request.POST.get('volver') or request.GET.get('volver') or ''
+    return redirect(reverse('tesoreria_movimientos') + ('?' + q if q else ''))
+
+
+def _despues(request, cuenta):
+    """Despues de guardar: a la lista filtrada si se vino de ahi; si no, un gasto de una caja vuelve a su caja."""
+    if cuenta.es_caja and not (request.POST.get('volver') or request.GET.get('volver')):
+        return redirect('tesoreria_caja', cuenta.pk)
+    return _a_movimientos(request)
 
 
 def _importe_escrito(texto):
@@ -137,9 +150,11 @@ def _importe_escrito(texto):
 
 def _filtrar(request):
     datos = request.GET.copy()
-    if not datos.get('ejercicio'):
-        # por defecto, el ejercicio contable actual (salvo que se pidan fechas a mano)
-        datos['ejercicio'] = 'todos' if datos.get('desde') or datos.get('hasta') else str(ej.anio_de(date.today()))
+    # por defecto, el ejercicio contable actual; las fechas a mano mandan sobre el ejercicio
+    if datos.get('desde') or datos.get('hasta'):
+        datos['ejercicio'] = 'todos'
+    elif not datos.get('ejercicio'):
+        datos['ejercicio'] = str(ej.anio_de(date.today()))
     form = FiltroForm(datos)
     qs = Movimiento.objects.select_related('cuenta', 'categoria', 'gestion', 'unidad', 'proveedor')
     if form.is_valid():
@@ -165,6 +180,18 @@ def _filtrar(request):
             qs = qs.filter(importe__gt=0)
         elif d.get('tipo') == 'egresos':
             qs = qs.filter(importe__lt=0)
+        # mayor / menor que: se compara el monto, sea ingreso o egreso
+        if d.get('importe_min'):
+            qs = qs.filter(Q(importe__gte=d['importe_min']) | Q(importe__lte=-d['importe_min']))
+        if d.get('importe_max') is not None:
+            qs = qs.filter(importe__range=(-d['importe_max'], d['importe_max']))
+        if d.get('comprobante') == 'si':
+            qs = qs.exclude(archivo='').exclude(archivo__isnull=True)
+        elif d.get('comprobante') == 'no':
+            qs = qs.filter(Q(archivo='') | Q(archivo__isnull=True))
+        if d.get('orden'):
+            qs = qs.annotate(monto=Abs('importe')).order_by(*{'fecha': ('fecha', 'id'), 'importe': ('monto', '-fecha', 'id'),
+                                                              '-importe': ('-monto', '-fecha', 'id')}[d['orden']])
         if d.get('texto'):
             t = d['texto']
             importe = _importe_escrito(t)
@@ -172,6 +199,10 @@ def _filtrar(request):
                            | Q(proveedor__nombre__icontains=t) | Q(comprobante_numero__icontains=t)
                            | Q(observaciones__icontains=t))
     return form, qs
+
+
+def _ejercicio_nombre(anio):
+    return ej.nombre(int(anio)) if str(anio).isdigit() else ''
 
 
 @solo_ver
@@ -185,16 +216,17 @@ def movimientos(request):
                        ).get_page(request.GET.get('pagina'))
     params = request.GET.copy()
     params.pop('pagina', None)
+    actual = str(ej.anio_de(date.today()))
     return render(request, 'tesoreria/movimientos.html', _contexto(
         request, seccion='movimientos', form=form, pagina=pagina, totales=totales, params=params.urlencode(),
+        filtrado=any(v for k, v in params.items() if k != 'orden' and (k, v) != ('ejercicio', actual)), ejercicio_actual=actual, ejercicio_nombre=_ejercicio_nombre(form['ejercicio'].value()),
         asignar=AsignarForm() if puede_cargar(request.user) else None))
 
 
 @solo_cargar
 def asignar(request):
     """Categoria, gestion y unidad para varios movimientos tildados en la lista; quedan revisados."""
-    volver = request.POST.get('volver') or ''
-    destino = redirect(reverse('tesoreria_movimientos') + ('?' + volver if volver else ''))
+    destino = _a_movimientos(request)
     if request.method != 'POST':
         return destino
     form = AsignarForm(request.POST)
@@ -243,7 +275,7 @@ def movimiento_form(request, pk=None):
     m = get_object_or_404(Movimiento, pk=pk) if pk else None
     if m and m.transferencia_id:
         messages.info(request, 'Es parte de una transferencia: se corrige anulándola y cargándola de nuevo.')
-        return redirect('tesoreria_caja', m.cuenta_id) if m.cuenta.es_caja else redirect('tesoreria_movimientos')
+        return _despues(request, m.cuenta)
     if request.method == 'POST':
         form = MovimientoForm(request.POST, request.FILES, instance=m)
         if form.is_valid():
@@ -256,7 +288,7 @@ def movimiento_form(request, pk=None):
             messages.success(request, 'Movimiento guardado.')
             if request.POST.get('otro'):
                 return redirect('tesoreria_movimiento_nuevo')
-            return redirect('tesoreria_caja', nuevo.cuenta_id) if nuevo.cuenta.es_caja else redirect('tesoreria_movimientos')
+            return _despues(request, nuevo.cuenta)
     else:
         inicial = {}
         if not m:
@@ -266,7 +298,7 @@ def movimiento_form(request, pk=None):
                 inicial['cuenta'] = Cuenta.objects.filter(pk=request.GET['cuenta']).first()
         form = MovimientoForm(instance=m, initial=inicial)
     cajas = Cuenta.objects.filter(activa=True, tipo=Cuenta.CAJA) if m and m.importe < 0 else None
-    return render(request, 'tesoreria/movimiento_form.html', _contexto(request, form=form, mov=m, cajas=cajas,
+    return render(request, 'tesoreria/movimiento_form.html', _contexto(request, form=form, mov=m, cajas=cajas, volver=request.GET.get('volver', ''),
                                                                        seccion='editar' if m else 'nuevo'))
 
 
@@ -277,7 +309,7 @@ def movimiento_borrar(request, pk):
         cuenta = m.cuenta
         m.delete()
         messages.success(request, 'Movimiento borrado.')
-        return redirect('tesoreria_caja', cuenta.pk) if cuenta.es_caja else redirect('tesoreria_movimientos')
+        return _despues(request, cuenta)
     return redirect('tesoreria_movimiento_editar', pk)
 
 
@@ -309,7 +341,7 @@ def transferencia_anular(request, pk):
         else:
             messages.success(request, 'Transferencia anulada (se borraron sus dos movimientos).')
         if 'volver' in request.POST:
-            return redirect(reverse('tesoreria_movimientos') + ('?' + request.POST['volver'] if request.POST['volver'] else ''))
+            return _a_movimientos(request, request.POST['volver'])
         return redirect('tesoreria_caja', destino.pk) if destino.es_caja else redirect('tesoreria_tablero')
     return redirect('tesoreria_tablero')
 

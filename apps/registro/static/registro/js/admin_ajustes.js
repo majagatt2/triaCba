@@ -1,5 +1,8 @@
 // Ajustes propios del admin del portal.
 (function () {
+  // adentro de la ventana emergente del portal (ventana.js) no hace falta el encabezado
+  try { if (window.frameElement && window.frameElement.id === 'ventana-marco') document.documentElement.classList.add('en-ventana'); } catch (e) {}
+
   // El menu lateral arranca cerrado (deja mas lugar para las tablas). Si alguien lo abre con el boton «,
   // Django recuerda su eleccion y se respeta.
   try {

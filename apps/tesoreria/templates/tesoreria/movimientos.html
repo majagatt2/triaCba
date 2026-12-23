@@ -1,31 +1,16 @@
 {% extends "tesoreria/base.html" %}
 {% load tesoreria_tags persona_tags %}
 {% block teso %}
-<form method="get" class="teso-card teso-filtros">
-  <div class="row g-2">
-    <div class="col-12 col-md-4">{{ form.texto }}</div>
-    <div class="col-12 col-md-3">{{ form.ejercicio }}</div>
-    <div class="col-6 col-md-3">{{ form.cuenta }}</div>
-    <div class="col-6 col-md-2">{{ form.tipo }}</div>
-    <div class="col-12 col-md-4">{{ form.categoria }}</div>
-    <div class="col-6 col-md-4">{{ form.gestion }}</div>
-    <div class="col-6 col-md-4">{{ form.unidad }}</div>
-    <div class="col-12 col-md-6 d-flex align-items-center gap-2 teso-fechas"><small class="text-muted text-nowrap">o entre fechas</small>{{ form.desde }}{{ form.hasta }}</div>
-    <div class="col-12 col-md-3 d-flex align-items-center"><label class="form-check-label d-flex gap-2 align-items-center">{{ form.revisar }} {{ form.revisar.label }}</label></div>
-    <div class="col-12 col-md-3 d-flex gap-1">
-      <button class="btn btn-primary flex-fill" onclick="var f=this.form;if(f.desde.value||f.hasta.value){f.ejercicio.value='todos'}"><i class="bi bi-funnel"></i> Filtrar</button>
-      <a class="btn btn-outline-secondary" href="{% url 'tesoreria_movimientos' %}" title="Limpiar"><i class="bi bi-x-lg"></i></a>
-    </div>
-  </div>
-</form>
-
-<div class="teso-totales">
+<form method="get" id="filtros" class="teso-totales" data-ejercicio="{{ ejercicio_actual }}">
   <div><span>Movimientos</span><b>{{ totales.n }}</b></div>
   <div><span>Ingresos</span><b class="teso-ing">{{ totales.ingresos|default:0|pesos }}</b></div>
   <div><span>Egresos</span><b class="teso-egr">{{ totales.egresos|default:0|pesos }}</b></div>
   <div><span>Resultado</span><b class="{% if totales.saldo < 0 %}teso-egr{% endif %}">{{ totales.saldo|default:0|pesos }}</b></div>
+  <label class="teso-revisar{% if form.revisar.value %} puesto{% endif %}">{{ form.revisar }} Falta revisar</label>
   <a class="btn btn-sm btn-outline-success align-self-center" href="?{{ params }}{% if params %}&{% endif %}exportar=xlsx"><i class="bi bi-file-earmark-excel"></i> Excel</a>
-</div>
+  {% if filtrado %}<a class="col-limpiar align-self-center" href="{% url 'tesoreria_movimientos' %}">Quitar filtros</a>{% endif %}
+  {{ form.orden }}<button class="visually-hidden" tabindex="-1">Filtrar</button>
+</form>
 
 {% if asignar %}<form method="post" action="{% url 'tesoreria_asignar' %}" id="teso-asignar">{% csrf_token %}
 <input type="hidden" name="volver" value="{{ params }}">
@@ -36,7 +21,18 @@
 </div>{% endif %}
 <div class="teso-card p-0" style="overflow-x:auto">
   <table class="table teso-tabla align-middle mb-0">
-    <thead><tr>{% if asignar %}<th><input type="checkbox" class="form-check-input" id="teso-todos" title="Tildar todos los de esta página"></th>{% endif %}<th>Fecha</th><th>Cuenta</th><th>Concepto</th><th>Categoría · Gestión</th><th>Comprob.</th><th class="teso-num">Importe</th><th></th></tr></thead>
+    <thead><tr>{% if asignar %}<th><input type="checkbox" class="form-check-input" id="teso-todos" title="Tildar todos los de esta página"></th>{% endif %}
+      <th><span class="col-titulo"><details class="col-mas"><summary class="col-filtro{% if form.desde.value or form.hasta.value or params and form.ejercicio.value != ejercicio_actual %} puesto{% endif %}">{% if form.desde.value or form.hasta.value %}Entre fechas{% elif form.ejercicio.value == 'todos' %}Fecha: todas{% else %}Fecha {{ ejercicio_nombre }}{% endif %}</summary>
+          <div class="col-panel"><label>Ejercicio{{ form.ejercicio }}</label><p>o entre fechas</p><label>Desde{{ form.desde }}</label><label>Hasta{{ form.hasta }}</label><button form="filtros" class="btn btn-sm btn-primary">Filtrar</button></div></details>
+        <button type="button" class="col-orden{% if form.orden.value == 'fecha' %} asc{% elif not form.orden.value %} desc{% endif %}" data-orden="{% if form.orden.value %}{% else %}fecha{% endif %}" aria-label="Ordenar por fecha"></button></span></th>
+      <th>{{ form.cuenta }}</th>
+      <th><span class="col-dos">{{ form.texto }}{{ form.unidad }}</span></th>
+      <th><span class="col-dos">{{ form.categoria }}{{ form.gestion }}</span></th>
+      <th>{{ form.comprobante }}</th>
+      <th class="teso-num"><span class="col-titulo"><details class="col-mas"><summary class="col-filtro{% if form.tipo.value or form.importe_min.value or form.importe_max.value %} puesto{% endif %}">Importe{% if form.importe_min.value and form.importe_min.value == form.importe_max.value %} = {{ form.importe_min.value }}{% else %}{% if form.importe_min.value %} ≥ {{ form.importe_min.value }}{% endif %}{% if form.importe_max.value %} ≤ {{ form.importe_max.value }}{% endif %}{% endif %}{% if form.tipo.value == 'ingresos' %} (ingresos){% elif form.tipo.value == 'egresos' %} (egresos){% endif %}</summary>
+          <div class="col-panel"><label>{{ form.tipo }}</label><label>{{ form.importe_min.label }}{{ form.importe_min }}</label><label>{{ form.importe_max.label }}{{ form.importe_max }}</label><button form="filtros" class="btn btn-sm btn-primary">Filtrar</button></div></details>
+        <button type="button" class="col-orden{% if form.orden.value == 'importe' %} asc{% elif form.orden.value == '-importe' %} desc{% endif %}" data-orden="{% if form.orden.value == '-importe' %}importe{% else %}-importe{% endif %}" aria-label="Ordenar por importe"></button></span></th>
+      <th></th></tr></thead>
     <tbody>
     {% for m in pagina %}
       <tr>
@@ -49,7 +45,7 @@
         <td><small>{{ m.get_comprobante_tipo_display }} {{ m.comprobante_numero }}</small>
           {% if m.archivo %}<a href="{{ m.archivo.url }}" target="_blank" title="Ver comprobante"><i class="bi bi-paperclip"></i></a>{% endif %}</td>
         <td class="teso-num {% if m.importe < 0 %}teso-egr{% else %}teso-ing{% endif %}">{{ m.importe|pesos }}</td>
-        <td class="text-nowrap">{% if puede_cargar and not m.transferencia_id %}{% if m.importe > 0 %}<a class="btn btn-sm {% if m.aplicaciones.all %}btn-link{% else %}btn-outline-success{% endif %} me-1" href="{% url 'tesoreria_buscar_pago' m.pk %}?volver={{ params|urlencode:"" }}" title="Ver los pagos de atletas pendientes de unir de este importe"><i class="bi bi-link-45deg"></i>{% if not m.aplicaciones.all %} Unir{% endif %}</a>{% elif not m.cuenta.es_caja %}<a class="btn btn-sm btn-outline-secondary me-1" href="{% url 'tesoreria_movimiento_editar' m.pk %}#a-caja" title="Fue plata para la caja de alguien: pasarlo a esa caja"><i class="bi bi-arrow-left-right"></i> A caja</a>{% endif %}<a href="{% url 'tesoreria_movimiento_editar' m.pk %}" title="Editar"><i class="bi bi-pencil"></i></a>{% elif m.transferencia_id %}<i class="bi bi-arrow-left-right text-muted" title="Transferencia entre cuentas"></i>{% if puede_cargar and m.origen != 'historico' %} <button type="submit" class="btn btn-sm btn-link text-danger" formaction="{% url 'tesoreria_transferencia_anular' m.transferencia_id %}" onclick="return confirm('¿Deshacer esta transferencia? La plata sale de la caja. Si venía de un movimiento del banco, ese movimiento queda, a revisar.')">Deshacer</button>{% endif %}{% endif %}</td>
+        <td class="text-nowrap text-end">{% if puede_cargar and not m.transferencia_id %}{% if m.importe > 0 %}<a class="btn btn-sm {% if m.aplicaciones.all %}btn-link{% else %}btn-outline-success{% endif %} me-1" href="{% url 'tesoreria_buscar_pago' m.pk %}?volver={{ params|urlencode:"" }}" data-ventana="Unir ingreso" data-angosta title="Unir: ver los pagos de atletas pendientes de este importe" aria-label="Unir con un pago"><i class="bi bi-link-45deg"></i>{% if not m.aplicaciones.all %}<span class="teso-unir"> Unir</span>{% endif %}</a>{% endif %}<a class="teso-editar" href="{% url 'tesoreria_movimiento_editar' m.pk %}?volver={{ params|urlencode:"" }}" data-ventana="Movimiento" data-angosta title="Editar" aria-label="Editar"><i class="bi bi-pencil"></i></a>{% elif m.transferencia_id %}<i class="bi bi-arrow-left-right text-muted" title="Transferencia entre cuentas"></i>{% if puede_cargar and m.origen != 'historico' %} <button type="submit" class="btn btn-sm btn-link text-danger" formaction="{% url 'tesoreria_transferencia_anular' m.transferencia_id %}" onclick="return confirm('¿Deshacer esta transferencia? La plata sale de la caja. Si venía de un movimiento del banco, ese movimiento queda, a revisar.')">Deshacer</button>{% endif %}{% endif %}</td>
       </tr>
     {% empty %}
       <tr><td colspan="8" class="text-center text-muted py-4">No hay movimientos con esos filtros.</td></tr>
@@ -74,9 +70,69 @@
 })();
 </script>{% endif %}
 {% include "tesoreria/_paginas.html" %}
+<script>
+/* Filtros en los titulos: al elegir, se aplican; los vacios no van en la direccion */
+(function () {
+  var f = document.getElementById('filtros'), campos = Array.from(f.elements);
+  function aplicar() { if (f.requestSubmit) f.requestSubmit(); else { limpiar(); f.submit(); } }
+  function limpiar() { campos.forEach(function (c) { if (c.name && c.type !== 'checkbox' && !c.value) c.disabled = true; });
+    if (f.ejercicio.value === f.dataset.ejercicio || f.desde.value || f.hasta.value) f.ejercicio.disabled = true;
+  }
+  f.addEventListener('submit', limpiar);
+  window.addEventListener('pageshow', function () { campos.forEach(function (c) { c.disabled = false; }); });
+  campos.forEach(function (c) {
+    if (!c.name) return;
+    if (!c.closest('.col-panel')) {
+      if (c.type !== 'checkbox') c.classList.toggle('puesto', !!c.value);
+      c.addEventListener('change', aplicar);
+    }
+  });
+  // un ejercicio y fechas a mano no van juntos: vale lo ultimo que se toco
+  f.ejercicio.addEventListener('change', function () { f.desde.value = f.hasta.value = ''; });
+  document.querySelectorAll('.col-orden').forEach(function (b) {
+    b.addEventListener('click', function () { f.orden.value = b.dataset.orden; aplicar(); });
+  });
+  var mas = document.querySelectorAll('.col-mas');
+  function cerrar(menos) { mas.forEach(function (d) { if (d !== menos) d.open = false; }); }
+  mas.forEach(function (d) {
+    d.addEventListener('toggle', function () {
+      if (!d.open) return;
+      cerrar(d);
+      var r = d.querySelector('summary').getBoundingClientRect(), p = d.querySelector('.col-panel');
+      p.style.top = r.bottom + 4 + 'px';
+      p.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 262)) + 'px';
+    });
+  });
+  document.addEventListener('click', function (e) { if (!e.target.closest('.col-mas')) cerrar(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cerrar(); });
+  window.addEventListener('scroll', function () { cerrar(); }, { passive: true });
+})();
+</script>
 <style>
-  .teso-fechas input { min-width: 0; flex: 1 1 0; padding-left: 8px; padding-right: 6px; }
-  .teso-filtros .btn-primary { white-space: nowrap; }
+  /* filtros en los titulos, como en ParishHeart y el Anexo */
+  .teso-tabla thead th { text-transform: none; letter-spacing: 0; vertical-align: top; padding: 6px; }
+  .teso-tabla thead .form-select, .teso-tabla thead > tr > th .col-dos > .form-control, .col-filtro { font-size: .86rem; font-weight: 700; color: #17466A; background-color: transparent; border: 1px solid transparent; border-radius: 7px; padding: 5px 20px 5px 6px; min-height: 0; height: 32px; width: 100%; box-shadow: none; }
+  .teso-tabla thead .form-select { background-position: right 6px center; background-size: 11px; cursor: pointer; text-overflow: ellipsis; }
+  .teso-tabla thead .col-dos > .form-control { padding-right: 7px; }
+  .teso-tabla thead .col-dos > .form-control::placeholder { color: #17466A; opacity: 1; }
+  .teso-tabla thead .form-select:hover, .teso-tabla thead .col-dos > .form-control:hover, .col-filtro:hover, .teso-tabla thead .form-select:focus, .teso-tabla thead .col-dos > .form-control:focus { background-color: #fff; border-color: #C5D0DB; }
+  .teso-tabla thead .puesto { background-color: #FFF3CF !important; border-color: #E0B93C !important; color: #5A4200; }
+  .col-dos { display: flex; flex-direction: column; gap: 2px; min-width: 128px; }
+  .teso-tabla thead > tr > th > .form-select { min-width: 84px; } .teso-tabla thead [name=comprobante] { min-width: 98px; }
+  .teso-tabla > tbody > tr > td { padding-left: 7px; padding-right: 7px; }
+  .col-titulo { display: flex; align-items: center; gap: 2px; justify-content: flex-start; } th.teso-num .col-titulo { justify-content: flex-end; }
+  .col-mas { display: inline-block; } .col-mas summary { list-style: none; cursor: pointer; white-space: nowrap; line-height: 20px; padding-right: 20px; position: relative; }
+  .col-mas summary::-webkit-details-marker { display: none; }
+  .col-mas summary::after { content: ""; position: absolute; right: 8px; top: 11px; width: 6px; height: 6px; border: solid #17466A; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .col-panel { position: fixed; z-index: 1000; width: 250px; background: #fff; border: 1px solid #C5D0DB; border-radius: 10px; padding: 12px; box-shadow: 0 12px 32px rgba(14,42,71,.25); text-align: left; white-space: normal; }
+  .teso-tabla thead .col-panel .form-control, .teso-tabla thead .col-panel .form-select { height: 36px; font-weight: 500; font-size: .92rem; color: #1B2430; border-color: #C5D0DB; background-color: #fff; }
+  .col-panel label { display: block; font-size: .84rem; color: #46525F; margin-bottom: 8px; } .col-panel p { margin: 0 0 6px; font-size: .84rem; color: #5B6776; font-weight: 400; }
+  .col-orden { border: 0; background: none; padding: 4px; color: #8A97A5; line-height: 1; } .col-orden::before { content: "↕"; }
+  .col-orden.asc::before { content: "↑"; color: #B8242D; } .col-orden.desc::before { content: "↓"; color: #B8242D; }
+  .col-limpiar { font-weight: 700; color: #B8242D; }
+  .teso-revisar { display: inline-flex; gap: 8px; align-items: center; align-self: center; border: 1px solid #C5D0DB; border-radius: 999px; padding: 5px 13px; background: #fff; cursor: pointer; font-weight: 600; } .teso-revisar.puesto { background: #FFF3CF; border-color: #E0B93C; }
+  @media (min-width: 701px) and (max-width: 1400px) { .teso-unir { display: none; } .teso-tabla > tbody > tr > td, .teso-tabla thead th { padding-left: 4px; padding-right: 4px; } .teso-tabla .btn-sm { padding: 4px 8px; } }
+  .teso-editar { display: inline-block; padding: 4px 8px; }
   .teso-totales { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 0 0 12px; padding: 0 4px; }
   .teso-totales div { display: flex; flex-direction: column; }
   .teso-totales span { font-size: .75rem; text-transform: uppercase; color: var(--gris, #5B6776); }

@@ -39,7 +39,7 @@
   <tbody>
   {% for f in filas %}
     <tr>
-      <td><a href="{% url 'admin:socio_asociado_change' f.asociado.pk %}" target="_blank" rel="noopener" title="Editar en el Admin"><i class="bi bi-pencil-square" style="font-size:1.1rem"></i></a></td>
+      <td><a href="{% url 'admin:socio_asociado_change' f.asociado.pk %}" data-ventana="Editar" title="Editar en el Admin"><i class="bi bi-pencil-square" style="font-size:1.1rem"></i></a></td>
       <td data-content="{{ f.persona.last_name|lower }}">{% ficha f.persona %}</td>
       <td data-content="{{ f.vence|date:'Y-m-d' }}">{{ f.vence|date:"d/m/Y" }}{% if f.vence < hoy %} <small class="text-muted">(vencido)</small>{% endif %}</td>
       <td>

@@ -5,6 +5,7 @@
 
 <head>
   <meta charset="utf-8">
+  <script>try{if(window.frameElement&&frameElement.id==='ventana-marco')document.documentElement.classList.add('en-ventana')}catch(e){}</script>
   <meta content="width=device-width, initial-scale=1.0" name="viewport">
 
   <title>TriaCba</title>
@@ -1149,7 +1150,13 @@
       <script src="https://unpkg.com/sweetalert/dist/sweetalert.min.js"></script>
       <script>
         var m = "{{ message|escapejs }}";
-        {% if message.level_tag == 'error' or message.level_tag == 'warning' %}swal("Atención", m, "warning");{% else %}swal("Genial !", m, "success");{% endif %}</script>
+        {% if message.level_tag == 'error' or message.level_tag == 'warning' %}swal("Atención", m, "warning");{% else %}
+        // al volver a la lista despues de guardar (ventana.js), un aviso que se va solo; en el resto, el cartel de siempre
+        (function () {
+          try { if (JSON.parse(sessionStorage.getItem('triacba.posicion')).p !== location.pathname) throw 0; } catch (e) { swal("Genial !", m, "success"); return; }
+          var d = document.createElement('div'); d.className = 'aviso-guardado'; d.setAttribute('role', 'status'); d.textContent = m;
+          document.body.appendChild(d); d.addEventListener('click', function () { d.remove(); }); setTimeout(function () { d.remove(); }, 6000);
+        })();{% endif %}</script>
   {% endfor %}
   {% endif %}
 

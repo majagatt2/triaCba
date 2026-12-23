@@ -158,7 +158,7 @@
                         {% if inscripto.eventoRelacionado.id == evento.id %}
                         <tr >
 
-                            <td><a href="{% url 'admin:inscripcion_inscripcion_change' inscripto.pk %}" target="_blank" rel="noopener" title="Editar en el Admin" aria-label="Editar en el Admin"><i class="bi bi-pencil-square" style="font-size:1.1rem"></i></a></td>
+                            <td><a href="{% url 'admin:inscripcion_inscripcion_change' inscripto.pk %}" data-ventana="Editar inscripción" title="Editar la inscripción" aria-label="Editar la inscripción"><i class="bi bi-pencil-square" style="font-size:1.1rem"></i></a></td>
                             <td style="vertical-align: middle;">{% ficha inscripto.persona %}</td>
                             <td>{{inscripto.persona.email}}</td>
 
@@ -167,7 +167,7 @@
                             {% elif inscripto.confirm_pago %}
                             <td><span class="estado-tag estado-aprobado">Aprobada</span></td>
                             {% else %}
-                            <td>{% if request.user|aprueba_algo %}<a href="{% url 'aprobaciones_ficha' inscripto.pk %}?evento={{ evento.pk }}" title="Revisar en Aprobaciones"><span class="estado-tag estado-pendiente">Pendiente <i class="bi bi-box-arrow-up-right"></i></span></a>{% else %}<span class="estado-tag estado-pendiente">Pendiente</span>{% endif %}
+                            <td>{% if request.user|aprueba_algo %}<a href="{% url 'aprobaciones_ficha' inscripto.pk %}?evento={{ evento.pk }}&sola=1" data-ventana="Aprobaciones" title="Revisar en Aprobaciones"><span class="estado-tag estado-pendiente">Pendiente <i class="bi bi-box-arrow-up-right"></i></span></a>{% else %}<span class="estado-tag estado-pendiente">Pendiente</span>{% endif %}
                               {% for r in inscripto.requisitos.all %}{% if r.estado != 'aprobado' and r.estado != 'no_corresponde' %}<div class="falta-req {{ r.estado }}">{{ r.get_tipo_display }}: {{ r.get_estado_display|lower }}{% if r.motivo %} · {{ r.motivo }}{% endif %}{% if r.recordatorio_en %} · recordado {{ r.recordatorio_en|date:"d/m" }}{% endif %}</div>{% endif %}{% endfor %}</td>
                             {% endif %}
 
@@ -200,7 +200,7 @@
 
 
                             <td>{{inscripto.fechaPago|date:"d/m/Y"}}</td>
-                            <td>${{inscripto.montoAbonado|floatformat:"-3g"}}</td>
+                            <td class="text-nowrap">${{inscripto.montoAbonado|floatformat:"-3g"}}{% if corrige_pago %} <a href="{% url 'inscripcion_pago' inscripto.pk %}" data-ventana="Corregir pago" title="Ver el comprobante y corregir el pago" aria-label="Corregir el pago"><i class="bi bi-pencil"></i></a>{% endif %}</td>
                             <td>${{inscripto.montoDebeAbonar|floatformat:"-3g"}}</td>
 
                             {% if inscripto.get_dif_inscripcion < 0 %}

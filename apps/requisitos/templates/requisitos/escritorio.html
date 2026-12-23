@@ -39,13 +39,13 @@
     </select>
     <label class="ap-sub m-0"><input type="checkbox" name="reenviados" value="1"{% if reenviados %} checked{% endif %} onchange="this.form.submit()"> Solo reenviados</label>
   </form>
-  {% if filas %}<a class="btn btn-danger" href="{% url 'aprobaciones_ficha' filas.0.i.pk %}{% if query %}?{{ query }}{% endif %}">Empezar a revisar</a>{% endif %}
+  {% if filas %}<a class="btn btn-danger" href="{% url 'aprobaciones_ficha' filas.0.i.pk %}{% if query %}?{{ query }}{% endif %}" data-ventana="Aprobaciones">Empezar a revisar</a>{% endif %}
 </div>
 
 {% if filas %}
 <div class="ap-caja p-0">
   {% for f in filas %}
-  <a class="ap-fila" href="{% url 'aprobaciones_ficha' f.i.pk %}{% if query %}?{{ query }}{% endif %}">
+  <a class="ap-fila" data-ventana="Aprobaciones" href="{% url 'aprobaciones_ficha' f.i.pk %}{% if query %}?{{ query }}{% endif %}">
     <div><b>{{ f.i.persona.last_name|title }}, {{ f.i.persona.first_name|title }}</b><div class="ap-sub">{{ f.i.eventoRelacionado.nombreEvento }} · {{ f.i.modalidad }}</div></div>
     <div class="ap-chips">{% for r in f.requisitos %}{% if r.tipo != 'deslinde' or r.estado != 'aprobado' %}{% include "requisitos/_chip.html" %}{% endif %}{% endfor %}</div>
     <div class="ap-sub">Inscripto el {{ f.i.creado|date:"d/m/Y" }}</div>

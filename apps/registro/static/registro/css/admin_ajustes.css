@@ -48,3 +48,6 @@
 #result_list:not(:has(.action-checkbox-column)) tbody tr:nth-child(even) > :first-child { background: var(--darkened-bg, #f8f8f8); }
 #result_list tbody tr.selected td.action-checkbox, #result_list tbody tr.selected td.action-checkbox + * { background: var(--selected-row, #ffc); }
 #result_list td, #result_list th { white-space: nowrap; }
+
+/* adentro de la ventana emergente del portal */
+html.en-ventana #header, html.en-ventana .breadcrumbs, html.en-ventana #nav-sidebar, html.en-ventana #toggle-nav-sidebar { display: none !important; }

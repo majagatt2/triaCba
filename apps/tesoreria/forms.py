@@ -105,6 +105,15 @@ class TransferenciaForm(forms.Form):
         return d
 
 
+class ImporteFiltro(forms.CharField):
+    """Un importe para filtrar, escrito como se quiera: 100000, 100.000 o $ 100.000,50."""
+    widget = forms.TextInput(attrs={'class': 'form-control', 'inputmode': 'decimal', 'autocomplete': 'off', 'placeholder': '$'})
+
+    def clean(self, value):
+        from .views import _importe_escrito
+        return _importe_escrito(super().clean(value) or '')          # si no es un numero, no filtra
+
+
 class FiltroForm(forms.Form):
     ejercicio = forms.ChoiceField(required=False, label='Ejercicio', widget=forms.Select(attrs={'class': 'form-select'}))
     cuenta = _select(Cuenta.objects.all())
@@ -116,15 +125,22 @@ class FiltroForm(forms.Form):
     categoria = _select(Categoria.objects.all())
     gestion = _select(Gestion.objects.all())
     unidad = _select(Unidad.objects.all())
+    importe_min = ImporteFiltro(required=False, label='Mayor o igual a')
+    importe_max = ImporteFiltro(required=False, label='Menor o igual a')
+    comprobante = forms.ChoiceField(required=False, choices=[('', 'Comprob.'), ('si', 'Con archivo'), ('no', 'Sin archivo')],
+                                    widget=forms.Select(attrs={'class': 'form-select'}))
+    orden = forms.ChoiceField(required=False, choices=[('', ''), ('fecha', ''), ('importe', ''), ('-importe', '')], widget=forms.HiddenInput)
     revisar = forms.BooleanField(required=False, label='Solo los que faltan revisar')
     texto = forms.CharField(required=False, widget=forms.TextInput(
-        attrs={'class': 'form-control', 'placeholder': 'Concepto, importe, proveedor, Nº…'}))
+        attrs={'class': 'form-control', 'placeholder': 'Buscar concepto…'}))
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for nombre, vacio in (('cuenta', 'Todas las cuentas'), ('categoria', 'Todas las categorías'),
-                              ('gestion', 'Todas las gestiones'), ('unidad', 'Todas las unidades')):
+        for nombre, vacio in (('cuenta', 'Cuenta'), ('categoria', 'Categoría'), ('gestion', 'Gestión'), ('unidad', 'Unidad / evento')):
             self.fields[nombre].empty_label = vacio
+        # los filtros van en los titulos de la tabla, pero son de otro formulario (movimientos.html)
+        for nombre, campo in self.fields.items():
+            campo.widget.attrs.update(form='filtros')
         from datetime import date
         from .models import Movimiento
         primera = Movimiento.objects.order_by('fecha').values_list('fecha', flat=True).first() or date.today()

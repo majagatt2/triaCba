@@ -122,3 +122,22 @@ def corregir(insc, datos, usuario):
         if antes and not insc.confirm_pago:
             texto += ' Con esa edad es menor: falta aprobar la autorización del responsable.'
     return texto
+
+
+@transaction.atomic
+def corregir_pago(insc, monto, fecha, motivo, usuario):
+    """El monto o la fecha que informo el atleta. Devuelve el detalle de lo que cambio ('' si nada); queda en el historial."""
+    insc = Inscripcion.objects.select_for_update(of=('self',)).get(pk=insc.pk)
+    pesos = lambda n: f'${n or 0:,}'.replace(',', '.')
+    detalle = []
+    if monto != insc.montoAbonado:
+        detalle.append(f'Pago: {pesos(insc.montoAbonado)} → {pesos(monto)}')
+    if fecha != insc.fechaPago:
+        detalle.append(f'Fecha de pago: {insc.fechaPago:%d/%m/%Y} → {fecha:%d/%m/%Y}')
+    if not detalle:
+        return ''
+    insc.montoAbonado, insc.fechaPago = monto, fecha
+    insc.save(update_fields=['montoAbonado', 'fechaPago'])
+    texto = ' · '.join(detalle)
+    InscripcionCambio.objects.create(inscripcion=insc, usuario=usuario, detalle=(texto + (f' · {motivo}' if motivo else ''))[:500])
+    return texto

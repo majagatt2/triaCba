@@ -31,8 +31,8 @@
     {% empty %}<p class="text-muted mb-0">Ningún pago declarado se parece. Si no es de un atleta, clasificalo a mano.</p>{% endfor %}
     <div class="d-flex flex-wrap gap-2 mt-2">
       {% if f.sugerencias %}<button class="btn btn-sm btn-success"><i class="bi bi-link-45deg"></i> Unir</button>{% endif %}
-      <a class="btn btn-sm btn-outline-secondary" href="{% url 'tesoreria_buscar_pago' m.pk %}"><i class="bi bi-search"></i> Buscar otro pago</a>
-      <a class="btn btn-sm btn-outline-secondary" href="{% url 'tesoreria_movimiento_editar' m.pk %}">Clasificar a mano</a>
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'tesoreria_buscar_pago' m.pk %}" data-ventana="Unir ingreso" data-angosta><i class="bi bi-search"></i> Buscar otro pago</a>
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'tesoreria_movimiento_editar' m.pk %}" data-ventana="Movimiento" data-angosta>Clasificar a mano</a>
     </div>
   </div>
 </form>
@@ -47,7 +47,7 @@
     <span class="con-importe">{{ p.resta|pesos }}</span>
     {% ficha p.persona %}
     <small>Informó el pago del {{ p.fecha|date:"d/m/Y" }} · {{ p.que }}</small>
-    <small>Inscripción {% if p.obj.confirm_pago %}aprobada{% else %}sin aprobar{% endif %} · <a href="{% url 'aprobaciones_ficha' p.obj.pk %}">Ver en Aprobaciones</a></small>
+    <small>Inscripción {% if p.obj.confirm_pago %}aprobada{% else %}sin aprobar{% endif %} · <a href="{% url 'inscripcion_pago' p.obj.pk %}" data-ventana="Corregir pago">Ver comprobante y corregir</a> · <a href="{% url 'aprobaciones_ficha' p.obj.pk %}?sola=1" data-ventana="Aprobaciones">Ver en Aprobaciones</a></small>
   </div>
   <div class="con-sug">
     {% for i in f.ingresos %}
@@ -55,7 +55,7 @@
       <span><b>{{ i.m.concepto }}</b> · {{ i.m.resta|pesos }}<small>{{ i.m.cuenta }} · {{ i.m.fecha|date:"d/m/Y" }} · {{ i.razones|join:", " }}</small></span>
       <button class="btn btn-sm text-nowrap {% if i.fuerte %}btn-success{% else %}btn-outline-success{% endif %}"><i class="bi bi-link-45deg"></i> Unir</button></form>
     {% empty %}<p class="text-muted mb-0">Ningún ingreso se parece.</p>{% endfor %}
-    <a class="btn btn-sm btn-outline-secondary mt-1" href="{% url 'tesoreria_buscar_ingreso' p.clave %}"><i class="bi bi-search"></i> Buscar otro ingreso</a>
+    <a class="btn btn-sm btn-outline-secondary mt-1" href="{% url 'tesoreria_buscar_ingreso' p.clave %}" data-ventana="Unir pago" data-angosta><i class="bi bi-search"></i> Buscar otro ingreso</a>
   </div>
 </div>
 {% endwith %}{% empty %}<div class="teso-card text-center text-muted">Aparecieron todos.</div>{% endfor %}

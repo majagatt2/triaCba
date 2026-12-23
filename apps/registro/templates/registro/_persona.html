@@ -1,5 +1,6 @@
 {% load tesoreria_tags aprobaciones_tags %}
 <article class="pf" data-cuil="{{ p.pk }}">
+  {% if panel %}{% for m in messages %}<p class="pf-aviso{% if m.level_tag == 'error' or m.level_tag == 'warning' %} mal{% endif %}" role="status">{{ m }}</p>{% endfor %}{% endif %}
   <header class="pf-cab">
     {% if foto_url %}<img src="{{ foto_url }}" alt="">{% else %}<span class="pf-inicial">{{ p.first_name|slice:":1"|upper }}{{ p.last_name|slice:":1"|upper }}</span>{% endif %}
     <div>
@@ -36,9 +37,10 @@
     {% if inscripciones %}<ul class="pf-lista">{% for i in inscripciones %}<li{% if i.por_venir %} class="pf-viene"{% endif %}>
       <span><b>{{ i.eventoRelacionado.nombreEvento }}</b> · {{ i.eventoRelacionado.fechaEvento|date:"d/m/Y" }}</span>
       <small>{{ i.distancia }} · {{ i.categoria }}{% if i.numero %} · Nº {{ i.numero }}{% endif %} · informó {{ i.montoAbonado|pesos }}</small>
+      {% if corrige_pago and i.montoAbonado %}<a class="pf-accion me-3" href="{% url 'inscripcion_pago' i.pk %}" data-ventana="Corregir pago">Ver comprobante o corregir el pago</a>{% endif %}
       <small>{% if i.acreditacion %}<i class="bi bi-check-circle-fill pf-ok"></i> Acreditado{% elif i.confirm_pago %}<i class="bi bi-check-circle-fill pf-ok"></i> Aprobada{% else %}<b class="pf-medio">Pendiente</b>{% endif %}{% for a in i.en_cuenta %} · pago en {{ a.movimiento.cuenta }} ({{ a.movimiento.fecha|date:"d/m" }}){% endfor %}</small>
       {% if not i.confirm_pago %}{% for r in i.falta %}<small class="{% if r.estado == 'rechazado' %}pf-mal{% else %}pf-gris{% endif %}">{{ r.get_tipo_display }}: {{ r.get_estado_display|lower }}{% if r.motivo %} · {{ r.motivo }}{% endif %}{% if r.recordatorio_en %} · recordado el {{ r.recordatorio_en|date:"d/m" }}{% endif %}</small>{% endfor %}{% endif %}
-      {% if i.en_aprobaciones %}<a class="pf-accion" href="{% url 'aprobaciones_ficha' i.pk %}">Abrir en Aprobaciones <i class="bi bi-arrow-right"></i></a>{% endif %}
+      {% if i.en_aprobaciones %}<a class="pf-accion" href="{% url 'aprobaciones_ficha' i.pk %}?sola=1" data-ventana="Aprobaciones">Abrir en Aprobaciones <i class="bi bi-arrow-right"></i></a>{% endif %}
     </li>{% endfor %}</ul>
     {% if otras %}<details><summary>{{ otras|length }} más</summary><ul class="pf-lista">{% for i in otras %}<li><span>{{ i.eventoRelacionado.nombreEvento }} · {{ i.eventoRelacionado.fechaEvento|date:"d/m/Y" }}</span></li>{% endfor %}</ul></details>{% endif %}
     {% else %}<p class="pf-gris">No se inscribió a ningún evento.</p>{% endif %}
@@ -63,5 +65,5 @@
       <input class="form-control" name="texto" maxlength="500" placeholder="Agregar una nota" aria-label="Agregar una nota" required><button class="btn btn-outline-primary">Guardar</button></form>
   </section>
 
-  {% if request.user.is_staff %}<p class="pf-pie"><a href="{% url 'admin:usuarios_persona_change' p.pk %}" target="_blank" rel="noopener"><i class="bi bi-pencil-square"></i> Corregir sus datos</a> <span class="pf-gris">CUIL {{ p.cuil }}</span></p>{% endif %}
+  {% if request.user.is_staff %}<p class="pf-pie"><a href="{% url 'admin:usuarios_persona_change' p.pk %}" data-ventana="Datos de la persona"><i class="bi bi-pencil-square"></i> Corregir sus datos</a> <span class="pf-gris">CUIL {{ p.cuil }}</span></p>{% endif %}
 </article>

@@ -36,7 +36,7 @@
         <tbody>
             {% for s in object_list %}{% with sit=s.situacion %}
             <tr>
-                <td><a href="{% url 'admin:socio_asociado_change' s.pk %}" target="_blank" rel="noopener" title="Editar el socio en el Admin" aria-label="Editar el socio en el Admin"><i class="bi bi-pencil-square" style="font-size:1.1rem"></i></a></td>
+                <td><a href="{% url 'admin:socio_asociado_change' s.pk %}" data-ventana="Editar" title="Editar el socio en el Admin" aria-label="Editar el socio en el Admin"><i class="bi bi-pencil-square" style="font-size:1.1rem"></i></a></td>
                 <td>{% ficha s.persona %}</td>
                 <td>{{ s.persona.get_edad }}</td>
                 <td data-content="{{ s.persona.fechaNacimiento|date:'Ymd' }}">{{ s.persona.fechaNacimiento|date:"d/m/Y" }}</td>

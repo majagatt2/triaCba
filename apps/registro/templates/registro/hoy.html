@@ -27,7 +27,7 @@
           {% if f.e.inscriptos %}<div class="hoy-barra" role="img" aria-label="{{ f.e.aprobadas }} aprobadas de {{ f.e.inscriptos }}"><i style="width:{% widthratio f.e.aprobadas f.e.inscriptos 100 %}%"></i></div>
           <small>{{ f.e.aprobadas }} aprobada{{ f.e.aprobadas|pluralize }} de {{ f.e.inscriptos }}{% if f.pendientes %} · <b>{{ f.pendientes }} pendiente{{ f.pendientes|pluralize }}</b>{% endif %}</small>
           {% else %}<small>Todavía no hay inscriptos.</small>{% endif %}
-          {% if f.sin_lugar %}<small class="hoy-falta"><i class="bi bi-exclamation-triangle-fill"></i> Falta cargar cuándo y dónde se acredita: sin eso no sale el recordatorio.{% if request.user.is_staff %} <a href="{% url 'admin:inscripcion_eventos_change' f.e.pk %}">Cargarlo</a>{% endif %}</small>{% endif %}
+          {% if f.sin_lugar %}<small class="hoy-falta"><i class="bi bi-exclamation-triangle-fill"></i> Falta cargar cuándo y dónde se acredita: sin eso no sale el recordatorio.{% if request.user.is_staff %} <a href="{% url 'admin:inscripcion_eventos_change' f.e.pk %}" data-ventana="Editar evento">Cargarlo</a>{% endif %}</small>{% endif %}
         </div>
         {% if request.user.is_staff %}<div class="hoy-evento-links"><a href="{% url 'lista_inscriptos_admin' f.e.pk %}">Inscriptos</a><a href="{% url 'acreditacion_evento' f.e.pk %}">Acreditación</a></div>
         {% elif f.pendientes and request.user|aprueba_algo %}<div class="hoy-evento-links"><a href="{% url 'aprobaciones' %}?evento={{ f.e.pk }}">Pendientes</a></div>{% endif %}

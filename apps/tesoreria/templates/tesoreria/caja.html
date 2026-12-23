@@ -12,8 +12,8 @@
   {% if saldo < 0 %}<div class="teso-aviso mb-0">La caja da negativo: se gastó más de lo que figura entregado. Seguramente falta cargar algún retiro de Mercado Pago o del banco como <b>Entrega a caja</b>.</div>{% endif %}
   {% if puede_cargar %}
   <div class="d-flex flex-wrap gap-2 mt-3">
-    <a class="btn btn-sm btn-primary" href="{% url 'tesoreria_movimiento_nuevo' %}?cuenta={{ cuenta.pk }}"><i class="bi bi-receipt"></i> Cargar gasto de esta caja</a>
-    <a class="btn btn-sm btn-outline-primary" href="{% url 'tesoreria_transferencia_nueva' %}?destino={{ cuenta.pk }}"><i class="bi bi-arrow-down-circle"></i> Registrar entrega a esta caja</a>
+    <a class="btn btn-sm btn-primary" href="{% url 'tesoreria_movimiento_nuevo' %}?cuenta={{ cuenta.pk }}" data-ventana="Gasto de {{ cuenta }}" data-angosta><i class="bi bi-receipt"></i> Cargar gasto de esta caja</a>
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'tesoreria_transferencia_nueva' %}?destino={{ cuenta.pk }}" data-ventana="Entrega a {{ cuenta }}" data-angosta><i class="bi bi-arrow-down-circle"></i> Registrar entrega a esta caja</a>
   </div>
   {% endif %}
 </div>
@@ -45,7 +45,7 @@
             <td class="teso-num {% if m.importe < 0 %}teso-egr{% else %}teso-ing{% endif %}">{{ m.importe|pesos }}</td>
             <td>{% if puede_cargar %}{% if m.transferencia_id %}
               <form method="post" action="{% url 'tesoreria_transferencia_anular' m.transferencia_id %}" onsubmit="return confirm('¿Deshacer esta entrega? Sale de esta caja. Si venía de un retiro del banco, ese movimiento no se borra.')">{% csrf_token %}<button class="btn btn-link p-0 text-danger" title="Deshacer la entrega"><i class="bi bi-x-circle"></i></button></form>
-            {% else %}<a href="{% url 'tesoreria_movimiento_editar' m.pk %}" title="Editar"><i class="bi bi-pencil"></i></a>{% endif %}{% endif %}</td>
+            {% else %}<a href="{% url 'tesoreria_movimiento_editar' m.pk %}" title="Editar" data-ventana="Movimiento" data-angosta><i class="bi bi-pencil"></i></a>{% endif %}{% endif %}</td>
           </tr>
         {% endfor %}
         </tbody>

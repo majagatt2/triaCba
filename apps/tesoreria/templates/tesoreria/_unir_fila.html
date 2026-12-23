@@ -2,5 +2,5 @@
   <input type="hidden" name="pago" value="{% if pago %}{{ pago.clave }}{% else %}{{ x.clave }}{% endif %}">
   {% if a %}<input type="hidden" name="a" value="{{ a }}"><input type="hidden" name="volver" value="{{ volver }}">{% if pago %}<input type="hidden" name="inscripcion" value="{{ pago.obj.pk }}">{% endif %}{% else %}<input type="hidden" name="volver" value="ver=faltan">{% endif %}
   <span>{% if pago %}<b>{{ x.concepto }}</b> · {{ x.resta|pesos }}<small>{{ x.cuenta }} · {{ x.fecha|date:"d/m/Y" }}{% if razones %} · {{ razones|join:", " }}{% endif %}</small>
-  {% else %}<b>{{ x.persona }}</b> · {{ x.resta|pesos }}<small>{{ x.que }} · pagó el {{ x.fecha|date:"d/m/Y" }}{% if razones %} · {{ razones|join:", " }}{% endif %}</small>{% endif %}</span>
+  {% else %}<b>{{ x.persona }}</b> · {{ x.resta|pesos }}{% if x.tipo == 'i' %} <a class="small" href="{% url 'inscripcion_pago' x.obj.pk %}" title="Ver el comprobante o corregir lo que informó"><i class="bi bi-pencil"></i></a>{% endif %}<small>{{ x.que }} · pagó el {{ x.fecha|date:"d/m/Y" }}{% if razones %} · {{ razones|join:", " }}{% endif %}</small>{% endif %}</span>
   <button class="btn btn-sm btn-success text-nowrap"><i class="bi bi-link-45deg"></i> Unir</button></form>

@@ -4,11 +4,12 @@
  */
 (function () {
   'use strict';
-  var panel, cuerpo, origen, pedido = 0;
+  var panel, cuerpo, origen, pedido = 0, cambio = false;
   function cerrar() {
     if (!panel || panel.hidden) return;
     panel.hidden = true; cuerpo.innerHTML = ''; pedido++;
     if (origen) { origen.classList.remove('abierta'); origen.focus({ preventScroll: true }); }
+    if (cambio) location.reload();                       // se corrigio algo desde la ficha: la lista de atras quedo vieja
   }
   function armar() {
     panel = document.createElement('aside');
@@ -43,6 +44,8 @@
     cuerpo.innerHTML = '<p class="pf-gris p-3">Abriendo…</p>'; panel.hidden = false; panel.focus({ preventScroll: true });
     cargar(a.href + '?panel=1');
   });
+  // se guardo algo en una ventana abierta desde la ficha (ventana.js)
+  document.addEventListener('ficha:actualizar', function () { cambio = true; cargar(origen.href + '?panel=1'); });
   document.addEventListener('submit', function (e) {
     var f = e.target;
     if (e.defaultPrevented || !panel || !panel.contains(f) || !f.hasAttribute('data-ficha-form')) return;

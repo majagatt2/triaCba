@@ -45,7 +45,8 @@ def _filtros(datos, tipos):
     ev = datos.get('evento') or ''
     evento = int(ev) if ev.isdigit() else None
     reenviados = datos.get('reenviados') == '1'
-    params = {k: v for k, v in (('ver', ver), ('evento', evento), ('reenviados', '1' if reenviados else '')) if v}
+    params = {k: v for k, v in (('ver', ver), ('evento', evento), ('reenviados', '1' if reenviados else ''),
+                                 ('sola', '1' if datos.get('sola') == '1' else '')) if v}
     return ((ver,) if ver else tipos), evento, reenviados, urlencode(params)
 
 
@@ -192,6 +193,9 @@ def revisar(request, pk):
         return redirect(volver)
     if insc.requisitos.filter(tipo__in=elegidos, estado__in=Requisito.A_REVISAR).exists():
         return redirect(volver)                                  # le queda algo por revisar: sigue en la misma ficha
+    if request.POST.get('sola') == '1':                          # se abrio desde otra lista para ver solo esta
+        messages.success(request, f'Listo: {insc.persona.last_name}, {insc.persona.first_name}.')
+        return redirect('aprobaciones')
     siguiente = _siguiente(insc, elegidos, evento, reenviados)
     if siguiente:
         return redirect(_con_query(reverse('aprobaciones_ficha', args=[siguiente.pk]), query))

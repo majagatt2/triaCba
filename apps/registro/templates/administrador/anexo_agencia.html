@@ -128,7 +128,7 @@
               <input type="date" name="vencimiento" class="form-control form-control-sm mb-1" value="{{ f.vence_emmac|date:'Y-m-d' }}" required>
               <input name="motivo" class="form-control form-control-sm mb-1" maxlength="200" placeholder="Motivo (por ejemplo: leído del QR)" required>
               <button name="accion" value="emmac" class="btn btn-sm btn-outline-primary">Guardar vencimiento</button>
-              {% if f.emmac %}<a class="btn btn-sm btn-link" href="{% url 'admin:socio_emmac_change' f.emmac.pk %}" target="_blank" rel="noopener">Historial</a>{% endif %}
+              {% if f.emmac %}<a class="btn btn-sm btn-link" href="{% url 'admin:socio_emmac_change' f.emmac.pk %}" data-ventana="Editar">Historial</a>{% endif %}
             </form>
           </div>
         </details>

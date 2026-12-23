@@ -48,7 +48,7 @@
         <tbody>
             {% for c in asociadopagos_list %}
             <tr>
-                <td><a href="{% url 'admin:socio_asociadopagos_change' c.pk %}" target="_blank" rel="noopener" title="Editar el pago en el Admin" aria-label="Editar el pago en el Admin"><i class="bi bi-pencil-square" style="font-size:1.1rem"></i></a></td>
+                <td><a href="{% url 'admin:socio_asociadopagos_change' c.pk %}" data-ventana="Editar" title="Editar el pago en el Admin" aria-label="Editar el pago en el Admin"><i class="bi bi-pencil-square" style="font-size:1.1rem"></i></a></td>
                 <td data-content="{{ c.fechaPago|date:'Ymd' }}">{{ c.fechaPago|date:"d/m/Y" }}</td>
                 <td>{% if c.personaAsociada %}{% ficha c.personaAsociada %}{% else %}—{% endif %}</td>
                 <td><span class="estado-tag {{ c.situacion_clase }}">{{ c.situacion }}</span></td>

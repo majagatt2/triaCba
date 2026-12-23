@@ -186,6 +186,8 @@ def _datos(persona, user):
          'masivos': (EnvioEmail.objects.filter(email__iexact=persona.email, estado=EnvioEmail.ENVIADO).select_related('newsletter')
                      .order_by('-enviado_en')[:5] if persona.email else []),
          'avisos': persona.avisos.all()[:6], 'telefono': ''.join(c for c in persona.telefono or '' if c.isdigit())}
+    from apps.requisitos.views_pago import puede_corregir_pago
+    d['corrige_pago'] = puede_corregir_pago(user)
     if salud:
         d['certificados'] = persona.emmacs.all()[:6]
     else:                                                # el motivo de un rechazo puede hablar del certificado
