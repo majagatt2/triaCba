@@ -61,7 +61,7 @@ def contexto(asociado, config):
 def enviar_a(asociado, config, para=None):
     """Manda el recordatorio de un asociado (a `para` si es una prueba). True si salio."""
     return enviar_html(_completar(config.asunto, asociado), 'email/recordatorio_renovacion.html',
-                       contexto(asociado, config), [para or asociado.persona.email])
+                       contexto(asociado, config), [para or asociado.persona.email], persona=None if para else asociado.persona)
 
 
 def cupo_recordatorios():

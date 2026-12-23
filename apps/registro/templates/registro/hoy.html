@@ -1,0 +1,37 @@
+{% extends "base/index2.html" %}
+{% load aprobaciones_tags %}
+{% block content %}
+<div class="hoy">
+  <h2 class="hoy-titulo">Hoy, {{ dia|date:"l j" }} de {{ dia|date:"F" }}</h2>
+  {% if puede_buscar %}{% include "registro/_buscador.html" %}{% endif %}
+
+  {% for nombre, tareas in grupos %}
+  <section>
+    <h3>{{ nombre }}</h3>
+    <div class="hoy-tareas">{% for t in tareas %}
+      <a href="{{ t.enlace }}" class="hoy-tarea{% if t.urgente %} urgente{% endif %}">
+        <b>{{ t.n }}</b><span>{{ t.titulo }}{% if t.detalle %}<small>{{ t.detalle }}</small>{% endif %}</span><i class="bi bi-chevron-right"></i></a>{% endfor %}
+    </div>
+  </section>
+  {% empty %}{% if listos %}<p class="hoy-nada"><i class="bi bi-check-circle-fill"></i> No hay nada pendiente.</p>{% endif %}{% endfor %}
+  {% if listos and grupos %}<p class="hoy-listos"><i class="bi bi-check-circle-fill"></i> Al día: {% for t in listos %}<a href="{{ t.enlace }}">{{ t.titulo }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+
+  {% if eventos %}
+  <section>
+    <h3>Próximos eventos</h3>
+    <div class="hoy-eventos">{% for f in eventos %}
+      <div class="hoy-evento">
+        <div class="hoy-dias"><b>{{ f.dias }}</b><small>{% if f.dias == 1 %}día{% else %}días{% endif %}</small></div>
+        <div class="hoy-evento-datos">
+          <b>{{ f.e.nombreEvento }}</b><small>{{ f.e.fechaEvento|date:"d/m/Y" }}{% if f.e.lugar and f.e.lugar != '-' %} · {{ f.e.lugar }}{% endif %}</small>
+          {% if f.e.inscriptos %}<div class="hoy-barra" role="img" aria-label="{{ f.e.aprobadas }} aprobadas de {{ f.e.inscriptos }}"><i style="width:{% widthratio f.e.aprobadas f.e.inscriptos 100 %}%"></i></div>
+          <small>{{ f.e.aprobadas }} aprobada{{ f.e.aprobadas|pluralize }} de {{ f.e.inscriptos }}{% if f.pendientes %} · <b>{{ f.pendientes }} pendiente{{ f.pendientes|pluralize }}</b>{% endif %}</small>
+          {% else %}<small>Todavía no hay inscriptos.</small>{% endif %}
+          {% if f.sin_lugar %}<small class="hoy-falta"><i class="bi bi-exclamation-triangle-fill"></i> Falta cargar cuándo y dónde se acredita: sin eso no sale el recordatorio.{% if request.user.is_staff %} <a href="{% url 'admin:inscripcion_eventos_change' f.e.pk %}">Cargarlo</a>{% endif %}</small>{% endif %}
+        </div>
+        {% if request.user.is_staff %}<div class="hoy-evento-links"><a href="{% url 'lista_inscriptos_admin' f.e.pk %}">Inscriptos</a><a href="{% url 'acreditacion_evento' f.e.pk %}">Acreditación</a></div>
+        {% elif f.pendientes and request.user|aprueba_algo %}<div class="hoy-evento-links"><a href="{% url 'aprobaciones' %}?evento={{ f.e.pk }}">Pendientes</a></div>{% endif %}
+      </div>{% endfor %}</div>
+  </section>{% endif %}
+</div>
+{% endblock %}

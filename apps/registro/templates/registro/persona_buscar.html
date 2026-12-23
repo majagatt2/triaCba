@@ -1,0 +1,10 @@
+{% extends "base/index2.html" %}
+{% load persona_tags %}
+{% block content %}
+<h3>Buscar una persona</h3>
+{% include "registro/_buscador.html" %}
+{% if q|length < 2 %}<p class="pf-gris">Escribí al menos dos letras, o el DNI.</p>
+{% elif not personas %}<p class="pf-gris">Nadie coincide con "{{ q }}".</p>
+{% else %}<ul class="hoy-personas">{% for p in personas %}<li>{% ficha p %}<small>DNI {{ p.dni }} · {{ p.ciudad|title }} · {{ p.email|lower }}</small></li>{% endfor %}</ul>
+{% if hay_mas %}<p class="pf-gris">Hay más de 50. Sumá el nombre o el DNI para afinar.</p>{% endif %}{% endif %}
+{% endblock %}

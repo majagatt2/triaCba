@@ -1,0 +1,7 @@
+{% extends "base/index2.html" %}
+{% block content %}
+<div class="pf-pagina">
+  <button type="button" class="btn btn-sm btn-outline-secondary mb-3" onclick="if(history.length>1){history.back()}else{location='{% url 'hoy' %}'}"><i class="bi bi-arrow-left"></i> Volver</button>
+  {% include "registro/_persona.html" %}
+</div>
+{% endblock %}

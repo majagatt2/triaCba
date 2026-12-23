@@ -1,9 +1,9 @@
 {% extends "tesoreria/base.html" %}
-{% load tesoreria_tags %}
+{% load tesoreria_tags persona_tags %}
 {% block teso %}
 <div class="teso-card con-mov">
   <h3>{% if pago %}¿Con qué ingreso se une este pago?{% else %}¿Qué pago cubre este ingreso?{% endif %}</h3>
-  {% if pago %}<span class="con-importe">{{ pago.resta|pesos }}</span><b>{{ pago.persona }}</b><small>Informó el pago del {{ pago.fecha|date:"d/m/Y" }} · {{ pago.que }}</small>
+  {% if pago %}<span class="con-importe">{{ pago.resta|pesos }}</span>{% ficha pago.persona %}<small>Informó el pago del {{ pago.fecha|date:"d/m/Y" }} · {{ pago.que }}</small>
   {% else %}<span class="con-importe">{{ m.importe|pesos }}</span><b>{{ m.concepto }}</b><small>{{ m.cuenta }} · {{ m.fecha|date:"d/m/Y" }}{% if m.cuit %} · {{ m.cuit }}{% endif %}</small>
   {% for a in unidos %}<small>Unido con <b>{% if a.inscripcion %}{{ a.inscripcion.persona }}{% else %}{{ a.cuota.personaAsociada }}{% endif %}</b> · {% if a.inscripcion %}{{ a.inscripcion.eventoRelacionado.nombreEvento }}{% else %}Cuota de asociado{% endif %} · {{ a.importe|pesos }}</small>{% endfor %}
   {% if unidos %}<small>{% if m.resta > 0 %}Quedan {{ m.resta|pesos }} sin unir. {% endif %}Para separarlos: <a href="{% url 'tesoreria_conciliar' %}?ver=unidos">Ya unidos</a>.</small>{% endif %}{% endif %}

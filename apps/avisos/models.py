@@ -37,3 +37,40 @@ class Aviso(models.Model):
     @property
     def leido(self):
         return self.leido_en is not None
+
+
+class EmailEnviado(models.Model):
+    """Cada email automatico que salio (o fallo) hacia una persona: rechazos, recordatorios, bienvenida, QR (22/12/2026).
+    Los masivos tienen su propio registro (apps/emails/models.py, EnvioEmail). Lo escribe registro/correo.py."""
+    persona = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name='emails_enviados')
+    para = models.CharField(max_length=300)
+    asunto = models.CharField(max_length=250)
+    plantilla = models.CharField(max_length=80)
+    texto = models.TextField(blank=True, default='', help_text='Lo que decía, sin los links. Vacío si podía llevar una clave.')
+    ok = models.BooleanField('Salió', default=True, db_index=True)
+    error = models.CharField(max_length=300, blank=True, default='')
+    creado = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-creado', '-id']
+        verbose_name = 'Email automático'
+        verbose_name_plural = 'Emails automáticos'
+
+    def __str__(self):
+        return f'{self.para}: {self.asunto}'
+
+
+class NotaPersona(models.Model):
+    """Nota interna del staff sobre una persona. No la ve el atleta."""
+    persona = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='notas_internas')
+    texto = models.CharField(max_length=500)
+    autor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+')
+    creado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-creado', '-id']
+        verbose_name = 'Nota interna'
+        verbose_name_plural = 'Notas internas'
+
+    def __str__(self):
+        return f'{self.persona}: {self.texto[:40]}'

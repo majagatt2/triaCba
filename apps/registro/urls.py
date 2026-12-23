@@ -2,7 +2,7 @@ from . import views
 from apps.registro.views import bienvenida, ir_index2, adminWeb
 from django import views
 from django.urls import path
-from apps.registro import views_anexo
+from apps.registro import views_anexo, views_hoy
 from apps.registro.views import PersonasList,SociosList,SociosListAsamblea,AsociadoPagosList,AsociadoPagosEscuelaList,AsociadoPagosEscuelaList_mensual,AsociadoCtaCteList,AsociadosPublicoList,AsociadosEscuelaList,EventosList,InscriptosList,InscriptosPublicoList,EntrenadoresList,ResumenViews,ResumenViewsEscuela,SeguroListAsociados,SeguroListEntrenadores,SeguroListInscriptos,KempesList,AgenciaList
 from django.conf import settings
 from django.conf.urls.static import static
@@ -19,6 +19,13 @@ urlpatterns = [
     path('asociados_a_vencer/', login_required(AsociadosAVencer.as_view()), name='asociados_a_vencer'),
 
     path('adminWeb', login_required(adminWeb), name='adminWeb'),
+
+    path('hoy/', views_hoy.hoy, name='hoy'),
+    path('emails_automaticos/', views_hoy.emails_automaticos, name='emails_automaticos'),
+    path('personas/buscar/', views_hoy.buscar, name='persona_buscar'),
+    path('persona/<str:cuil>/', views_hoy.ficha, name='persona_ficha'),
+    path('persona/<str:cuil>/nota/', views_hoy.nota, name='persona_nota'),
+    path('nota/<int:pk>/borrar/', views_hoy.nota_borrar, name='persona_nota_borrar'),
 
     path('ir_index2', login_required(ir_index2), name='index2'),
 

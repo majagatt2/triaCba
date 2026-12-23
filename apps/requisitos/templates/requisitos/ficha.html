@@ -1,10 +1,11 @@
 {% extends "base/index2.html" %}
+{% load persona_tags %}
 {% block content %}
 {% include "requisitos/_pestanias.html" %}
 <div class="ap-caja">
   <div class="d-flex justify-content-between flex-wrap gap-2">
     <div>
-      <h3 style="color:#0E2A47;font-weight:700;margin:0">{{ p.last_name|title }}, {{ p.first_name|title }}</h3>
+      <h3 style="color:#0E2A47;font-weight:700;margin:0">{% ficha p %}</h3>
       <div class="ap-sub">DNI {{ p.dni }}{% if dni_url %} (<a href="{{ dni_url }}" target="_blank" rel="noopener">ver foto</a>){% endif %} · {{ i.get_edad }} años el día del evento · {{ p.ciudad }} · Tel. {{ p.telefono }} · {{ p.email }}</div>
       <div class="mt-1"><b>{{ i.eventoRelacionado.nombreEvento }}</b> · {{ i.eventoRelacionado.fechaEvento|date:"d/m/Y" }} · {{ i.modalidad }} · {{ i.distancia }} · {{ i.categoria }}</div>
       {% if i.comentario %}<div class="ap-sub">Comentario del atleta: {{ i.comentario }}</div>{% endif %}

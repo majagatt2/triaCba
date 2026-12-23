@@ -1,5 +1,5 @@
 {% extends "tesoreria/base.html" %}
-{% load tesoreria_tags %}
+{% load tesoreria_tags persona_tags %}
 {% block teso %}
 <div class="teso-card con-cab">
   <div>
@@ -45,9 +45,9 @@
 <div class="teso-card con-fila">
   <div class="con-mov">
     <span class="con-importe">{{ p.resta|pesos }}</span>
-    <b>{{ p.persona }}</b>
+    {% ficha p.persona %}
     <small>Informó el pago del {{ p.fecha|date:"d/m/Y" }} · {{ p.que }}</small>
-    <small>Inscripción {% if p.obj.confirm_pago %}aprobada{% else %}sin aprobar{% endif %} · <a href="{% url 'aprobaciones_ficha' p.obj.pk %}">Ver ficha</a></small>
+    <small>Inscripción {% if p.obj.confirm_pago %}aprobada{% else %}sin aprobar{% endif %} · <a href="{% url 'aprobaciones_ficha' p.obj.pk %}">Ver en Aprobaciones</a></small>
   </div>
   <div class="con-sug">
     {% for i in f.ingresos %}
@@ -63,7 +63,7 @@
 {% else %}
 <div class="teso-card p-0" style="overflow-x:auto"><table class="table teso-tabla align-middle mb-0"><thead><tr><th>Ingreso</th><th>Pago declarado</th><th class="teso-num">Importe</th><th>Cómo</th><th></th></tr></thead><tbody>
 {% for a in pagina %}<tr><td>{{ a.movimiento.fecha|date:"d/m/Y" }} · {{ a.movimiento.cuenta }}<small class="d-block">{{ a.movimiento.concepto }}</small></td>
-  <td>{% if a.inscripcion %}<b>{{ a.inscripcion.persona }}</b><small class="d-block">{{ a.inscripcion.eventoRelacionado.nombreEvento }}</small>{% else %}<b>{{ a.cuota.personaAsociada }}</b><small class="d-block">Cuota de asociado</small>{% endif %}{% if a.movimiento.revisar and not a.movimiento.unidad %}<small class="d-block teso-egr">Falta la unidad del evento</small>{% endif %}</td>
+  <td>{% if a.inscripcion %}{% ficha a.inscripcion.persona %}<small class="d-block">{{ a.inscripcion.eventoRelacionado.nombreEvento }}</small>{% else %}{% ficha a.cuota.personaAsociada %}<small class="d-block">Cuota de asociado</small>{% endif %}{% if a.movimiento.revisar and not a.movimiento.unidad %}<small class="d-block teso-egr">Falta la unidad del evento</small>{% endif %}</td>
   <td class="teso-num">{{ a.importe|pesos }}</td><td>{% if a.automatico %}Solo{% else %}{{ a.creado_por.first_name|default:"A mano" }}{% endif %}</td>
   <td><form method="post" action="{% url 'tesoreria_separar' a.pk %}">{% csrf_token %}<input type="hidden" name="volver" value="ver=unidos"><button class="btn btn-sm btn-outline-secondary" onclick="return confirm('¿Separar este pago del ingreso?')">Separar</button></form></td></tr>
 {% empty %}<tr><td colspan="5" class="text-center text-muted py-4">Todavía no hay ninguno.</td></tr>{% endfor %}</tbody></table></div>

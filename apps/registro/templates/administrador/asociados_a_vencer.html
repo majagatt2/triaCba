@@ -1,4 +1,5 @@
 {% extends "base/index2.html" %}
+{% load persona_tags %}
 {% block content %}
 <div class="lista-acciones" style="margin-top:0">
   <h3 style="margin:0">Asociados a vencer</h3>
@@ -39,7 +40,7 @@
   {% for f in filas %}
     <tr>
       <td><a href="{% url 'admin:socio_asociado_change' f.asociado.pk %}" target="_blank" rel="noopener" title="Editar en el Admin"><i class="bi bi-pencil-square" style="font-size:1.1rem"></i></a></td>
-      <td data-content="{{ f.persona.last_name|lower }}"><b>{{ f.persona.last_name|title }}</b>, {{ f.persona.first_name|title }}</td>
+      <td data-content="{{ f.persona.last_name|lower }}">{% ficha f.persona %}</td>
       <td data-content="{{ f.vence|date:'Y-m-d' }}">{{ f.vence|date:"d/m/Y" }}{% if f.vence < hoy %} <small class="text-muted">(vencido)</small>{% endif %}</td>
       <td>
         {% if f.renovo %}<span class="estado-tag estado-acreditado">Renovó{% if not f.renovo.estado %} · a aprobar{% endif %}</span>

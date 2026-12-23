@@ -2,7 +2,7 @@
 
 
 {% block content %}
-{% load static %}
+{% load static persona_tags %}
 {%  if user.is_authenticated %}
 {% if request.user.is_staff or request.user.username == 'cmonasterolo' or request.user.username == 'mpolo'%}
 
@@ -50,7 +50,7 @@
             <tr>
                 <td><a href="{% url 'admin:socio_asociadopagos_change' c.pk %}" target="_blank" rel="noopener" title="Editar el pago en el Admin" aria-label="Editar el pago en el Admin"><i class="bi bi-pencil-square" style="font-size:1.1rem"></i></a></td>
                 <td data-content="{{ c.fechaPago|date:'Ymd' }}">{{ c.fechaPago|date:"d/m/Y" }}</td>
-                <td>{% if c.personaAsociada %}<b>{{ c.personaAsociada.last_name|title }}</b> {{ c.personaAsociada.first_name|title }}{% else %}—{% endif %}</td>
+                <td>{% if c.personaAsociada %}{% ficha c.personaAsociada %}{% else %}—{% endif %}</td>
                 <td><span class="estado-tag {{ c.situacion_clase }}">{{ c.situacion }}</span></td>
                 <td>{{ c.tipoAsociadoPago|default:"" }}</td>
                 <td>{{ c.formaPago|default:"" }}</td>

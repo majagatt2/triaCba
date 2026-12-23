@@ -2,7 +2,7 @@
   Menu lateral de Administracion (base/index2). Mismo estilo que el del atleta: grupos con color.
 {% endcomment %}
 {% load tesoreria_tags aprobaciones_tags %}
-{% load static %}
+{% load static estaticos %}
 <aside id="sidebar" class="sidebar menu-vivo menu-secciones">
   <div class="menu-saludo">
     <a class="menu-saludo-logo" href="https://triatloncordoba.org" target="_blank" rel="noopener" title="triatloncordoba.org">
@@ -21,6 +21,7 @@
   <ul class="sidebar-nav" id="sidebar-nav">
   {% if user.is_authenticated %}
 
+    <li class="nav-item m-rojo menu-fijo"><a class="nav-link collapsed" href="{% url 'hoy' %}"><i class="bi bi-sun-fill"></i><span>Hoy</span></a></li>
     {% if request.user.is_staff and request.user|en_grupo:"Admin" %}
     <li class="nav-heading">Gestión</li>
     <li class="nav-item m-azul"><a class="nav-link collapsed" href="{% url 'resumen' %}"><i class="bi bi-bar-chart-fill"></i><span>Estadísticas</span></a></li>
@@ -86,3 +87,4 @@
   {% endif %}
   </ul>
 </aside>
+<script defer src="{% static 'registro/js/persona.js' %}?v={% version_estaticos %}"></script>

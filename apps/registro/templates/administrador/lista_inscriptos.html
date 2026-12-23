@@ -2,7 +2,7 @@
 
 
 {% block content %}
-{% load aprobaciones_tags %}{% load static %}
+{% load aprobaciones_tags persona_tags %}{% load static %}
 <style>.falta-req{font-size:.78rem;color:#5B6776;white-space:normal;max-width:240px;margin-top:3px}.falta-req.rechazado{color:#B8242D}.falta-req.reenviado{color:#0B4F8A}</style>
 {%  if user.is_authenticated %}
 {% if request.user.is_staff or request.user|en_grupo:"Inscripciones" %}
@@ -159,7 +159,7 @@
                         <tr >
 
                             <td><a href="{% url 'admin:inscripcion_inscripcion_change' inscripto.pk %}" target="_blank" rel="noopener" title="Editar en el Admin" aria-label="Editar en el Admin"><i class="bi bi-pencil-square" style="font-size:1.1rem"></i></a></td>
-                            <td style="vertical-align: middle;">{{inscripto.persona.last_name|title}} {{inscripto.persona.first_name|title}} </td>
+                            <td style="vertical-align: middle;">{% ficha inscripto.persona %}</td>
                             <td>{{inscripto.persona.email}}</td>
 
                             {% if inscripto.acreditacion %}

@@ -73,11 +73,19 @@ class Command(BaseCommand):
         except Exception as e:
             self.stdout.write(f'Comprobantes: {e.__class__.__name__}: {e}')
 
+    def limpieza(self):
+        """El registro de emails automaticos se guarda un año."""
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.avisos.models import EmailEnviado
+        EmailEnviado.objects.filter(creado__lt=timezone.now() - timedelta(days=365)).delete()
+
     def handle(self, *args, **opciones):
         self.repetir = opciones['cada_minutos'] > 0
         self.tesoreria()
         self.tanda(opciones['cantidad'])
         self.comprobantes()
+        self.limpieza()
         while self.repetir:
             time.sleep(opciones['cada_minutos'] * 60)
             self.tanda(opciones['cantidad'])

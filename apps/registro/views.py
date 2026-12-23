@@ -703,12 +703,12 @@ def bienvenida(request):
 
 
 def adminWeb(request):
-    context = {}
-    return render(request, 'base/index2.html', context=context)
+    from apps.registro.views_hoy import hoy
+    return hoy(request)
 
 def ir_index2(request):
-    context = {}
-    return render(request, 'base/index2.html', context=context)
+    from apps.registro.views_hoy import hoy
+    return hoy(request)
 
 
 

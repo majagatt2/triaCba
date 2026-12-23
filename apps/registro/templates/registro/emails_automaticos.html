@@ -1,0 +1,14 @@
+{% extends "base/index2.html" %}
+{% load persona_tags %}
+{% block content %}
+<h3>Emails automáticos</h3>
+<p class="pf-gris">Los que manda el portal solo: rechazos, recordatorios, bienvenida y QR. Se guardan 1 año. Los masivos están en <a href="{% url 'desk_email' %}">Emails</a>.</p>
+<form method="get" class="hoy-buscar">{% if ver %}<input type="hidden" name="ver" value="{{ ver }}">{% endif %}<input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Buscar por apellido, email o asunto" aria-label="Buscar"><button class="btn btn-primary"><i class="bi bi-search"></i> Buscar</button></form>
+<div class="lista-filtros mb-3"><a href="?" class="lista-filtro{% if not ver %} activo{% endif %}">Todos</a> <a href="?ver=error" class="lista-filtro lista-filtro-pendientes{% if ver == 'error' %} activo{% endif %}">No salieron <b>{{ errores }}</b></a></div>
+<ul class="hoy-personas">{% for e in pagina %}<li>
+  <div>{% if e.persona %}{% ficha e.persona %}{% else %}<b>{{ e.para }}</b>{% endif %} <small>{{ e.creado|date:"d/m/Y H:i" }} · {{ e.para }}</small></div>
+  {% if e.texto %}<details><summary>{{ e.asunto }}</summary><div class="pf-email">{{ e.texto|linebreaksbr }}</div></details>{% else %}<span>{{ e.asunto }}</span>{% endif %}
+  {% if not e.ok %}<small class="pf-mal"><b>No salió</b>: {{ e.error }}</small>{% endif %}</li>
+{% empty %}<li class="pf-gris">No hay ninguno{% if ver or q %} con ese filtro{% endif %}.</li>{% endfor %}</ul>
+{% if pagina.paginator.num_pages > 1 %}<p>{% if pagina.has_previous %}<a href="?pagina={{ pagina.previous_page_number }}&ver={{ ver }}&q={{ q|urlencode }}">Más nuevos</a> · {% endif %}Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}{% if pagina.has_next %} · <a href="?pagina={{ pagina.next_page_number }}&ver={{ ver }}&q={{ q|urlencode }}">Más viejos</a>{% endif %}</p>{% endif %}
+{% endblock %}
