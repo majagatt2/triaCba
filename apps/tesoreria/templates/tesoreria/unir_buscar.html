@@ -9,18 +9,15 @@
   {% if unidos %}<small>{% if m.resta > 0 %}Quedan {{ m.resta|pesos }} sin unir. {% endif %}Para separarlos: <a href="{% url 'tesoreria_conciliar' %}?ver=unidos">Ya unidos</a>.</small>{% endif %}{% endif %}
 </div>
 {% if pago or m.resta > 0 %}
-<form method="get" class="d-flex gap-2 mb-3">{% if volver %}<input type="hidden" name="volver" value="{{ volver }}">{% endif %}
+<form method="get" class="d-flex gap-2 mb-3">{% if volver %}<input type="hidden" name="volver" value="{{ volver }}">{% endif %}{% if pago and a %}<input type="hidden" name="a" value="{{ a }}">{% endif %}
   <input class="form-control" name="q" value="{{ q }}" placeholder="{% if pago %}Nombre de quien pagó, CUIL o importe{% else %}Nombre del atleta, DNI o importe{% endif %}">
   <button class="btn btn-primary text-nowrap"><i class="bi bi-search"></i> Buscar</button></form>
-<p class="text-muted">{% if q %}Resultados, los de fecha más cercana primero.{% else %}Los más parecidos. Si no está, buscalo.{% endif %}</p>
-{% for x, razones in filas %}
-<form method="post" action="{% if pago %}{% url 'tesoreria_unir' x.pk %}{% else %}{% url 'tesoreria_unir' m.pk %}{% endif %}" class="con-ing con-sug" style="background:#fff">{% csrf_token %}
-  <input type="hidden" name="pago" value="{% if pago %}{{ pago.clave }}{% else %}{{ x.clave }}{% endif %}">
-  {% if pago %}<input type="hidden" name="volver" value="ver=faltan">{% else %}<input type="hidden" name="a" value="movimientos"><input type="hidden" name="volver" value="{{ volver }}">{% endif %}
-  <span>{% if pago %}<b>{{ x.concepto }}</b> · {{ x.resta|pesos }}<small>{{ x.cuenta }} · {{ x.fecha|date:"d/m/Y" }}{% if razones %} · {{ razones|join:", " }}{% endif %}</small>
-  {% else %}<b>{{ x.persona }}</b> · {{ x.resta|pesos }}<small>{{ x.que }} · pagó el {{ x.fecha|date:"d/m/Y" }}{% if razones %} · {{ razones|join:", " }}{% endif %}</small>{% endif %}</span>
-  <button class="btn btn-sm btn-success text-nowrap"><i class="bi bi-link-45deg"></i> Unir</button></form>
-{% empty %}<div class="teso-card text-center text-muted">{% if q %}No hay nada sin unir con "{{ q }}".{% else %}Ninguno se parece. Probá buscarlo por nombre o importe.{% endif %}</div>{% endfor %}
+{% if q %}<p class="text-muted">Resultados, los de fecha más cercana primero.</p>
+{% elif filas %}<h4 class="con-titulo">Los más parecidos</h4>{% endif %}
+{% for x, razones in filas %}{% include "tesoreria/_unir_fila.html" %}
+{% empty %}{% if q or not mismos %}<div class="teso-card text-center text-muted">{% if q %}No hay nada sin unir con "{{ q }}".{% else %}Ninguno se parece. Probá buscarlo por nombre o importe.{% endif %}</div>{% endif %}{% endfor %}
+{% if mismos %}<h4 class="con-titulo">{% if filas %}Otros{% else %}{% if pago %}Ingresos{% else %}Pagos{% endif %}{% endif %} sin unir de {% if pago %}{{ pago.resta|pesos }}{% else %}{{ m.resta|pesos }}{% endif %}, de cualquier fecha</h4>
+{% for x, razones in mismos %}{% include "tesoreria/_unir_fila.html" %}{% endfor %}{% endif %}
 {% endif %}
 {% include "tesoreria/_conciliar_css.html" %}
 {% endblock %}

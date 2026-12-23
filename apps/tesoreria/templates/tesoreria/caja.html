@@ -44,7 +44,7 @@
             <td>{{ m.concepto|truncatechars:60 }}<small class="d-block">{% if m.transferencia_id %}desde {{ m.transferencia.origen }}{% else %}{{ m.categoria|default:"" }}{% if m.proveedor %} · {{ m.proveedor }}{% endif %}{% endif %}</small></td>
             <td class="teso-num {% if m.importe < 0 %}teso-egr{% else %}teso-ing{% endif %}">{{ m.importe|pesos }}</td>
             <td>{% if puede_cargar %}{% if m.transferencia_id %}
-              <form method="post" action="{% url 'tesoreria_transferencia_anular' m.transferencia_id %}" onsubmit="return confirm('¿Anular esta entrega? Se borran las dos partes.')">{% csrf_token %}<button class="btn btn-link p-0 text-danger" title="Anular entrega"><i class="bi bi-x-circle"></i></button></form>
+              <form method="post" action="{% url 'tesoreria_transferencia_anular' m.transferencia_id %}" onsubmit="return confirm('¿Deshacer esta entrega? Sale de esta caja. Si venía de un retiro del banco, ese movimiento no se borra.')">{% csrf_token %}<button class="btn btn-link p-0 text-danger" title="Deshacer la entrega"><i class="bi bi-x-circle"></i></button></form>
             {% else %}<a href="{% url 'tesoreria_movimiento_editar' m.pk %}" title="Editar"><i class="bi bi-pencil"></i></a>{% endif %}{% endif %}</td>
           </tr>
         {% endfor %}

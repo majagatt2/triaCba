@@ -1,0 +1,14 @@
+{% load tesoreria_tags %}{% if u %}
+<div class="ap-unir">
+  <b>Unir con un ingreso de la cuenta</b>
+  {% for m, razones, fuerte in u.filas %}
+  <form method="post" action="{% url 'tesoreria_unir' m.pk %}"{% if fuerte %} class="fuerte"{% endif %}>{% csrf_token %}
+    <input type="hidden" name="pago" value="{{ u.pago.clave }}"><input type="hidden" name="a" value="aprobaciones"><input type="hidden" name="inscripcion" value="{{ u.pago.obj.pk }}"><input type="hidden" name="volver" value="{{ query }}">
+    <span>{{ m.concepto }} · <b>{{ m.resta|pesos }}</b><small>{{ m.cuenta }} · {{ m.fecha|date:"d/m/Y" }} · {{ razones|join:", " }}</small></span>
+    <button class="btn btn-sm {% if fuerte %}btn-success{% else %}btn-outline-success{% endif %} text-nowrap"><i class="bi bi-link-45deg"></i> Unir</button></form>
+  {% empty %}<p class="ap-sub m-0">No hay ingresos parecidos sin unir.</p>{% endfor %}
+  <a class="ap-sub" href="{% url 'tesoreria_buscar_ingreso' u.pago.clave %}?a=aprobaciones&volver={{ query|urlencode:"" }}"><i class="bi bi-search"></i> Buscar otro ingreso</a>
+</div>
+<style>.ap-unir{border:1px solid #DDE3EA;border-radius:10px;padding:12px;margin:10px 0;background:#fff}
+.ap-unir form{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid #DDE3EA;border-radius:8px;margin:8px 0}
+.ap-unir form.fuerte{border-color:#2E9E5B;background:#F1FAF4}.ap-unir small{display:block;color:#5B6776}</style>{% endif %}

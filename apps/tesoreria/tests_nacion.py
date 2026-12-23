@@ -263,6 +263,51 @@ class ConciliarTests(NacionBase):
         from django.utils import timezone
         LecturaComprobante.objects.create(**{'inscripcion': pago}, archivo='x', texto=comp.limpio(texto), leido_en=timezone.now())
 
+    def test_unir_desde_aprobaciones(self):
+        from django.contrib.auth.models import Group
+        from apps.requisitos import servicio as req
+        i = self.inscribir(self.ana)
+        req.asegurar(i)
+        m = self.cobro('Cobro de Pedro Suegro', fecha=date(2026, 12, 14))
+        lejos = self.cobro('Cobro de Otra Persona', fecha=date(2026, 12, 28))
+        guada = type(self.ana).objects.get(username='guada')
+        guada.groups.add(Group.objects.get_or_create(name='Aprobador de pagos')[0])
+        self.client.login(username='guada', password='x')
+        ficha = reverse('aprobaciones_ficha', args=[i.pk])
+        r = self.client.get(ficha + '?ver=pago')
+        self.assertContains(r, reverse('tesoreria_unir', args=[m.pk]))
+        self.assertContains(r, reverse('tesoreria_unir', args=[lejos.pk]))              # del mismo importe, aunque sea de otra fecha
+        buscar = reverse('tesoreria_buscar_ingreso', args=[f'i{i.pk}'])
+        self.assertContains(self.client.get(buscar + '?a=aprobaciones&volver=ver%3Dpago'), 'name="inscripcion"')
+        r = self.client.post(reverse('tesoreria_unir', args=[m.pk]), {'pago': f'i{i.pk}', 'a': 'aprobaciones', 'inscripcion': i.pk, 'volver': 'ver=pago'})
+        self.assertRedirects(r, ficha + '?ver=pago')
+        r = self.client.get(ficha)
+        self.assertContains(r, 'El pago está en la cuenta')
+        self.assertNotContains(r, 'Unir con un ingreso')
+        guada.groups.remove(Group.objects.get(name='Tesorería'))                       # sin permiso de Tesorería no se ofrece
+        PagoAplicado.objects.all().delete()
+        self.assertNotContains(self.client.get(ficha), 'Unir con un ingreso')
+
+    def test_desde_movimientos_todos_los_del_importe(self):
+        self.inscribir(self.ana, 155000, fecha=date(2026, 11, 1))
+        m = self.cobro('Transferencia recibida · Bank Transfer', 155000)
+        gasto = self.cobro('Retiro', -80000)
+        caja = Cuenta.objects.get_or_create(nombre='Caja Alejandro', defaults={'tipo': Cuenta.CAJA})[0]
+        self.client.login(username='guada', password='x')
+        lista = reverse('tesoreria_movimientos')
+        for t in ('155000', '155.000', '$ 155.000,00'):
+            r = self.client.get(lista, {'texto': t, 'ejercicio': 'todos'})
+            self.assertEqual([x.pk for x in r.context['pagina']], [m.pk])
+        self.assertContains(r, reverse('tesoreria_buscar_pago', args=[m.pk]))
+        r = self.client.get(reverse('tesoreria_buscar_pago', args=[m.pk]))
+        self.assertContains(r, 'Pagos sin unir de')
+        self.assertContains(r, 'Gómez')
+        self.assertContains(self.client.get(reverse('tesoreria_movimiento_editar', args=[m.pk])), 'Ver pagos pendientes de')
+        self.assertContains(self.client.get(lista, {'ejercicio': 'todos'}), '#a-caja')
+        self.assertContains(self.client.get(reverse('tesoreria_movimiento_editar', args=[gasto.pk])), 'Pasar a esa caja')
+        self.client.post(reverse('tesoreria_movimiento_a_caja', args=[gasto.pk]), {'destino': caja.pk})
+        self.assertEqual(caja.saldo(), 80000)
+
     def test_por_el_codigo_del_comprobante(self):
         beto, codigo = usuario('beto'), 'XJ8G7V957L1DWLPWNEMPYR'
         i, otro = self.inscribir(self.ana, 135000), self.inscribir(beto, 135000)

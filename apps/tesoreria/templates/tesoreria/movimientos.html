@@ -10,9 +10,9 @@
     <div class="col-12 col-md-4">{{ form.categoria }}</div>
     <div class="col-6 col-md-4">{{ form.gestion }}</div>
     <div class="col-6 col-md-4">{{ form.unidad }}</div>
-    <div class="col-12 col-md-5 d-flex align-items-center gap-2"><small class="text-muted text-nowrap">o entre fechas</small>{{ form.desde }}{{ form.hasta }}</div>
-    <div class="col-12 col-md-5 d-flex align-items-center"><label class="form-check-label d-flex gap-2 align-items-center">{{ form.revisar }} {{ form.revisar.label }}</label></div>
-    <div class="col-12 col-md-2 d-flex gap-1">
+    <div class="col-12 col-md-6 d-flex align-items-center gap-2 teso-fechas"><small class="text-muted text-nowrap">o entre fechas</small>{{ form.desde }}{{ form.hasta }}</div>
+    <div class="col-12 col-md-3 d-flex align-items-center"><label class="form-check-label d-flex gap-2 align-items-center">{{ form.revisar }} {{ form.revisar.label }}</label></div>
+    <div class="col-12 col-md-3 d-flex gap-1">
       <button class="btn btn-primary flex-fill" onclick="var f=this.form;if(f.desde.value||f.hasta.value){f.ejercicio.value='todos'}"><i class="bi bi-funnel"></i> Filtrar</button>
       <a class="btn btn-outline-secondary" href="{% url 'tesoreria_movimientos' %}" title="Limpiar"><i class="bi bi-x-lg"></i></a>
     </div>
@@ -49,7 +49,7 @@
         <td><small>{{ m.get_comprobante_tipo_display }} {{ m.comprobante_numero }}</small>
           {% if m.archivo %}<a href="{{ m.archivo.url }}" target="_blank" title="Ver comprobante"><i class="bi bi-paperclip"></i></a>{% endif %}</td>
         <td class="teso-num {% if m.importe < 0 %}teso-egr{% else %}teso-ing{% endif %}">{{ m.importe|pesos }}</td>
-        <td class="text-nowrap">{% if puede_cargar and not m.transferencia_id %}{% if m.importe > 0 %}<a class="me-2" href="{% url 'tesoreria_buscar_pago' m.pk %}?volver={{ params|urlencode:"" }}" title="Unir con el pago de un atleta"><i class="bi bi-link-45deg"></i></a>{% endif %}<a href="{% url 'tesoreria_movimiento_editar' m.pk %}" title="Editar"><i class="bi bi-pencil"></i></a>{% elif m.transferencia_id %}<i class="bi bi-arrow-left-right text-muted" title="Transferencia"></i>{% endif %}</td>
+        <td class="text-nowrap">{% if puede_cargar and not m.transferencia_id %}{% if m.importe > 0 %}<a class="btn btn-sm {% if m.aplicaciones.all %}btn-link{% else %}btn-outline-success{% endif %} me-1" href="{% url 'tesoreria_buscar_pago' m.pk %}?volver={{ params|urlencode:"" }}" title="Ver los pagos de atletas pendientes de unir de este importe"><i class="bi bi-link-45deg"></i>{% if not m.aplicaciones.all %} Unir{% endif %}</a>{% elif not m.cuenta.es_caja %}<a class="btn btn-sm btn-outline-secondary me-1" href="{% url 'tesoreria_movimiento_editar' m.pk %}#a-caja" title="Fue plata para la caja de alguien: pasarlo a esa caja"><i class="bi bi-arrow-left-right"></i> A caja</a>{% endif %}<a href="{% url 'tesoreria_movimiento_editar' m.pk %}" title="Editar"><i class="bi bi-pencil"></i></a>{% elif m.transferencia_id %}<i class="bi bi-arrow-left-right text-muted" title="Transferencia entre cuentas"></i>{% if puede_cargar and m.origen != 'historico' %} <button type="submit" class="btn btn-sm btn-link text-danger" formaction="{% url 'tesoreria_transferencia_anular' m.transferencia_id %}" onclick="return confirm('¿Deshacer esta transferencia? La plata sale de la caja. Si venía de un movimiento del banco, ese movimiento queda, a revisar.')">Deshacer</button>{% endif %}{% endif %}</td>
       </tr>
     {% empty %}
       <tr><td colspan="8" class="text-center text-muted py-4">No hay movimientos con esos filtros.</td></tr>
@@ -75,6 +75,8 @@
 </script>{% endif %}
 {% include "tesoreria/_paginas.html" %}
 <style>
+  .teso-fechas input { min-width: 0; flex: 1 1 0; padding-left: 8px; padding-right: 6px; }
+  .teso-filtros .btn-primary { white-space: nowrap; }
   .teso-totales { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 0 0 12px; padding: 0 4px; }
   .teso-totales div { display: flex; flex-direction: column; }
   .teso-totales span { font-size: .75rem; text-transform: uppercase; color: var(--gris, #5B6776); }

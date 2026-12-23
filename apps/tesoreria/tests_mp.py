@@ -165,7 +165,7 @@ class ImportarMercadoPago(Base):
                                       concepto='Retiro', origen=Movimiento.ORIGEN_IMPORTADO, revisar=True)
         self.client.force_login(self.carga)
         r = self.client.get(reverse('tesoreria_movimiento_editar', args=[m.pk]))
-        self.assertContains(r, 'Convertir en entrega a caja')
+        self.assertContains(r, 'Pasar a esa caja')
         self.client.post(reverse('tesoreria_movimiento_a_caja', args=[m.pk]), {'destino': self.caja.pk})
         m.refresh_from_db()
         self.assertIsNotNone(m.transferencia_id)
@@ -173,6 +173,13 @@ class ImportarMercadoPago(Base):
         self.assertEqual(self.caja.saldo(), Decimal('20000'))
         self.assertEqual(self.mp.saldo(), Decimal('-20000'))
         self.assertEqual(Transferencia.objects.count(), 1)
+        # deshacer: el retiro de Mercado Pago no se borra, vuelve a estar sin clasificar
+        self.assertContains(self.client.get(reverse('tesoreria_movimientos') + '?ejercicio=todos'), 'Deshacer')
+        r = self.client.post(reverse('tesoreria_transferencia_anular', args=[m.transferencia_id]), {'volver': 'ejercicio=todos'})
+        self.assertRedirects(r, reverse('tesoreria_movimientos') + '?ejercicio=todos')
+        m.refresh_from_db()
+        self.assertEqual((m.transferencia_id, m.revisar, m.categoria, m.importe), (None, True, None, Decimal('-20000')))
+        self.assertEqual((self.caja.saldo(), self.mp.saldo(), Transferencia.objects.count()), (0, Decimal('-20000'), 0))
 
     def test_planilla_omite_mercado_pago_desde_octubre(self):
         from .importacion import importar

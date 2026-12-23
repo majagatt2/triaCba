@@ -260,6 +260,25 @@ def ingresos_parecidos(pago, ingresos, maximo=3):
     return salida[:maximo]
 
 
+def del_mismo_importe(importe, lista, fecha, menos=()):
+    """Todos los pendientes (pagos o ingresos) de ese importe, de cualquier fecha, los mas cercanos primero."""
+    iguales = [x for x in lista if abs(x.resta - importe) <= TOLERANCIA and x not in menos]
+    return sorted(iguales, key=lambda x: (abs((x.fecha - fecha).days), abs(x.resta - importe)))
+
+
+def para_aprobaciones(inscripcion):
+    """Lo que ofrece la ficha de Aprobaciones para unir ahi mismo: [(movimiento, razones, fuerte)]. Vacio si ya esta unido."""
+    clave = f'i{inscripcion.pk}'
+    pago = next((p for p in pagos_declarados() if p.clave == clave), None)
+    if pago is None:
+        return None
+    libres = ingresos_libres()
+    parecidos = ingresos_parecidos(pago, libres)
+    filas = [(m, r, n >= 80) for n, m, r in parecidos]
+    otros = [m for m in del_mismo_importe(pago.resta, libres, pago.fecha, [m for _, m, _ in parecidos]) if abs((m.fecha - pago.fecha).days) <= 30]
+    return {'pago': pago, 'filas': filas + [(m, ['mismo importe'], False) for m in otros[:5 - len(filas)]]}
+
+
 def datos_hasta():
     """[(cuenta, ultima fecha con datos)] de las cuentas que se importan."""
     from .models import ExtractoBanco

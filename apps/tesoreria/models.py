@@ -165,9 +165,14 @@ class Transferencia(models.Model):
         return t
 
     def anular(self):
+        """Deshace la transferencia. Lo que se creo con ella se borra; el movimiento que ya existia (el retiro del banco o de
+        Mercado Pago que se paso a una caja) queda en su cuenta, sin clasificar y a revisar. Devuelve cuantos quedaron."""
         with transaction.atomic():
-            self.movimientos.all().delete()
+            propios = self.movimientos.exclude(origen=Movimiento.ORIGEN_TRANSFERENCIA)
+            n = propios.update(transferencia=None, categoria=None, gestion=None, unidad=None, revisar=True)
+            Movimiento.objects.filter(transferencia=self).delete()
             self.delete()
+        return n
 
     @classmethod
     def desde_movimiento(cls, mov, destino, usuario=None, concepto=''):

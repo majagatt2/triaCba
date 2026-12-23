@@ -1,4 +1,5 @@
 """Pantallas de Tesorería: tablero, movimientos, carga, transferencias y rendición de cajas."""
+import re
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -126,6 +127,14 @@ def convertir_en_entrega(request, pk):
     return redirect('tesoreria_movimiento_editar', pk)
 
 
+def _importe_escrito(texto):
+    """"155000", "$ 155.000" o "155.000,50" -> Decimal; None si no es un importe."""
+    t = texto.replace('$', '').replace(' ', '')
+    if not re.fullmatch(r'(\d{1,3}(\.\d{3})+|\d{1,10})(,\d{1,2})?', t):
+        return None
+    return Decimal(t.replace('.', '').replace(',', '.'))
+
+
 def _filtrar(request):
     datos = request.GET.copy()
     if not datos.get('ejercicio'):
@@ -158,7 +167,8 @@ def _filtrar(request):
             qs = qs.filter(importe__lt=0)
         if d.get('texto'):
             t = d['texto']
-            qs = qs.filter(Q(concepto__icontains=t) | Q(detalle_banco__icontains=t) | Q(referencia__icontains=t)
+            importe = _importe_escrito(t)
+            qs = qs.filter((Q(importe__in=(importe, -importe)) if importe else Q(pk__in=[])) | Q(concepto__icontains=t) | Q(detalle_banco__icontains=t) | Q(referencia__icontains=t)
                            | Q(proveedor__nombre__icontains=t) | Q(comprobante_numero__icontains=t)
                            | Q(observaciones__icontains=t))
     return form, qs
@@ -293,9 +303,13 @@ def transferencia_form(request):
 def transferencia_anular(request, pk):
     t = get_object_or_404(Transferencia, pk=pk)
     if request.method == 'POST':
-        destino = t.destino
-        t.anular()
-        messages.success(request, 'Transferencia anulada (se borraron sus dos movimientos).')
+        destino, origen, importe = t.destino, t.origen, t.importe
+        if t.anular():
+            messages.success(request, f'Deshecho: {pesos(importe)} salieron de {destino} y el movimiento de {origen} quedó como estaba, a revisar.')
+        else:
+            messages.success(request, 'Transferencia anulada (se borraron sus dos movimientos).')
+        if 'volver' in request.POST:
+            return redirect(reverse('tesoreria_movimientos') + ('?' + request.POST['volver'] if request.POST['volver'] else ''))
         return redirect('tesoreria_caja', destino.pk) if destino.es_caja else redirect('tesoreria_tablero')
     return redirect('tesoreria_tablero')
 

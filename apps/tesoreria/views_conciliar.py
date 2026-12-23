@@ -86,13 +86,16 @@ def buscar_ingreso(request, clave):
     if pago is None:
         messages.info(request, 'Ese pago ya está unido.')
         return redirect('tesoreria_conciliar')
-    q, libres = request.GET.get('q', '').strip(), con.ingresos_libres()
+    q, libres, mismos = request.GET.get('q', '').strip(), con.ingresos_libres(), []
     if q:
         filas = [(m, []) for m in libres if _buscar(q, f'{m.concepto} {m.detalle_banco} {m.persona or ""} {m.cuit}', m.resta)]
         filas.sort(key=lambda x: abs((x[0].fecha - pago.fecha).days))
     else:
         filas = [(m, r) for _, m, r in con.ingresos_parecidos(pago, libres, 10)]
-    return render(request, 'tesoreria/unir_buscar.html', _contexto(request, seccion='conciliar', pago=pago, q=q, filas=filas[:50]))
+        mismos = [(m, []) for m in con.del_mismo_importe(pago.resta, libres, pago.fecha, [m for m, _ in filas])]
+    desde = request.GET.get('a') if request.GET.get('a') == 'aprobaciones' and pago.tipo == 'i' else ''
+    return render(request, 'tesoreria/unir_buscar.html', _contexto(
+        request, seccion='conciliar', pago=pago, q=q, filas=filas[:50], mismos=mismos[:40], a=desde, volver=request.GET.get('volver', '')))
 
 
 @solo_cargar
@@ -102,17 +105,21 @@ def buscar_pago(request, pk):
     unidos = list(m.aplicaciones.select_related('inscripcion__persona', 'inscripcion__eventoRelacionado', 'cuota__personaAsociada'))
     m.resta = m.importe - sum((a.importe for a in unidos), con.CERO)
     q, pagos = request.GET.get('q', '').strip(), con.pagos_declarados() if m.resta > 0 else []
+    mismos = []
     if q:
         filas = [(p, []) for p in pagos if _buscar(q, f'{p.persona} {getattr(p.persona, "dni", "")}', p.resta)]
         filas.sort(key=lambda x: abs((x[0].fecha - m.fecha).days))
     else:
         filas = [(p, r) for _, p, r in con.sugerencias(m, pagos, 10)]
+        mismos = [(p, []) for p in con.del_mismo_importe(m.resta, pagos, m.fecha, [p for p, _ in filas])]
     return render(request, 'tesoreria/unir_buscar.html', _contexto(
-        request, seccion='conciliar', m=m, unidos=unidos, q=q, filas=filas[:50], volver=request.GET.get('volver', '')))
+        request, seccion='conciliar', m=m, unidos=unidos, q=q, filas=filas[:50], mismos=mismos[:40], a='movimientos', volver=request.GET.get('volver', '')))
 
 
 def _volver(request, pk=None):
     query = request.POST.get('volver', '')
+    if request.POST.get('a') == 'aprobaciones' and request.POST.get('inscripcion', '').isdigit():
+        return redirect(reverse('aprobaciones_ficha', args=[request.POST['inscripcion']]) + ('?' + query if query else ''))
     if request.POST.get('a') == 'movimientos':
         return redirect(reverse('tesoreria_movimientos') + ('?' + query if query else ''))
     return redirect(reverse('tesoreria_conciliar') + ('?' + query if query else ''))

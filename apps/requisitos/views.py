@@ -93,7 +93,7 @@ def _vista_archivo(archivo):
     return {'url': archivo.url, 'pdf': archivo.name.lower().endswith('.pdf')}
 
 
-def _datos_pago(insc):
+def _datos_pago(insc, user):
     from apps.socio.situacion import situacion_de
     costo = None
     if str(insc.formaPago).isdigit():
@@ -108,8 +108,11 @@ def _datos_pago(insc):
         alertas.append(f'Informó $ {precio - insc.montoAbonado:,} menos que el precio.'.replace(',', '.'))
     if costo and costo.asociado == '1' and not socio:
         alertas.append('Eligió el precio de asociado y hoy no tiene la asociación aprobada y vigente.')
-    from apps.tesoreria.conciliacion import estado_del_pago
-    return {'costo': costo, 'precio': precio, 'socio': socio, 'alertas': alertas, 'cuenta': estado_del_pago(insc)}
+    from apps.tesoreria.conciliacion import estado_del_pago, para_aprobaciones
+    from apps.tesoreria.views import puede_cargar
+    cuenta = estado_del_pago(insc)
+    unir = para_aprobaciones(insc) if cuenta and puede_cargar(user) else None
+    return {'costo': costo, 'precio': precio, 'socio': socio, 'alertas': alertas, 'cuenta': cuenta, 'unir': unir}
 
 
 @hora_de_cordoba
@@ -129,7 +132,7 @@ def ficha(request, pk):
         if r.tipo == Requisito.CERTIFICADO:
             archivo = r.emmac.archivo if r.emmac else srv.archivo_real(insc.emmac_file)
         elif r.tipo == Requisito.PAGO:
-            archivo, b['pago'] = srv.archivo_real(insc.comprobPago), _datos_pago(insc)
+            archivo, b['pago'] = srv.archivo_real(insc.comprobPago), _datos_pago(insc, request.user)
         else:
             archivo = r.archivo
         b['archivo'] = _vista_archivo(archivo)

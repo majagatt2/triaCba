@@ -118,7 +118,7 @@ class FiltroForm(forms.Form):
     unidad = _select(Unidad.objects.all())
     revisar = forms.BooleanField(required=False, label='Solo los que faltan revisar')
     texto = forms.CharField(required=False, widget=forms.TextInput(
-        attrs={'class': 'form-control', 'placeholder': 'Concepto, proveedor, referencia, Nº…'}))
+        attrs={'class': 'form-control', 'placeholder': 'Concepto, importe, proveedor, Nº…'}))
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
