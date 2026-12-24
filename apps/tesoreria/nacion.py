@@ -8,6 +8,8 @@ Se puede subir todos los días sin cuidar el período: lo que ya estaba no se re
   los completa. Entran con el archivo de mañana.
 - Cada ingreso trae el CUIL de quien pagó: se busca la persona y conciliacion.py lo une con lo que declaró.
 - Impuestos y comisiones quedan clasificados solos; lo demás entra "a revisar".
+
+importar() sirve también para Bancor (bancor.py): reconoce de qué banco es el archivo.
 """
 import re
 from collections import Counter
@@ -15,15 +17,19 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
+from django.db.models import Q
 
 from .models import Categoria, Comprobante, Cuenta, ExtractoBanco, Gestion, Movimiento, Proveedor, Unidad
 
-CUENTA = 'Banco Nación'
+CUENTA, BANCOR = 'Banco Nación', 'Bancor'
+PREFIJOS = {CUENTA: 'bna', BANCOR: 'bancor'}
 COLUMNAS = ['fecha', 'comprobante', 'concepto', 'monto', 'saldo']
 RE_CUIT = re.compile(r'\s*-\s*CUIT/CUIL:\s*(\d{11})\s*$')
 GASTOS = ('GRAVAMEN', 'COMIS', 'INTERESES', 'IVA', 'IMPUESTO', 'PERCEP', 'RETENC')
 NOMBRES = {'GRAVAMEN LEY 25413/CRED': 'Impuesto a los créditos (ley 25.413)', 'GRAVAMEN LEY 25413/DEB': 'Impuesto a los débitos (ley 25.413)',
            'COMIS. MANTENIMIENTO CTA.': 'Comisión de mantenimiento de cuenta', 'DEBITO PAGO DIRECTO': 'Débito directo',
+           'IMPUESTO SOBRE OPERACIONES DE CREDITO': 'Impuesto a los créditos (ley 25.413)',
+           'IMPUESTO SOBRE OPERACIONES DE DEBITO': 'Impuesto a los débitos (ley 25.413)',
            'DEPOS.EFECTIVO C/TARJETA': 'Depósito en efectivo'}
 
 
@@ -50,8 +56,7 @@ def _fecha(v):
         raise ErrorExtracto(f'No se entiende la fecha "{v}".')
 
 
-def _filas(archivo):
-    datos = archivo.read()
+def _filas(datos):
     if datos[:4] == b'\xd0\xcf\x11\xe0':
         import xlrd
         hoja = xlrd.open_workbook(file_contents=datos).sheet_by_index(0)
@@ -64,8 +69,29 @@ def _filas(archivo):
 
 
 def leer(archivo):
-    """Los movimientos del archivo, del mas viejo al mas nuevo, con los saldos ya controlados."""
-    filas = _filas(archivo)
+    """Los movimientos del archivo del Nacion, del mas viejo al mas nuevo, con los saldos ya controlados."""
+    return leer_cualquiera(archivo, solo=CUENTA)[1]
+
+
+def leer_cualquiera(archivo, solo=None):
+    """(cuenta, movimientos): Excel es del Nacion; texto, de Bancor."""
+    from . import bancor
+    datos = archivo.read()
+    if solo == CUENTA or datos[:4] == b'\xd0\xcf\x11\xe0' or datos[:2] == b'PK':
+        cuenta, movs = CUENTA, _leer_nacion(datos)
+    else:
+        cuenta, movs = BANCOR, bancor.leer(datos)
+    if not movs:
+        raise ErrorExtracto('El archivo no tiene movimientos.')
+    for a, b in zip(movs, movs[1:]):
+        if a['antes'] + a['importe'] != b['antes']:
+            raise ErrorExtracto(f'Los saldos no cierran entre el {a["fecha"]:%d/%m/%Y} y el {b["fecha"]:%d/%m/%Y}: '
+                                'el archivo está incompleto o fue modificado. Bajalo de nuevo.')
+    return cuenta, movs
+
+
+def _leer_nacion(datos):
+    filas = _filas(datos)
     inicio = next((n for n, f in enumerate(filas)
                    if [str(c or '').strip().lower() for c in f[:5]] == COLUMNAS), None)
     if inicio is None:
@@ -80,14 +106,7 @@ def leer(archivo):
         comprobante = str(f[1] or '').strip()
         movs.append({'fecha': _fecha(f[0]), 'comprobante': re.sub(r'\.0$', '', comprobante), 'concepto': RE_CUIT.sub('', concepto),
                      'cuit': m.group(1) if m else '', 'importe': _importe(f[3]), 'antes': _importe(f[4])})
-    if not movs:
-        raise ErrorExtracto('El archivo no tiene movimientos.')
-    movs.reverse()
-    for a, b in zip(movs, movs[1:]):
-        if a['antes'] + a['importe'] != b['antes']:
-            raise ErrorExtracto(f'Los saldos no cierran entre el {a["fecha"]:%d/%m/%Y} y el {b["fecha"]:%d/%m/%Y}: '
-                                'el archivo está incompleto o fue modificado. Bajalo de nuevo.')
-    return movs
+    return movs[::-1]
 
 
 def _completos(movs, hoy):
@@ -100,8 +119,8 @@ def _completos(movs, hoy):
     return listos
 
 
-def _clave(m):
-    return f'bna|{m["fecha"]:%Y-%m-%d}|{m["importe"]}|{m["antes"]}'
+def _clave(m, prefijo='bna'):
+    return f'{prefijo}|{m["fecha"]:%Y-%m-%d}|{m["importe"]}|{m["antes"]}'
 
 
 def _buscador_de_personas():
@@ -132,15 +151,16 @@ def importar(archivo, usuario=None, nombre='', hoy=None):
     from apps.inscripcion.models import hoy_cordoba
     from . import conciliacion
     hoy = hoy or hoy_cordoba()
-    todos = leer(archivo)
+    nombre_cuenta, todos = leer_cualquiera(archivo)
+    prefijo, es_nacion = PREFIJOS[nombre_cuenta], nombre_cuenta == CUENTA
     movs = _completos(todos, hoy)
     if not movs:
         raise ErrorExtracto('El archivo solo tiene movimientos de hoy, que el banco todavía no completó. Subilo mañana.')
-    cuenta = Cuenta.objects.get_or_create(nombre=CUENTA, defaults={'tipo': Cuenta.BANCO, 'orden': 1})[0]
+    cuenta = Cuenta.objects.get_or_create(nombre=nombre_cuenta, defaults={'tipo': Cuenta.BANCO, 'orden': 1 if es_nacion else 2})[0]
     anterior = ExtractoBanco.objects.select_for_update().filter(cuenta=cuenta).order_by('-hasta', '-id').first()
 
-    ya = {m.id_externo: m for m in cuenta.movimientos.filter(id_externo__startswith='bna|')}
-    claves = {_clave(m) for m in movs}
+    ya = {m.id_externo: m for m in cuenta.movimientos.filter(id_externo__startswith=prefijo + '|')}
+    claves = {_clave(m, prefijo) for m in movs}
     if anterior and movs[0]['fecha'] > anterior.hasta and movs[0]['antes'] != anterior.saldo:
         raise ErrorExtracto(f'Faltan movimientos: lo último cargado es del {anterior.hasta:%d/%m/%Y} y este archivo empieza el '
                             f'{movs[0]["fecha"]:%d/%m/%Y}. Bajá un período que empiece el {anterior.hasta:%d/%m/%Y} o antes.')
@@ -156,12 +176,13 @@ def importar(archivo, usuario=None, nombre='', hoy=None):
     for m in movs:
         if not m['importe']:                       # "intereses capitalizados" por $ 0
             continue
-        clave = _clave(m)
+        clave, concepto, detalle = _clave(m, prefijo), m['concepto'].upper(), m.get('detalle', m['concepto'])[:250]
+        de_empresa = m['cuit'].startswith('3')
         comprobante = m['comprobante'] if m['comprobante'] != '0' else ''
         existe = ya.get(clave)
         if existe is None:                         # el banco reacomodo ese dia: mismo movimiento con otro saldo
             existe = next((x for k, x in ya.items() if k not in claves and x.fecha == m['fecha'] and x.importe == m['importe']
-                           and x.detalle_banco == m['concepto'][:250] and x.referencia in ('', comprobante)), None)
+                           and x.detalle_banco == detalle and x.referencia in ('', comprobante)), None)
             if existe:
                 ya.pop(existe.id_externo)
                 ya[clave] = existe
@@ -173,31 +194,34 @@ def importar(archivo, usuario=None, nombre='', hoy=None):
                 existe.cuit, existe.persona = m['cuit'], persona_de(m['cuit'])
                 existe.save(update_fields=['cuit', 'persona'])
             continue
-        persona = persona_de(m['cuit']) if m['cuit'] else None
+        persona = persona_de(m['cuit']) if m['cuit'] and not de_empresa else None
         suelto = next((x for x in sueltos if x.importe == m['importe'] and x.fecha == m['fecha']), None)
         if suelto:
             sueltos.remove(suelto)
             suelto.id_externo, suelto.cuit, suelto.persona = clave, m['cuit'], persona
             suelto.referencia = suelto.referencia or comprobante
-            suelto.detalle_banco = suelto.detalle_banco or m['concepto'][:250]
+            suelto.detalle_banco = suelto.detalle_banco or detalle
             suelto.save(update_fields=['id_externo', 'cuit', 'persona', 'referencia', 'detalle_banco'])
             n['unidos'] += 1
             continue
-        nuevo = Movimiento(cuenta=cuenta, fecha=m['fecha'], importe=m['importe'], detalle_banco=m['concepto'][:250], referencia=comprobante,
+        nuevo = Movimiento(cuenta=cuenta, fecha=m['fecha'], importe=m['importe'], detalle_banco=detalle, referencia=comprobante,
                            cuit=m['cuit'], persona=persona, origen=Movimiento.ORIGEN_IMPORTADO, clave_origen=clave, id_externo=clave,
-                           concepto=NOMBRES.get(m['concepto'], m['concepto'].capitalize())[:250], creado_por=usuario)
-        if m['concepto'].startswith(GASTOS):
+                           concepto=NOMBRES.get(concepto, m['concepto'].capitalize())[:250], creado_por=usuario)
+        if concepto.startswith(GASTOS):
             nuevo.categoria, nuevo.gestion, nuevo.unidad = gastos, gestion_gastos, general
         else:
             nuevo.revisar = True
-            if 'TRANSF' in m['concepto'] or 'TRANF' in m['concepto']:
+            if 'TRANSF' in concepto or 'TRANF' in concepto:
                 nuevo.comprobante_tipo = Comprobante.TRANSFERENCIA
-                quien = _nombre(persona) if persona else str(proveedores.get(m['cuit'], '')) or (f'CUIL {m["cuit"]}' if m['cuit'] else '')
+                quien = _nombre(persona) if persona else (
+                    str(proveedores.get(m['cuit'], '')) or m.get('nombre') or (f'{"CUIT" if de_empresa else "CUIL"} {m["cuit"]}' if m['cuit'] else ''))
                 nuevo.concepto = (f'Transferencia {"de" if m["importe"] > 0 else "a"} {quien}' if quien
                                   else 'Transferencia sin identificar')[:250]
             if m['importe'] < 0:
                 nuevo.proveedor = proveedores.get(m['cuit']) if m['cuit'] else None
                 _como_la_vez_anterior(nuevo)
+            elif not es_nacion and m['cuit']:      # aportes: los manda siempre el mismo organismo, cada varios meses
+                _como_la_vez_anterior(nuevo, dias=400)
         nuevo.save()
         ya[clave] = nuevo
         n['nuevos'] += 1
@@ -210,16 +234,18 @@ def importar(archivo, usuario=None, nombre='', hoy=None):
     extracto.diferencia = cuenta.saldo(hasta=extracto.hasta) - extracto.saldo
     if not anterior:
         extracto.diferencia_inicial = cuenta.saldo(hasta=movs[0]['fecha'] - timedelta(days=1)) - movs[0]['antes']
-    extracto.asignados = conciliacion.asignar_automaticamente(usuario)
+    if es_nacion:
+        extracto.asignados = conciliacion.asignar_automaticamente(usuario)
     extracto.save()
     return extracto
 
 
-def _como_la_vez_anterior(m):
-    """Un egreso parecido (al mismo CUIT, o el mismo debito por el mismo importe) propone su clasificacion. Queda a revisar."""
-    antes = Movimiento.objects.filter(cuenta=m.cuenta, importe__lt=0, categoria__isnull=False, transferencia__isnull=True,
-                                      fecha__gte=m.fecha - timedelta(days=120)).order_by('-fecha', '-id')
-    igual = antes.filter(cuit=m.cuit).first() if m.cuit else antes.filter(importe=m.importe).first()
+def _como_la_vez_anterior(m, dias=120):
+    """Uno parecido (del mismo CUIT, o el mismo debito por el mismo importe) propone su clasificacion. Queda a revisar."""
+    antes = Movimiento.objects.filter(cuenta=m.cuenta, categoria__isnull=False, transferencia__isnull=True,
+                                      fecha__gte=m.fecha - timedelta(days=dias)).order_by('-fecha', '-id')
+    antes = antes.filter(importe__lt=0) if m.importe < 0 else antes.filter(importe__gt=0)
+    igual = antes.filter(Q(cuit=m.cuit) | Q(detalle_banco__startswith=m.cuit)).first() if m.cuit else antes.filter(importe=m.importe).first()
     if igual:
         m.categoria, m.gestion, m.unidad, m.proveedor = igual.categoria, igual.gestion, igual.unidad, m.proveedor or igual.proveedor
         if not m.cuit and igual.concepto:

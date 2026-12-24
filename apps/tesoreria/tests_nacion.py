@@ -403,7 +403,7 @@ class ConciliarTests(NacionBase):
         self.assertContains(r, '1 movimientos nuevos')
         self.assertContains(r, 'Es anterior al 01/12/2026')
         r = self.client.post(url, {'archivo': SimpleUploadedFile('a.xls', b'x')}, follow=True)
-        self.assertContains(r, 'No es un archivo de Excel')
+        self.assertContains(r, 'No se reconoce el archivo')
 
     def test_la_planilla_no_repite_lo_del_extracto(self):
         from .importacion import importar

@@ -110,7 +110,8 @@ def pagos_declarados(solo_pendientes=True):
 
 def ingresos_sin_asignar():
     """Ingresos importados que falta revisar y todavia tienen plata sin unir."""
-    return ingresos_libres(revisar=True, origen=Movimiento.ORIGEN_IMPORTADO)
+    from .nacion import BANCOR                                    # a Bancor no pagan los atletas
+    return [m for m in ingresos_libres(revisar=True, origen=Movimiento.ORIGEN_IMPORTADO) if m.cuenta.nombre != BANCOR]
 
 
 def ingresos_libres(**filtros):
@@ -282,11 +283,12 @@ def para_aprobaciones(inscripcion):
 def datos_hasta():
     """[(cuenta, ultima fecha con datos)] de las cuentas que se importan."""
     from .models import ExtractoBanco
+    from .nacion import CUENTA
     salida = []
     mp = Movimiento.objects.filter(cuenta__nombre='Mercado Pago', origen=Movimiento.ORIGEN_IMPORTADO).order_by('-fecha').first()
     if mp:
         salida.append(('Mercado Pago', mp.fecha))
-    e = ExtractoBanco.objects.order_by('-hasta').select_related('cuenta').first()
+    e = ExtractoBanco.objects.filter(cuenta__nombre=CUENTA).order_by('-hasta').select_related('cuenta').first()
     if e:
         salida.append((str(e.cuenta), e.hasta))
     return salida

@@ -123,8 +123,9 @@ def importar(archivo, log=print):
     from django.conf import settings
     desde_mp = getattr(settings, 'TESORERIA_MP_DESDE', date.max)
     from .models import ExtractoBanco
-    primero = ExtractoBanco.objects.order_by('desde').first()
-    desde_nacion = primero.desde if primero else date.max
+    desde_banco = {}
+    for e in ExtractoBanco.objects.select_related('cuenta').order_by('-desde'):
+        desde_banco[e.cuenta.nombre] = e.desde
     resumen = {'leidos': len(caja), 'nuevos': 0, 'actualizados': 0, 'sin_fecha': 0, 'proveedores': 0, 'omitidos_mp': 0,
                'omitidos_nacion': 0}
 
@@ -211,7 +212,7 @@ def importar(archivo, log=print):
             if cuenta.nombre == 'Mercado Pago' and fecha >= desde_mp and clave not in actuales:
                 resumen['omitidos_mp'] += 1          # desde esa fecha Mercado Pago viene de la API
                 continue
-            if cuenta.nombre == 'Banco Nación' and fecha >= desde_nacion and clave not in actuales:
+            if fecha >= desde_banco.get(cuenta.nombre, date.max) and clave not in actuales:
                 resumen['omitidos_nacion'] += 1      # desde esa fecha viene del extracto del banco (nacion.py)
                 continue
             tc = _texto(f.get('TC'))
@@ -241,5 +242,5 @@ def importar(archivo, log=print):
         f"proveedores nuevos {resumen['proveedores']} · sin fecha {resumen['sin_fecha']} · "
         f"en el sistema pero ya no en la planilla {resumen['ya_no_estan']} · "
         f"de Mercado Pago omitidos (vienen de la API) {resumen['omitidos_mp']} · "
-        f"del Nación omitidos (vienen del extracto) {resumen['omitidos_nacion']}")
+        f"de los bancos omitidos (vienen del extracto) {resumen['omitidos_nacion']}")
     return resumen

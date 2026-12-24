@@ -1,4 +1,4 @@
-"""Pantallas de Tesorería: subir el extracto del Banco Nación y unir los ingresos con los pagos declarados."""
+"""Pantallas de Tesorería: subir el extracto del Banco Nación o de Bancor y unir los ingresos con los pagos declarados."""
 from django import forms
 from django.contrib import messages
 from django.core.paginator import Paginator
@@ -7,13 +7,13 @@ from django.urls import reverse
 
 from . import conciliacion as con
 from . import nacion as bna
-from .models import Cuenta, ExtractoBanco, Movimiento, PagoAplicado
+from .models import Cuenta, Movimiento, PagoAplicado
 from .views import _contexto, solo_cargar
 
 
 class ExtractoForm(forms.Form):
-    archivo = forms.FileField(label='Archivo "Últimos movimientos" (.xls)', widget=forms.ClearableFileInput(
-        attrs={'class': 'form-control', 'accept': '.xls,.xlsx'}))
+    archivo = forms.FileField(label='Archivo del banco (.xls del Nación o .csv de Bancor)', widget=forms.ClearableFileInput(
+        attrs={'class': 'form-control', 'accept': '.xls,.xlsx,.csv'}))
 
 
 @solo_cargar
@@ -26,13 +26,15 @@ def nacion(request):
         except bna.ErrorExtracto as error:
             messages.error(request, str(error))
         else:
-            messages.success(request, f'Listo: {e.nuevos} movimientos nuevos, hasta el {e.hasta:%d/%m/%Y}.')
+            messages.success(request, f'{e.cuenta}: {e.nuevos} movimientos nuevos, hasta el {e.hasta:%d/%m/%Y}.')
             return redirect('tesoreria_nacion')
-    extractos = list(ExtractoBanco.objects.filter(cuenta__nombre=bna.CUENTA).select_related('subido_por')[:10])
-    primero = ExtractoBanco.objects.filter(cuenta__nombre=bna.CUENTA).order_by('id').first()
-    return render(request, 'tesoreria/nacion.html', _contexto(
-        request, seccion='nacion', form=form, extractos=extractos, ultimo=extractos[0] if extractos else None, primero=primero,
-        sin_asignar=len(con.ingresos_sin_asignar())))
+    bancos = []
+    for cuenta in Cuenta.objects.filter(nombre__in=[bna.CUENTA, bna.BANCOR]).order_by('orden'):
+        extractos = list(cuenta.extractos.select_related('subido_por')[:10])
+        bancos.append({'cuenta': cuenta, 'extractos': extractos, 'ultimo': extractos[0] if extractos else None,
+                       'primero': cuenta.extractos.order_by('id').first(), 'es_nacion': cuenta.nombre == bna.CUENTA})
+    return render(request, 'tesoreria/nacion.html', _contexto(request, seccion='nacion', form=form, bancos=bancos,
+                                                              sin_asignar=len(con.ingresos_sin_asignar())))
 
 
 @solo_cargar

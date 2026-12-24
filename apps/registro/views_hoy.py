@@ -96,7 +96,7 @@ def _plata(hoy):
     t = [_tarea('sin_unir', len(con.ingresos_sin_asignar()), 'Ingresos sin unir con un pago', reverse('tesoreria_conciliar'), '', 'bi-link-45deg'),
          _tarea('no_aparecen', len(con.no_encontrados()), 'Pagos informados que no aparecen', reverse('tesoreria_conciliar') + '?ver=faltan',
                 'De inscriptos a eventos por venir', 'bi-question-circle-fill')]
-    ultimo = ExtractoBanco.objects.order_by('-hasta').first()
+    ultimo = ExtractoBanco.objects.filter(cuenta__nombre='Banco Nación').order_by('-hasta').first()      # Bancor se mueve poco
     if ultimo:
         dias = (hoy - ultimo.hasta).days - 1               # lo de hoy el banco lo completa mañana
         t.append(_tarea('nacion', max(dias, 0), 'Días sin subir el Banco Nación', reverse('tesoreria_nacion'), f'Cargado hasta el {ultimo.hasta:%d/%m}',
