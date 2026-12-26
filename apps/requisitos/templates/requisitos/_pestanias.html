@@ -5,6 +5,7 @@
   <a href="{% url 'aprobaciones_esperando' %}"{% if pestania == 'esperando' %} class="activa" aria-current="page"{% endif %}>Esperando al atleta{% if n_esperando %} <b class="gris">{{ n_esperando }}</b>{% endif %}</a>
   {% if ve_todo %}
   <a href="{% url 'emmac_a_verificar' %}"{% if pestania == 'certificados' %} class="activa" aria-current="page"{% endif %}>Certificados{% if n_certificados %} <b>{{ n_certificados }}</b>{% endif %}</a>
+  <a href="{% url 'aprobaciones_condiciones' %}"{% if pestania == 'condiciones' %} class="activa" aria-current="page"{% endif %}>Cambios de condición{% if n_condiciones %} <b>{{ n_condiciones }}</b>{% endif %}</a>
   <a href="{% url 'aprobaciones_certificados' %}"{% if pestania == 'corregir' %} class="activa" aria-current="page"{% endif %}>Corregir certificado</a>
   <a href="{% url 'carga_inicial' %}"{% if pestania == 'carga' %} class="activa" aria-current="page"{% endif %}>Carga inicial</a>
   {% endif %}

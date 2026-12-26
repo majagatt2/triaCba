@@ -219,6 +219,9 @@ class AsociadoPagoCreate(LoginRequiredMixin, SuccessMessageMixin, CreateView):
     success_url = reverse_lazy('historico_pagos')
     success_message = "Hemos registrado tu pago! Lo estamos procesando"
 
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), 'persona': self.request.user}
+
     def form_valid(self, form):
         form.instance.personaAsociada = self.request.user
         persona = form.instance.personaAsociada
@@ -245,7 +248,7 @@ class AsociadoPagoCreate(LoginRequiredMixin, SuccessMessageMixin, CreateView):
             lista.append(asociado)
         context['asociado'] = lista
         context['tipos'] = AsociadoTipo.objects.all()
-        formas_pago = ['Cuota/s Adeudada/s','Cambio Condición Asociativa', 'Compras Varias']
+        formas_pago = ['Cuota/s Adeudada/s', 'Compras Varias']     # el cambio de condicion tiene su pantalla (views_condicion)
         costos = []
         fecha = date.today()
         mes_actual = fecha.month
@@ -253,8 +256,6 @@ class AsociadoPagoCreate(LoginRequiredMixin, SuccessMessageMixin, CreateView):
             if c.formaPago.formaPago == formas_pago[0]:
                     costos.append(c)
             if c.formaPago.formaPago == formas_pago[1]:
-                    costos.append(c)
-            if c.formaPago.formaPago == formas_pago[2]:
                     costos.append(c)
 
         context['costos'] = costos

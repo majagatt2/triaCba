@@ -49,6 +49,12 @@ def tareas_staff(usuario):
     if n:
         tareas.append({'clave': 'emmac', 'titulo': f'{n} certificados a verificar' if n > 1 else '1 certificado a verificar',
                        'cantidad': n, 'enlace': reverse('emmac_a_verificar'), 'icono': 'bi-file-earmark-medical-fill'})
+    if Requisito.CERTIFICADO in tipos:
+        from apps.socio.condicion import a_revisar as cambios
+        n = cambios().count()
+        if n:
+            tareas.append({'clave': 'condicion', 'titulo': f'{n} cambios de condición' if n > 1 else '1 cambio de condición',
+                           'cantidad': n, 'enlace': reverse('aprobaciones_condiciones'), 'icono': 'bi-arrow-left-right'})
     return tareas
 
 

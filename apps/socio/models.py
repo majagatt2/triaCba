@@ -13,6 +13,8 @@ from apps.registro.validators import validate_field_size
 class AsociadoTipo(models.Model):
     tipoAsociado = models.CharField(max_length=40)
     duracion = models.IntegerField(default=365)
+    acceso_kempes = models.BooleanField('Con acceso al Kempes', default=False,
+                                        help_text='Para pasar a esta condición se exige EMMAC vigente y entrenador.')
 
     def __str__(self):
         return f"{self.tipoAsociado}"
@@ -489,3 +491,54 @@ class AnexoConfig(models.Model):
     @classmethod
     def actual(cls):
         return cls.objects.order_by('id').first() or cls.objects.create()
+
+
+# ---------------------------------------------------------------------------------------------
+# Cambio de condicion asociativa (24/12/2026, triacba/cambio-condicion-asociativa.md). Antes se pedia
+# declarando un pago de $ 1. Ver apps/socio/condicion.py.
+# ---------------------------------------------------------------------------------------------
+class CambioCondicion(models.Model):
+    PENDIENTE, RECHAZADO, APROBADO, CANCELADO = 'pendiente', 'rechazado', 'aprobado', 'cancelado'
+    ESTADOS = [(PENDIENTE, 'A revisar'), (RECHAZADO, 'Rechazado: esperando al asociado'), (APROBADO, 'Aprobado'), (CANCELADO, 'Cancelado')]
+    ABIERTOS = (PENDIENTE, RECHAZADO)
+
+    persona = models.ForeignKey(Persona, on_delete=models.CASCADE, related_name='cambios_condicion')
+    asociado = models.ForeignKey(Asociado, on_delete=models.CASCADE, related_name='cambios_condicion', verbose_name='Carnet')
+    tipo_anterior = models.ForeignKey(AsociadoTipo, on_delete=models.PROTECT, related_name='+')
+    tipo_nuevo = models.ForeignKey(AsociadoTipo, on_delete=models.PROTECT, related_name='+')
+    precio_anterior = models.IntegerField(default=0)
+    precio_nuevo = models.IntegerField(default=0)
+    diferencia = models.IntegerField(default=0, help_text='Lo que cuesta de más la condición nueva. Si es más barata, 0: no hay devolución.')
+    bonificacion = models.PositiveIntegerField('Bonificación', default=0)
+    bonificacion_motivo = models.CharField('Motivo de la bonificación', max_length=150, blank=True, default='')
+    entrenador = models.ForeignKey(EntrenadoresKempe, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    comentario = models.CharField(max_length=200, blank=True, default='')
+    pago = models.OneToOneField(AsociadoPagos, null=True, blank=True, on_delete=models.SET_NULL, related_name='cambio_condicion')
+    estado = models.CharField(max_length=10, choices=ESTADOS, default=PENDIENTE, db_index=True)
+    motivo_rechazo = models.CharField(max_length=200, blank=True, default='')
+    resuelto_por = models.ForeignKey(Persona, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    resuelto_en = models.DateTimeField(null=True, blank=True)
+    creado = models.DateTimeField(auto_now_add=True)
+    modificado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Cambio de condición asociativa'
+        verbose_name_plural = 'Cambios de condición asociativa'
+        ordering = ['-creado']
+        constraints = [models.UniqueConstraint(fields=['persona'], condition=models.Q(estado__in=('pendiente', 'rechazado')),
+                                               name='un_cambio_de_condicion_abierto')]
+
+    def __str__(self):
+        return f'{self.persona}: {self.tipo_anterior} → {self.tipo_nuevo}'
+
+    @property
+    def a_pagar(self):
+        return max(self.diferencia - self.bonificacion, 0)
+
+    @property
+    def pagado(self):
+        return (self.pago.montoAbonado or 0) if self.pago_id else 0
+
+    @property
+    def falta_pagar(self):
+        return max(self.a_pagar - self.pagado, 0)

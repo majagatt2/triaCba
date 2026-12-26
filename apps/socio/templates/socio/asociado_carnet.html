@@ -82,6 +82,7 @@
 
     <div class="carnet-acciones">
         <a class="btn btn-secondary" href="{% url 'editar_socio' carnet.id %}">Actualizar mis datos</a>
+        {% if sit.es_socio %}<a class="btn btn-secondary" href="{% url 'cambiar_condicion' %}">Cambiar mi condición</a>{% endif %}
         <a class="btn btn-secondary" href="{% url 'historico_pagos' %}">Histórico de pagos</a>
         {% if carnet.emmac_file %}<a class="btn btn-secondary" href="{{ carnet.emmac_file.url }}">Ver mi Emmac</a>{% endif %}
     </div>

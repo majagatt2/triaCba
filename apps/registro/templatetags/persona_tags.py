@@ -16,3 +16,9 @@ def ficha(context, persona):
     if request is None or not persona.pk or not puede_ver_ficha(request.user):
         return format_html('<b>{}</b>', nombre)
     return format_html('<a class="ver-ficha" data-ficha href="{}">{}</a>', reverse('persona_ficha', args=[persona.pk]), nombre)
+
+
+@register.filter
+def plata(n):
+    """$116.875: importes enteros, con punto en los miles siempre."""
+    return f'${int(n or 0):,}'.replace(',', '.')

@@ -13,7 +13,7 @@ from django.http import HttpResponse
 from django.urls import Resolver404, resolve
 
 # pantallas que siguen adentro de la ventana despues de guardar
-DE_DETALLE = {'aprobaciones_ficha', 'inscripcion_pago', 'persona_ficha', 'tesoreria_movimiento_editar', 'tesoreria_movimiento_nuevo',
+DE_DETALLE = {'aprobaciones_ficha', 'aprobaciones_condicion', 'inscripcion_pago', 'persona_ficha', 'tesoreria_movimiento_editar', 'tesoreria_movimiento_nuevo',
               'tesoreria_buscar_pago', 'tesoreria_buscar_ingreso', 'account_login', 'login'}
 DEL_ADMIN = ('_change', '_add', '_delete')
 

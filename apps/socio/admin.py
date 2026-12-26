@@ -69,8 +69,8 @@ class EmmacAdmin(admin.ModelAdmin):
 
 
 class AsociadoTipoAdmin(admin.ModelAdmin):
-    list_display = ['tipoAsociado','duracion']
-    list_editable = ('duracion',)
+    list_display = ['tipoAsociado', 'duracion', 'acceso_kempes']
+    list_editable = ('duracion', 'acceso_kempes')
 
 
 class AsociadoExportarAdmin(admin.ModelAdmin):
@@ -151,3 +151,20 @@ class AnexoConfigAdmin(admin.ModelAdmin):
 
 admin.site.register(AnexoAjuste, AnexoAjusteAdmin)
 admin.site.register(AnexoConfig, AnexoConfigAdmin)
+
+
+@admin.register(CambioCondicion)
+class CambioCondicionAdmin(admin.ModelAdmin):
+    """Solo para consultar: se resuelven en Aprobaciones."""
+    list_display = ('persona', 'tipo_anterior', 'tipo_nuevo', 'diferencia', 'bonificacion', 'estado', 'creado', 'resuelto_por')
+    list_filter = ('estado', 'tipo_nuevo')
+    search_fields = ('persona__last_name', 'persona__first_name', 'persona__dni')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

@@ -1,0 +1,8 @@
+{% extends "email/base_email.html" %}
+{% block asunto %}{{ titulo }}{% endblock %}
+{% block contenido %}
+<p>Hola {{ persona.first_name|title }}:</p>
+{% for t in parrafos %}<p>{{ t }}</p>{% endfor %}
+{% endblock %}
+{% block boton_url %}{{ url }}{% endblock %}
+{% block boton_texto %}{{ boton }}{% endblock %}

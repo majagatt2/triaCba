@@ -1,0 +1,63 @@
+{% extends "base/index3.html" %}
+{% load persona_tags %}
+{% block content %}
+{% include "requisitos/_estilos.html" %}
+<div style="max-width:720px;margin:0 auto">
+<div class="ap-caja">
+  <h3 style="color:#0E2A47;font-weight:700;margin:0 0 6px">Cambiar mi condición</h3>
+  {% if carnet %}<div class="ap-dato"><span>Hoy sos</span><b>{{ carnet.tipoAsociado }}</b></div>
+  <div class="ap-dato"><span>Vence</span><b>{{ carnet.get_vencimiento|date:"d/m/Y" }}</b></div>
+  <p class="ap-sub mb-0 mt-2">El vencimiento no cambia. Si la condición nueva es más cara, pagás la diferencia; si es más barata, no hay devolución.</p>
+  {% else %}<p class="mb-2">Para cambiar la condición primero tenés que tener la asociación vigente.</p><a class="btn btn-primary" href="{% url 'carnet' %}">Ir a mi carnet</a>{% endif %}
+</div>
+{% if abierto %}
+<div class="ap-caja">
+  <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap"><h4>Tu pedido: pasar a {{ abierto.tipo_nuevo }}</h4>
+    {% if abierto.estado == 'rechazado' %}<span class="ap-chip rechazado">Hay que corregirlo</span>{% elif abierto.falta_pagar %}<span class="ap-chip pendiente">Falta informar el pago</span>{% else %}<span class="ap-chip pendiente">En revisión</span>{% endif %}</div>
+  {% if abierto.estado == 'rechazado' %}<div class="ap-alerta"><b>Motivo:</b> {{ abierto.motivo_rechazo }}</div>{% endif %}
+  {% if abierto.bonificacion %}<div class="ap-dato"><span>Diferencia</span><b>{{ abierto.diferencia|plata }}</b></div><div class="ap-dato"><span>Bonificación de la Asociación</span><b>− {{ abierto.bonificacion|plata }}</b></div>{% endif %}
+  <div class="ap-dato"><span>Total a pagar</span><b>{{ abierto.a_pagar|plata }}</b></div>
+  {% if abierto.pago %}<div class="ap-dato"><span>Informaste que pagaste</span><b>{{ abierto.pagado|plata }} el {{ abierto.pago.fechaPago|date:"d/m/Y" }}</b></div>{% endif %}
+  {% if not abierto.pago %}<form method="post" class="mt-3" onsubmit="return confirm('¿Cancelar el pedido? Tu condición sigue igual.')">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" name="accion" value="cancelar">Cancelar el pedido</button></form>{% endif %}
+</div>
+{% endif %}
+{% if carnet and editar %}
+<form method="post" enctype="multipart/form-data" class="ap-caja" id="cambio">{% csrf_token %}
+  <h4>{% if not abierto %}Pedir el cambio{% elif abierto.estado == 'rechazado' %}Corregir y volver a enviar{% else %}Informar el pago{% endif %}</h4>
+  {% for e in form.non_field_errors %}<div class="ap-alerta" role="alert">{{ e }}</div>{% endfor %}
+  {% include "socio/_campo_condicion.html" with c=form.tipo %}
+  <div data-kempes hidden>
+    {% include "socio/_campo_condicion.html" with c=form.entrenador %}
+    {% if not emmac_ok %}<div class="ap-alerta">Para tener acceso al Kempes necesitás un <b>EMMAC vigente</b>. <a href="{% url 'mis_emmac' %}?subir=1">Subirlo en Certificaciones médicas</a> y después volvé acá.</div>{% endif %}
+  </div>
+  <div data-gratis hidden class="ap-vacio mt-3" style="padding:12px">No tenés que pagar nada.</div>
+  <div data-pago hidden>
+    <div class="ap-dato mt-3" style="font-size:1.1rem"><span>Tenés que pagar</span><b data-total></b></div>
+    {% if not abierto.pago %}<label class="d-flex gap-2 mt-2">{{ form.despues }} <span>{{ form.despues.label }}</span></label>{% endif %}
+    <div data-datos-pago>
+      {% include "socio/_campo_condicion.html" with c=form.monto %}
+      {% include "socio/_campo_condicion.html" with c=form.fecha %}
+      {% include "socio/_campo_condicion.html" with c=form.archivo %}
+      {% if abierto.pago %}<div class="ap-sub">Si no elegís otro archivo, queda el que ya subiste.</div>{% endif %}
+    </div>
+  </div>
+  {% include "socio/_campo_condicion.html" with c=form.comentario %}
+  <button class="btn btn-primary mt-3">Enviar el pedido</button>
+</form>
+{{ datos|json_script:"condiciones" }}
+<script>
+(function () {
+  var f = document.getElementById('cambio'), datos = JSON.parse(document.getElementById('condiciones').textContent);
+  function ver(sel, si) { var x = f.querySelector(sel); if (x) x.hidden = !si; }
+  function pintar() {
+    var d = datos[f.tipo.value], luego = f.despues && f.despues.checked;
+    ver('[data-kempes]', d && d.kempes); ver('[data-gratis]', d && !d.pagar); ver('[data-pago]', d && d.pagar); ver('[data-datos-pago]', !luego);
+    if (d) f.querySelector('[data-total]').textContent = '$ ' + d.pagar.toLocaleString('es-AR');
+  }
+  f.addEventListener('change', pintar); pintar();
+})();
+</script>
+{% endif %}
+{% if anteriores %}<div class="ap-caja"><h4>Cambios anteriores</h4>{% for a in anteriores %}<div class="ap-dato"><span>{{ a.resuelto_en|date:"d/m/Y" }}</span><b>{{ a.tipo_anterior }} → {{ a.tipo_nuevo }}</b></div>{% endfor %}</div>{% endif %}
+</div>
+{% endblock %}

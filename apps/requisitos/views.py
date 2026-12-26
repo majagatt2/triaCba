@@ -58,7 +58,9 @@ def _pestanias(activa, tipos):
     p = {'pestania': activa, 've_todo': Requisito.CERTIFICADO in tipos, 'n_esperando': srv.esperando(tipos).count(),
          'n_cola': srv.a_revisar(tipos).values('inscripcion').distinct().count()}
     if p['ve_todo']:
+        from apps.socio.condicion import a_revisar as cambios
         p['n_certificados'] = srv_emmac.cantidad_pendientes()
+        p['n_condiciones'] = cambios().count()
     return p
 
 

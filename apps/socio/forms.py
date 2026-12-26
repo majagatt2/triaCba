@@ -75,6 +75,29 @@ class PagosSocioForm(forms.ModelForm):
     comprobPago = forms.FileField(widget=forms.FileInput(
         attrs={'accept': 'application/pdf,image/jpg,image/jpeg,image/png', 'class': 'form-control'}), label="Adjunte el comprobante de Pago* - Sólo jpg, jpeg, png y pdf hasta 2Mb*", required=True)
 
+    def __init__(self, *args, persona=None, **kwargs):
+        """Con `persona` (pantalla Informar pago) tambien controla el importe y que el comprobante no este ya cargado."""
+        super().__init__(*args, **kwargs)
+        self.persona = persona
+
+    def clean_montoAbonado(self):
+        monto = self.cleaned_data.get('montoAbonado')
+        if monto is not None and monto < 0:
+            raise forms.ValidationError('El importe no puede ser negativo. Si te equivocaste en un pago anterior, escribinos y lo corregimos.')
+        if self.persona and not monto:
+            raise forms.ValidationError('Escribí el importe que pagaste.')
+        return monto
+
+    def clean(self):
+        datos = super().clean()
+        if self.persona and datos.get('comprobPago') and not (datos.get('comentario') or '').strip():
+            from apps.socio.condicion import comprobante_repetido
+            repetido = comprobante_repetido(self.persona, datos['comprobPago'])
+            if repetido:
+                self.add_error('comprobPago', f'Ese comprobante ya lo cargaste: {repetido}. Si con una sola transferencia pagaste '
+                                              'dos cosas, contalo en Comentario y volvé a confirmar.')
+        return datos
+
     class Meta:
         model = AsociadoPagos
 

@@ -1,0 +1,40 @@
+{% extends "base/index2.html" %}
+{% load persona_tags %}
+{% block content %}
+{% include "requisitos/_estilos.html" %}
+<div class="ap-caja">
+  <h3 style="font-weight:700;margin:0">{% ficha p %}</h3>
+  <div>{{ c.tipo_anterior }} → <b>{{ c.tipo_nuevo }}</b> · pedido el {{ c.creado|date:"d/m/Y H:i" }}</div>
+  {% if c.comentario %}<div class="ap-sub">“{{ c.comentario }}”</div>{% endif %}
+</div>
+<div class="ap-caja{% if c.a_pagar or c.pago %} ap-dos{% endif %}">
+  {% if c.a_pagar or c.pago %}<div>{% include "requisitos/_visor.html" %}</div>{% endif %}
+  <div>
+    <div class="ap-dato"><span>{{ c.tipo_nuevo }}</span><b>{{ c.precio_nuevo|plata }}</b></div>
+    <div class="ap-dato"><span>{{ c.tipo_anterior }}</span><b>{{ c.precio_anterior|plata }}</b></div>
+    <div class="ap-dato"><span>Diferencia</span><b>{{ c.diferencia|plata }}</b></div>
+    {% if c.bonificacion %}<div class="ap-dato"><span>Bonificación: {{ c.bonificacion_motivo }}</span><b>− {{ c.bonificacion|plata }}</b></div>{% endif %}
+    <div class="ap-dato"><span><b>Tiene que pagar</b></span><b>{{ c.a_pagar|plata }}</b></div>
+    {% if c.pago %}<div class="ap-dato"><span>Informó que pagó</span><b>{{ c.pagado|plata }} el {{ c.pago.fechaPago|date:"d/m/Y" }}</b></div>
+      {% for a in unidas %}<div class="ap-alerta" style="background:#E6F4EA;color:#1E5B22"><i class="bi bi-check-circle-fill"></i> En la cuenta: {{ a.movimiento.cuenta }}, {{ a.movimiento.fecha|date:"d/m/Y" }}, $ {{ a.importe|floatformat:"-2g" }}</div>
+      {% empty %}{% if c.pagado %}<div class="ap-alerta">Todavía no está unido con un ingreso de la cuenta.{% if puede_unir %} <a href="{% url 'tesoreria_buscar_ingreso' clave_pago %}" target="_blank" rel="noopener">Buscarlo</a>{% endif %}</div>{% endif %}{% endfor %}{% endif %}
+    {% if c.tipo_nuevo.acceso_kempes %}
+    <div class="ap-dato"><span>Entrenador</span><b>{{ c.entrenador|default:"No eligió" }}</b></div>
+    <div class="ap-dato"><span>EMMAC</span><b>{% if emmac %}vence el {{ emmac.vencimiento|date:"d/m/Y" }}{% if emmac.pendiente %} · <a href="{% url 'emmac_a_verificar' %}" target="_blank" rel="noopener">a verificar</a>{% endif %}{% else %}No tiene{% endif %}</b></div>{% endif %}
+    {% if c.estado == 'pendiente' %}
+      {% for f in faltan %}<div class="ap-alerta"><i class="bi bi-exclamation-triangle-fill"></i> {{ f }}</div>{% endfor %}
+      <form method="post">{% csrf_token %}
+        {% if c.diferencia %}
+        <div class="ap-campo"><label for="bonificacion">Bonificación (opcional)</label><input class="form-control" id="bonificacion" name="bonificacion" inputmode="numeric" autocomplete="off" value="{% if c.bonificacion %}{{ c.bonificacion|plata }}{% endif %}" placeholder="Ej: 50.000">
+          <div class="ap-sub">Baja lo que tiene que pagar. Para que no pague nada, poné {{ c.diferencia|plata }}.</div></div>
+        <div class="ap-campo"><label for="bonificacion_motivo">Motivo de la bonificación</label><input class="form-control" id="bonificacion_motivo" name="bonificacion_motivo" maxlength="150" value="{{ c.bonificacion_motivo }}"></div>{% endif %}
+        <div class="d-flex gap-2 mt-3 flex-wrap"><button class="btn btn-success" name="accion" value="aprobar"><i class="bi bi-check-lg"></i> Aprobar</button>
+          {% if c.diferencia %}<button class="btn btn-outline-primary" name="accion" value="bonificar">Guardar bonificación y avisarle</button>{% endif %}</div>
+      </form>
+      <details class="mt-3"><summary class="text-danger fw-bold">Rechazar…</summary><form method="post">{% csrf_token %}
+        <div class="ap-campo"><label for="motivo">Motivo (lo ve el asociado, que puede corregir y reenviar)</label><input class="form-control" id="motivo" name="motivo" maxlength="200" required></div>
+        <button class="btn btn-outline-danger mt-2" name="accion" value="rechazar">Rechazar y avisarle</button></form></details>
+    {% else %}<div class="ap-alerta">{{ c.get_estado_display }}{% if c.resuelto_en %} el {{ c.resuelto_en|date:"d/m/Y" }}{% endif %}.</div>{% endif %}
+  </div>
+</div>
+{% endblock %}

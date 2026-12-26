@@ -32,7 +32,8 @@ def texto_plano(html):
 
 
 # plantillas cuyo texto se guarda. Las demas pueden llevar una clave (bienvenida, recuperar contraseña): solo el asunto
-CON_TEXTO = {'email/requisito_rechazado.html', 'email/emmac_rechazado.html', 'email/qr_acreditacion.html', 'email/recordatorio_renovacion.html'}
+CON_TEXTO = {'email/requisito_rechazado.html', 'email/emmac_rechazado.html', 'email/qr_acreditacion.html', 'email/recordatorio_renovacion.html',
+             'email/cambio_condicion.html'}
 
 
 def _anotar(asunto, plantilla, contexto, destinatarios, persona, texto='', error=''):

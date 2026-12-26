@@ -1,0 +1,21 @@
+{% extends "base/index2.html" %}
+{% load persona_tags %}
+{% block content %}
+{% include "requisitos/_pestanias.html" %}
+<style>
+  .ap-fila { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto; gap:12px; align-items:center; padding:12px 16px; border-bottom:1px solid #EEF2F6; color:inherit; }
+  .ap-fila:last-child { border-bottom:0; } a.ap-fila:hover { background:#F5F8FB; } .ap-fila b { color:#0E2A47; }
+  @media (max-width:760px) { .ap-fila { grid-template-columns:1fr; } }
+</style>
+{% if pendientes %}<div class="ap-caja p-0">{% for c in pendientes %}
+  <a class="ap-fila" data-ventana="Cambio de condición" href="{% url 'aprobaciones_condicion' c.pk %}">
+    <div><b>{{ c.persona.last_name|title }}, {{ c.persona.first_name|title }}</b><div class="ap-sub">Pedido el {{ c.creado|date:"d/m/Y" }}</div></div>
+    <div>{{ c.tipo_anterior }} → <b>{{ c.tipo_nuevo }}</b></div>
+    <div>{% if c.falta_pagar %}<span class="ap-chip pendiente">Falta pagar {{ c.falta_pagar|plata }}</span>{% elif c.a_pagar %}<span class="ap-chip reenviado">Informó {{ c.pagado|plata }}</span>{% else %}<span class="ap-chip aprobado">Sin costo</span>{% endif %}</div>
+  </a>{% endfor %}</div>
+{% else %}<div class="ap-vacio"><i class="bi bi-check-circle-fill"></i> No hay cambios de condición para revisar.</div>{% endif %}
+{% if esperando %}<h5 class="mt-4">Esperando al asociado</h5><div class="ap-caja p-0">{% for c in esperando %}
+  <div class="ap-fila"><div>{% ficha c.persona %}</div><div>{{ c.tipo_anterior }} → {{ c.tipo_nuevo }}<div class="ap-sub">{{ c.motivo_rechazo }}</div></div><div class="ap-sub">{{ c.resuelto_en|date:"d/m/Y" }}</div></div>{% endfor %}</div>{% endif %}
+{% if resueltos %}<h5 class="mt-4">Últimos aprobados</h5><p class="ap-sub">Bonificado en {{ anio }}: <b>{{ bonificado|plata }}</b></p><div class="ap-caja p-0">{% for c in resueltos %}
+  <div class="ap-fila"><div>{% ficha c.persona %}</div><div>{{ c.tipo_anterior }} → {{ c.tipo_nuevo }}{% if c.bonificacion %}<div class="ap-sub">Bonificado {{ c.bonificacion|plata }}: {{ c.bonificacion_motivo }}</div>{% endif %}</div><div class="ap-sub">{{ c.resuelto_en|date:"d/m/Y" }} · {{ c.resuelto_por.first_name }}{% if c.pagado %} · pagó {{ c.pagado|plata }}{% endif %}</div></div>{% endfor %}</div>{% endif %}
+{% endblock %}

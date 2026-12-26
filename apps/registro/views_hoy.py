@@ -26,7 +26,7 @@ from apps.socio.models import Asociado
 from apps.usuarios.models import Persona
 
 DIAS_EVENTOS = 60
-LISTOS = {'inscripciones': 'inscripciones', 'certificados': 'certificados', 'esperando': 'correcciones de los atletas', 'altas': 'altas de asociados',
+LISTOS = {'condiciones': 'cambios de condición', 'inscripciones': 'inscripciones', 'certificados': 'certificados', 'esperando': 'correcciones de los atletas', 'altas': 'altas de asociados',
           'vencen': 'renovaciones del mes', 'sin_unir': 'ingresos', 'no_aparecen': 'pagos informados', 'nacion': 'Banco Nación',
           'cola': 'emails masivos', 'fallados': 'emails automáticos'}
 
@@ -73,6 +73,9 @@ def _aprobaciones(user):
     if Requisito.CERTIFICADO in tipos:
         t.append(_tarea('certificados', req.certificados_sueltos().count(), 'Certificados a verificar', reverse('emmac_a_verificar'),
                         'Los que subieron desde su cuenta', 'bi-file-earmark-medical-fill'))
+        from apps.socio.condicion import a_revisar as cambios
+        t.append(_tarea('condiciones', cambios().count(), 'Cambios de condición asociativa', reverse('aprobaciones_condiciones'),
+                        '', 'bi-arrow-left-right'))
     dias = e['esperando_dias']
     t.append(_tarea('esperando', e['esperando'], 'Esperando que el atleta corrija', reverse('aprobaciones_esperando'),
                     f'El más viejo, hace {dias} {_plural(dias, "día", "días")}' if dias else '', 'bi-hourglass-split'))
