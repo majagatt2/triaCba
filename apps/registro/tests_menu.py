@@ -130,7 +130,10 @@ class MenuTests(TestCase):
         jefe = self.persona('jefe', 'Admin', is_staff=True, is_superuser=True)
         r = self.abrir(jefe, 'configuracion')
         for nombre in ('auth_group', 'socio_asociadocosto', 'inscripcion_eventocosto', 'escuela_escuelacosto'):
-            self.assertContains(r, reverse(f'admin:{nombre}_changelist'))
+            self.assertRegex(r.content.decode(), f'href="{reverse(f"admin:{nombre}_changelist")}" data-ventana="[^"]+" data-lista>')
+        self.assertContains(r, f'href="{reverse("admin:index")}" target="_blank"')
+        en_ventana = {t['clave'] for t in self.abrir(jefe, 'hoy').context['listos'] if t['ventana']}
+        self.assertEqual(en_ventana, {'altas'})                         # desde Hoy, lo unico que va al Admin
 
     def test_personas_por_relacion(self):
         self.persona('vol', 'Acreditador')

@@ -54,7 +54,8 @@ solo_ficha = user_passes_test(puede_ver_ficha)
 # ------------------------------------------------------------------------------------------------ hoy
 
 def _tarea(clave, numero, titulo, enlace, detalle='', icono='bi-dot', urgente=False):
-    return {'clave': clave, 'n': numero, 'titulo': titulo, 'enlace': enlace, 'detalle': detalle, 'icono': icono, 'urgente': urgente}
+    return {'clave': clave, 'n': numero, 'titulo': titulo, 'enlace': enlace, 'detalle': detalle, 'icono': icono, 'urgente': urgente,
+            'ventana': enlace.startswith(reverse('admin:index'))}      # el Admin se abre encima, para no salir de Hoy
 
 
 def _plural(n, uno, varios):

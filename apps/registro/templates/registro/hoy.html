@@ -9,12 +9,12 @@
   <section>
     <h3>{{ nombre }}</h3>
     <div class="hoy-tareas">{% for t in tareas %}
-      <a href="{{ t.enlace }}" class="hoy-tarea{% if t.urgente %} urgente{% endif %}">
+      <a href="{{ t.enlace }}" class="hoy-tarea{% if t.urgente %} urgente{% endif %}"{% if t.ventana %} data-ventana="{{ t.titulo }}" data-lista{% endif %}>
         <b>{{ t.n }}</b><span>{{ t.titulo }}{% if t.detalle %}<small>{{ t.detalle }}</small>{% endif %}</span><i class="bi bi-chevron-right"></i></a>{% endfor %}
     </div>
   </section>
   {% empty %}{% if listos %}<p class="hoy-nada"><i class="bi bi-check-circle-fill"></i> No hay nada pendiente.</p>{% endif %}{% endfor %}
-  {% if listos and grupos %}<p class="hoy-listos"><i class="bi bi-check-circle-fill"></i> Al día: {% for t in listos %}<a href="{{ t.enlace }}">{{ t.titulo }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+  {% if listos and grupos %}<p class="hoy-listos"><i class="bi bi-check-circle-fill"></i> Al día: {% for t in listos %}<a href="{{ t.enlace }}"{% if t.ventana %} data-ventana="{{ t.titulo|capfirst }}" data-lista{% endif %}>{{ t.titulo }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
 
   {% if eventos %}
   <section>

@@ -8,7 +8,7 @@
     <h4>{{ nombre }}</h4>
     <ul>{% for e in enlaces %}
       <li>
-        <div><a href="{{ e.href }}">{{ e.titulo }}</a><small>{{ e.para }}</small><small>{% if e.con_clave %}<i class="bi bi-key-fill"></i> {% endif %}{{ e.aviso }}</small></div>
+        <div><a href="{{ e.href }}"{% if e.sin_menu %} target="_blank" rel="noopener"{% endif %}>{{ e.titulo }}{% if e.sin_menu %} <i class="bi bi-box-arrow-up-right" title="Se abre en otra pestaña"></i>{% endif %}</a><small>{{ e.para }}</small><small>{% if e.con_clave %}<i class="bi bi-key-fill"></i> {% endif %}{{ e.aviso }}</small></div>
         {% if e.copiar %}<button type="button" class="btn btn-sm btn-outline-primary" data-copiar="{{ e.copiar }}" aria-label="Copiar enlace: {{ e.titulo }}">Copiar enlace</button>{% endif %}
       </li>{% endfor %}
     </ul>

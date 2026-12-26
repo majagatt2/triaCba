@@ -64,7 +64,8 @@ CONFIGURACION = [
 
 
 def _enlace(request, titulo, para, url, entrada):
-    e = {'titulo': titulo, 'para': para, 'href': reverse(url), 'copiar': '', 'aviso': '', 'con_clave': False}
+    e = {'titulo': titulo, 'para': para, 'href': reverse(url), 'copiar': '', 'aviso': '', 'con_clave': False,
+         'sin_menu': url == 'resultados_publico'}         # la pagina publica no tiene el menu para volver
     if entrada == INTERNO:
         e['aviso'] = 'Solo para la Asociación'
         return e

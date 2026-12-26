@@ -1,6 +1,8 @@
 /*
  * Ventana emergente (23/12/2026): a[data-ventana] abre su pantalla encima de la lista. Al terminar se cierra y la lista
  * queda donde estaba: mismos filtros, misma pagina, misma altura y el renglon marcado un momento. Ver apps/registro/ventana.py.
+ * Con data-lista, lo que se abre es una lista (ej. los precios, desde Configuracion): al guardar un renglon la ventana no se
+ * cierra, vuelve a esa lista.
  */
 (function () {
   'use strict';
@@ -92,7 +94,8 @@
     doc.ventanaLista = true; sucio = false;
     var l = doc.defaultView.location, i = pila.indexOf(l.href);
     if (i >= 0) pila.length = i + 1; else pila.push(l.href);
-    if (pila.length > 1) titulo.textContent = '';
+    var deLista = enlace.hasAttribute('data-lista');
+    if (pila.length > 1 && !deLista) titulo.textContent = '';
     else titulo.textContent = enlace.dataset.ventana;
     volver.hidden = pila.length < 2;
     doc.addEventListener('click', function (e) {
@@ -105,12 +108,13 @@
       }
     });
     doc.addEventListener('input', function (e) {
+      if (e.target.closest('.actions, .action-select, #action-toggle')) return;      // elegir renglones en el Admin no es escribir
       if (e.isTrusted && e.target.form && e.target.form.method === 'post') sucio = true;
     });
     doc.addEventListener('submit', function (e) {
       var f = e.target;
       if (e.defaultPrevented || f.method !== 'post' || f.target) return;
-      if (!f.querySelector('[name=_ventana]')) {
+      if (!deLista && !f.querySelector('[name=_ventana]')) {
         var o = doc.createElement('input'); o.type = 'hidden'; o.name = '_ventana'; o.value = '1'; f.appendChild(o);
       }
       cambio = true; sucio = false;
