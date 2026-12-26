@@ -322,6 +322,7 @@
   {% endif %}
 
   <main id="main" class="main">
+    {% block pestanias %}{% endblock %}
     {% block content %}
     {% for m in mensaje %}
     <div class="card page p-4" style="opacity:1">

@@ -1,0 +1,11 @@
+{% comment %} Pestañas de la entrada del menu en la que se esta (apps/registro/menu.py). {% endcomment %}
+{% load menu_tags %}
+{% pestanias_admin as pest %}
+{% if pest %}
+<nav class="sec-tabs" aria-label="{{ pest.entrada }}">
+  {% for p in pest.filas %}<a href="{{ p.href }}"{% if p.activa %} class="activa" aria-current="page"{% endif %}>{{ p.titulo }}</a>{% endfor %}
+</nav>
+{% if pest.vistas %}<nav class="lista-filtros sec-vistas" aria-label="Vistas">
+  {% for v in pest.vistas %}<a href="{{ v.href }}" class="lista-filtro{% if v.activa %} activo{% endif %}"{% if v.activa %} aria-current="page"{% endif %}>{{ v.titulo }}</a>{% endfor %}
+</nav>{% endif %}
+{% endif %}

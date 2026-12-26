@@ -165,19 +165,38 @@ class ResumenViewsEscuela(ListView):
 
 
 
+# Que relacion tiene cada persona con la Asociacion: {clave: (titulo, filtro)}. Son los filtros de "Todas las personas".
+# Alguien puede estar en varias a la vez. Para sumar otra (ej. voluntarios) alcanza con agregarla aca.
+RELACIONES = {
+    'asociados': ('Asociados activos', lambda: Q(pk__in=Asociado.objects.filter(estado=True, persona__isnull=False).values('persona_id'))),
+    'staff': ('Staff', lambda: Q(is_staff=True)),
+    'acreditadores': ('Acreditadores', lambda: Q(groups__name='Acreditador')),
+}
+
+
 class PersonasList(ListView):
     """Todas las personas (antes paginaba de a 400 y el buscador solo veia esas 400)."""
     model = Persona
     template_name = 'administrador/lista_personas.html'
 
     def get_queryset(self):
-        return (Persona.objects.exclude(username='admin')
+        self.relacion = self.request.GET.get('relacion', '')
+        if self.relacion not in RELACIONES:
+            self.relacion = ''
+        personas = Persona.objects.exclude(username='admin')
+        if self.relacion:
+            personas = personas.filter(RELACIONES[self.relacion][1]())
+        return (personas
                 .only('cuil', 'dni', 'first_name', 'last_name', 'email', 'telefono', 'ciudad',
                       'fechaNacimiento', 'sexo', 'fotoDni', 'date_joined')
                 .order_by('last_name', 'first_name'))
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        base = Persona.objects.exclude(username='admin')
+        context['relacion'] = self.relacion
+        context['relaciones'] = ([{'clave': '', 'nombre': 'Todas', 'cantidad': base.count()}] +
+                                 [{'clave': k, 'nombre': n, 'cantidad': base.filter(f()).count()} for k, (n, f) in RELACIONES.items()])
         # una sola consulta para saber quienes son socios activos y cuantas inscripciones tiene cada uno
         context['socios_activos'] = set(Asociado.objects.filter(estado=True).values_list('persona_id', flat=True))
         conteo = (Inscripcion.objects.order_by().values('persona_id').annotate(n=Count('id')))

@@ -1,0 +1,28 @@
+{% extends "base/index2.html" %}
+{% block content %}
+<h3>Para terceros</h3>
+<p class="text-muted" style="margin-top:-6px">Lo que se comparte con otras personas u organizaciones. "Copiar enlace" copia la dirección lista para mandar.</p>
+<div class="accesos">
+  {% for nombre, enlaces in grupos %}
+  <section class="accesos-grupo">
+    <h4>{{ nombre }}</h4>
+    <ul>{% for e in enlaces %}
+      <li>
+        <div><a href="{{ e.href }}">{{ e.titulo }}</a><small>{{ e.para }}</small><small>{% if e.con_clave %}<i class="bi bi-key-fill"></i> {% endif %}{{ e.aviso }}</small></div>
+        {% if e.copiar %}<button type="button" class="btn btn-sm btn-outline-primary" data-copiar="{{ e.copiar }}" aria-label="Copiar enlace: {{ e.titulo }}">Copiar enlace</button>{% endif %}
+      </li>{% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+</div>
+<script>
+document.querySelectorAll('[data-copiar]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var texto = b.dataset.copiar;
+    function listo() { b.textContent = 'Copiado'; setTimeout(function () { b.textContent = 'Copiar enlace'; }, 2000); }
+    function aMano() { window.prompt('Copiá el enlace:', texto); }
+    if (navigator.clipboard) navigator.clipboard.writeText(texto).then(listo, aMano); else aMano();
+  });
+});
+</script>
+{% endblock %}

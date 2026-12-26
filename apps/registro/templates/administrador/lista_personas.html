@@ -5,8 +5,12 @@
 {% if user.is_authenticated %}
 {% if request.user.is_staff %}
 
-<h3>Personas <span class="text-muted" style="font-size:1rem">({{ object_list|length }} en total)</span></h3>
-<p class="text-muted" style="margin-top:-6px">Todas las cuentas del sistema. Usá el buscador (nombre, DNI, CUIL o email). Tocá un nombre para ver su ficha; el lápiz lo edita en el Admin.</p>
+<h3>Personas <span class="text-muted" style="font-size:1rem">({{ object_list|length }}{% if not relacion %} en total{% endif %})</span></h3>
+<p class="text-muted" style="margin-top:-6px">{% if relacion == 'acreditadores' %}Quienes están en el grupo Acreditador. El staff también puede acreditar sin estar en el grupo.{% elif not relacion %}Todas las cuentas del sistema.{% endif %} Usá el buscador (nombre, DNI, CUIL o email). Tocá un nombre para ver su ficha; el lápiz lo edita en el Admin.</p>
+
+<div class="lista-filtros mb-3">{% for f in relaciones %}
+    <a href="?{% if f.clave %}relacion={{ f.clave }}{% endif %}" class="lista-filtro{% if f.clave == relacion %} activo{% endif %}"{% if f.clave == relacion %} aria-current="page"{% endif %}>{{ f.nombre }} <b>{{ f.cantidad }}</b></a>{% endfor %}
+</div>
 
 <div style="overflow-x:auto;">
 <table class="table datatable">

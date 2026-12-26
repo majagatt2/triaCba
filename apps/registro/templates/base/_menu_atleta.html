@@ -3,7 +3,7 @@
   Cada grupo tiene su color (clase m-...): el icono va en un "chip" de ese color y el item de la
   pagina actual queda marcado (lo marca ajustes.js comparando la direccion).
 {% endcomment %}
-{% load tesoreria_tags aprobaciones_tags %}
+{% load tesoreria_tags aprobaciones_tags menu_tags %}
 {% load static acreditacion_tags %}
 <aside id="sidebar" class="sidebar menu-vivo">
   <div class="menu-saludo">
@@ -36,6 +36,7 @@
   </div>
 
   <ul class="sidebar-nav" id="sidebar-nav">
+    <li class="nav-item m-gris"><a class="nav-link collapsed" href="{% url 'index' %}"><i class="bi bi-house-door-fill"></i><span>Inicio</span></a></li>
     <li class="nav-heading">Mi cuenta</li>
     <li class="nav-item m-azul"><a class="nav-link collapsed" href="{% url 'datos_usuarios' %}"><i class="bi bi-person-fill"></i><span>Mis datos</span></a></li>
     <li class="nav-item m-azul"><a class="nav-link collapsed" href="{% url 'historico_pagos' %}"><i class="bi bi-wallet-fill"></i><span>Histórico de pagos</span></a></li>
@@ -59,7 +60,10 @@
     <li class="nav-item m-celeste"><a class="nav-link collapsed" href="{% url 'pagos_escuela' %}"><i class="bi bi-cash-coin"></i><span>Pagar cuota mensual</span></a></li>
     {% endif %}
 
-    {% if request.user.is_staff or request.user|en_grupo:"Inscripciones" or request.user|puede_acreditar or request.user|puede_tesoreria or request.user|aprueba_algo %}
+    {% if request.user|es_admin %}
+    <li class="nav-heading">Staff</li>
+    <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'hoy' %}"><i class="bi bi-grid-fill"></i><span>Administración</span>{% if a_aprobar %}<span class="menu-numero">{{ a_aprobar }}</span>{% endif %}</a></li>
+    {% elif request.user.is_staff or request.user|en_grupo:"Inscripciones" or request.user|puede_acreditar or request.user|puede_tesoreria or request.user|aprueba_algo %}
     <li class="nav-heading">Staff</li>
     {% if request.user.is_staff or request.user|en_grupo:"Inscripciones" %}
     <li class="nav-item m-violeta"><a class="nav-link collapsed" href="{% url 'index2' %}"><i class="bi bi-grid-fill"></i><span>Administración</span></a></li>
@@ -82,7 +86,6 @@
 
     <li class="menu-separador"></li>
     <li class="nav-item m-gris"><a class="nav-link collapsed" href="{% url 'ayuda' %}"><i class="bi bi-question-circle-fill"></i><span>Ayuda y contacto</span></a></li>
-    <li class="nav-item m-gris"><a class="nav-link collapsed" href="{% url 'index' %}"><i class="bi bi-house-door-fill"></i><span>Inicio</span></a></li>
     <li class="nav-item m-rojo"><a class="nav-link collapsed" href="{% url 'logout' %}"><i class="bi bi-box-arrow-right"></i><span>Salir</span></a></li>
   </ul>
 </aside>

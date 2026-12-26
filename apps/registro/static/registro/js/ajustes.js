@@ -132,6 +132,7 @@
 
 /* Menu lateral: marca el item de la pagina actual (el de direccion mas larga que coincida). */
 (function () {
+  if (document.querySelector('.menu-vivo a.activo')) return;     // el de Administracion ya viene marcado (apps/registro/menu.py)
   var links = document.querySelectorAll('.menu-vivo .sidebar-nav a.nav-link[href]');
   var aqui = location.pathname, mejor = null, largo = 0;
   links.forEach(function (a) {
@@ -141,51 +142,4 @@
     if ((aqui === p || aqui.indexOf(base + '/') === 0 || aqui === base) && p.length > largo) { mejor = a; largo = p.length; }
   });
   if (mejor) mejor.classList.add('activo');
-})();
-
-/* Menu de Administracion por secciones (18/12/2026): cada titulo abre y cierra su grupo.
-   Arranca todo cerrado salvo la seccion de la pagina actual. Si adentro hay pendientes
-   (numerito rojo), el titulo muestra la suma aunque este cerrado. */
-(function () {
-  document.querySelectorAll('.menu-secciones .sidebar-nav').forEach(function (nav) {
-    var grupo = null;
-    Array.prototype.slice.call(nav.children).forEach(function (li) {
-      if (li.classList.contains('nav-heading')) {
-        grupo = {titulo: li, items: []};
-        li.grupo = grupo;
-        return;
-      }
-      if (li.classList.contains('menu-separador')) { grupo = null; return; }
-      if (grupo) grupo.items.push(li);
-    });
-    nav.querySelectorAll('.nav-heading').forEach(function (h) {
-      var g = h.grupo;
-      if (!g || !g.items.length) return;
-      var abierta = g.items.some(function (li) { return li.querySelector('.activo'); });
-      var pend = 0;
-      g.items.forEach(function (li) { li.querySelectorAll('.menu-numero').forEach(function (n) { pend += parseInt(n.textContent, 10) || 0; }); });
-      h.classList.add('seccion-titulo');
-      h.setAttribute('role', 'button');
-      h.setAttribute('tabindex', '0');
-      h.insertAdjacentHTML('beforeend', (pend ? '<span class="seccion-numero">' + pend + '</span>' : '') + '<i class="bi bi-chevron-down seccion-flecha"></i>');
-      function poner(abrir) {
-        h.classList.toggle('abierta', abrir);
-        h.setAttribute('aria-expanded', abrir ? 'true' : 'false');
-        g.items.forEach(function (li) { li.hidden = !abrir; });
-      }
-      poner(abierta);
-      function alternar() { poner(!h.classList.contains('abierta')); }
-      h.addEventListener('click', alternar);
-      h.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternar(); } });
-    });
-  });
-})();
-
-/* Celular: al entrar a Administracion (su pagina de inicio no tiene contenido propio) el menu de
-   Administracion se abre solo, para no tener que tocar el boton de las tres rayas. */
-(function () {
-  var inicioAdmin = /^\/registro\/(ir_index2|adminWeb)\/?$/.test(location.pathname);
-  if (inicioAdmin && window.innerWidth < 1200 && document.querySelector('.menu-vivo')) {
-    document.body.classList.add('toggle-sidebar');
-  }
 })();

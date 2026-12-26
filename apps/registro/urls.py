@@ -2,7 +2,7 @@ from . import views
 from apps.registro.views import bienvenida, ir_index2, adminWeb
 from django import views
 from django.urls import path
-from apps.registro import views_anexo, views_hoy
+from apps.registro import views_anexo, views_config, views_hoy
 from apps.registro.views import PersonasList,SociosList,SociosListAsamblea,AsociadoPagosList,AsociadoPagosEscuelaList,AsociadoPagosEscuelaList_mensual,AsociadoCtaCteList,AsociadosPublicoList,AsociadosEscuelaList,EventosList,InscriptosList,InscriptosPublicoList,EntrenadoresList,ResumenViews,ResumenViewsEscuela,SeguroListAsociados,SeguroListEntrenadores,SeguroListInscriptos,KempesList,AgenciaList
 from django.conf import settings
 from django.conf.urls.static import static
@@ -21,6 +21,9 @@ urlpatterns = [
     path('adminWeb', login_required(adminWeb), name='adminWeb'),
 
     path('hoy/', views_hoy.hoy, name='hoy'),
+    path('para_terceros/', views_config.para_terceros, name='para_terceros'),
+    path('configuracion/', views_config.configuracion, name='configuracion'),
+    path('configuracion/modulo/<slug:clave>/', views_config.modulo_cambiar, name='modulo_cambiar'),
     path('emails_automaticos/', views_hoy.emails_automaticos, name='emails_automaticos'),
     path('personas/buscar/', views_hoy.buscar, name='persona_buscar'),
     path('persona/<str:cuil>/', views_hoy.ficha, name='persona_ficha'),

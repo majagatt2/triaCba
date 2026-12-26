@@ -1,0 +1,29 @@
+{% extends "base/index2.html" %}
+{% block content %}
+<h3>Configuración</h3>
+<p class="text-muted" style="margin-top:-6px">Lo que se define una vez y se usa en todo el portal. Ves solo lo que tu usuario puede editar.</p>
+{% for m in messages %}<div class="alert alert-{% if m.tags == 'error' %}danger{% else %}success{% endif %} py-2">{{ m }}</div>{% endfor %}
+
+<section class="accesos-grupo accesos-modulo">
+  <div>
+    <h4>Escuela <span class="estado-tag {% if escuela.activo %}estado-acreditado{% else %}estado-pasado{% endif %}">{% if escuela.activo %}Activa{% else %}Apagada{% endif %}</span></h4>
+    <p>{% if escuela.activo %}Aparece en el menú, en Gestión.{% else %}No aparece en el menú del staff. Los profes la siguen viendo.{% endif %}
+      {% if escuela %}<small class="text-muted">Último cambio: {{ escuela.modificado|date:"d/m/Y" }}{% if escuela.modificado_por %}, {{ escuela.modificado_por.first_name }} {{ escuela.modificado_por.last_name }}{% endif %}.</small>{% endif %}</p>
+    <p class="accesos-pantallas">{% for titulo, href in pantallas_escuela %}<a href="{{ href }}">{{ titulo }}</a>{% endfor %}</p>
+  </div>
+  <form method="post" action="{% url 'modulo_cambiar' 'escuela' %}">{% csrf_token %}
+    <input type="hidden" name="activo" value="{% if escuela.activo %}0{% else %}1{% endif %}">
+    <button class="btn btn-sm {% if escuela.activo %}btn-outline-secondary{% else %}btn-primary{% endif %}">{% if escuela.activo %}Apagar Escuela{% else %}Activar Escuela{% endif %}</button>
+  </form>
+</section>
+
+<div class="accesos">
+  {% for nombre, links in grupos %}
+  <section class="accesos-grupo">
+    <h4>{{ nombre }}</h4>
+    <ul>{% for titulo, href in links %}<li><a href="{{ href }}">{{ titulo }}</a></li>{% endfor %}</ul>
+  </section>
+  {% endfor %}
+</div>
+<p class="mt-3"><a href="{% url 'admin:index' %}">Abrir el Admin completo</a></p>
+{% endblock %}
