@@ -54,10 +54,24 @@ def _emmac_de(a):
 
 
 def _cuota_de(a):
-    """El pago informado con el pedido, para los que se cargaron antes de este circuito."""
-    return (AsociadoPagos.objects.filter(personaAsociada=a.persona, opcionElegida__tipoSocio=a.tipoAsociado_id, requisitos__isnull=True,
-                                         cambio_condicion__isnull=True, fechaPago__gte=a.fecha - timedelta(days=60))
-            .order_by('-pk').first())
+    """El pago informado con el pedido, para los que se cargaron antes de este circuito. Primero uno de la misma condicion;
+    si no hay, el ultimo que informo (pudo elegir la opcion de otra: la ficha lo avisa)."""
+    pagos = list(AsociadoPagos.objects.filter(personaAsociada=a.persona, requisitos__isnull=True, cambio_condicion__isnull=True,
+                                              fechaPago__gte=a.fecha - timedelta(days=60)).select_related('opcionElegida').order_by('-pk'))
+    return next((p for p in pagos if p.opcionElegida and p.opcionElegida.tipoSocio_id == a.tipoAsociado_id), pagos[0] if pagos else None)
+
+
+def unir_pagos(menos=()):
+    """Pedidos cuyo requisito de pago quedo sin el pago que la persona si informo: los une. Devuelve los requisitos unidos."""
+    unidos = []
+    for r in (R.objects.filter(_en_curso('asociado__'), tipo=R.PAGO, estado__in=R.A_REVISAR, cuota__isnull=True, asociado__estado=False)
+              .exclude(asociado__in=menos).select_related('asociado__persona', 'asociado__tipoAsociado')):
+        r.cuota = _cuota_de(r.asociado)
+        if r.cuota:
+            r.save(update_fields=['cuota'])
+            RequisitoCambio.objects.create(requisito=r, estado=r.estado, detalle='Se unió el pago que ya había informado')
+            unidos.append(r)
+    return unidos
 
 
 def en_tramite(a):
@@ -201,7 +215,7 @@ def archivo_del_emmac(r):
 
 
 @transaction.atomic
-def rechazar(r, usuario, motivo, solo_no_alcanza=False, vencimiento=None):
+def rechazar(r, usuario, motivo, solo_no_alcanza=False, vencimiento=None, avisar=True):
     """solo_no_alcanza: el EMMAC es bueno pero vence antes; queda verificado en su historial y se le pide otro."""
     r = _bloquear(r)
     motivo = (motivo or '').strip()[:300]
@@ -217,22 +231,26 @@ def rechazar(r, usuario, motivo, solo_no_alcanza=False, vencimiento=None):
             srv.verificar(r.emmac, usuario, vencimiento=vencimiento, avisar=False)
         else:
             Asociado.objects.filter(pk=r.asociado_id).update(estado=False)      # si ya estaba activo, deja de estarlo
-            srv.rechazar(r.emmac, usuario, motivo)          # certificado_rechazado() rechaza este requisito y avisa
+            srv.rechazar(r.emmac, usuario, motivo, avisar=avisar)          # certificado_rechazado() rechaza este requisito y avisa
         r.refresh_from_db()
         if r.estado == R.RECHAZADO:
             return r
-    _rechazar(r, usuario, motivo)
+    _rechazar(r, usuario, motivo, avisar=avisar)
     return r
 
 
 def _rechazar(r, usuario, motivo, avisar=True):
-    _cambiar(r, R.RECHAZADO, usuario, motivo)
+    _cambiar(r, R.RECHAZADO, usuario, motivo, avisar=avisar)
     recalcular(r.asociado)
     if avisar:
-        from apps.avisos import servicio as avisos
-        avisos.crear(r.asociado.persona, avisos.TIPO_REQUISITO_RECHAZADO, f'{r.get_tipo_display()}: hay que corregirlo',
-                     f'Tu asociación. Motivo: {r.motivo}', enlace=url_reenvio(r))
-        transaction.on_commit(lambda: enviar_email(r.asociado, [r]))
+        _avisar_rechazo(r)
+
+
+def _avisar_rechazo(r):
+    from apps.avisos import servicio as avisos
+    avisos.crear(r.asociado.persona, avisos.TIPO_REQUISITO_RECHAZADO, f'{r.get_tipo_display()}: hay que corregirlo',
+                 f'Tu asociación. Motivo: {r.motivo}', enlace=url_reenvio(r))
+    transaction.on_commit(lambda: enviar_email(r.asociado, [r]))
 
 
 # ------------------------------------------------------------------------------------- reenvio del asociado

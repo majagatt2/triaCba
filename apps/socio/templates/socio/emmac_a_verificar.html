@@ -46,7 +46,7 @@
       {% csrf_token %}
       <input type="hidden" name="accion" value="rechazar">
       <input type="text" name="motivo" class="form-control form-control-sm" maxlength="200" required placeholder="Motivo (lo ve el atleta). Ej: la foto no se lee" style="flex:1">
-      <button type="submit" class="btn btn-sm btn-danger">Rechazar</button>
+      {% include "requisitos/_tilde_avisar.html" %}<button type="submit" class="btn btn-sm btn-danger">Rechazar</button>
     </form>
   </div>
 </div>
@@ -65,7 +65,7 @@
     <td>{{ e.persona.last_name|title }}, {{ e.persona.first_name|title }}</td>
     <td>{{ e.etiqueta_larga }}</td>
     <td>{{ e.vencimiento|date:"d/m/Y" }}</td>
-    <td>{% if e.rechazado %}<span class="text-danger fw-bold">Rechazado</span>: {{ e.motivo_rechazo }}{% else %}<span class="text-success fw-bold">Verificado</span>{% endif %}</td>
+    <td>{% if e.rechazado %}<span class="text-danger fw-bold">Rechazado</span>: {{ e.motivo_rechazo }}{% if e.sin_avisar %}{% url 'emmac_revisar' e.pk as url_aviso %}{% include "requisitos/_sin_avisar.html" with url=url_aviso %}{% endif %}{% else %}<span class="text-success fw-bold">Verificado</span>{% endif %}</td>
     <td>{% if e.rechazado %}{{ e.rechazado_por.first_name|default:e.rechazado_por.username }}{% elif e.verificado_por %}{{ e.verificado_por.first_name|default:e.verificado_por.username }}{% else %}Sistema{% endif %}</td>
     <td>{% if e.rechazado %}{{ e.rechazado_en|date:"d/m H:i" }}{% else %}{{ e.verificado_en|date:"d/m H:i" }}{% endif %}</td>
     <td>{% if e.archivo %}<a href="{{ e.archivo.url }}" target="_blank" rel="noopener">ver</a>{% endif %}</td>

@@ -44,6 +44,11 @@ solo_aprobadores = user_passes_test(aprueba_algo)
 solo_aprobador_general = user_passes_test(aprueba_todo)
 
 
+def quiere_avisar(post):
+    """El tilde "Avisarle" de los rechazos. Las pantallas que no lo tienen (la mesa de acreditacion) avisan siempre."""
+    return 'con_tilde' not in post or post.get('avisar') == '1'
+
+
 def hora_de_cordoba(vista):
     """El portal guarda y muestra en UTC: en estas pantallas, las fechas salen con la hora de Cordoba."""
     @wraps(vista)

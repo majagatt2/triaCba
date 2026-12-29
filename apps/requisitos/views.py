@@ -24,7 +24,7 @@ from apps.requisitos import servicio as srv
 from apps.requisitos.forms import form_de_reenvio
 from apps.requisitos.models import Requisito
 from apps.requisitos.pestanias import armar as _pestanias
-from apps.requisitos.permisos import hora_de_cordoba, solo_aprobador_general, solo_aprobadores, tipos_que_aprueba
+from apps.requisitos.permisos import hora_de_cordoba, quiere_avisar, solo_aprobador_general, solo_aprobadores, tipos_que_aprueba
 from apps.socio import emmac as srv_emmac
 from apps.socio.models import Emmac
 from apps.usuarios.models import Persona
@@ -186,7 +186,14 @@ def revisar(request, pk):
         elif request.POST.get('accion') == 'rechazar':
             if r.tipo == Requisito.CERTIFICADO:
                 datos['solo_este_evento'] = request.POST.get('solo_este_evento') == '1'
-            srv.rechazar(r, request.user, request.POST.get('motivo'), **datos)
+            avisar = quiere_avisar(request.POST)
+            srv.rechazar(r, request.user, request.POST.get('motivo'), avisar=avisar, **datos)
+            if not avisar:
+                messages.success(request, f'{insc.persona.last_name}, {insc.persona.first_name}: rechazado sin avisarle.')
+        elif request.POST.get('accion') == 'avisar':
+            if srv.avisar(r, request.user):
+                messages.success(request, 'Listo: se le avisa en su cuenta y por email.')
+            return redirect(volver)
         else:
             return redirect(volver)
     except srv.ErrorRequisito as e:

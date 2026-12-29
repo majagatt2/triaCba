@@ -11,7 +11,7 @@
     <td>{{ i.eventoRelacionado.nombreEvento }}<div class="ap-sub">{{ i.eventoRelacionado.fechaEvento|date:"d/m/Y" }}</div></td>
     <td>{{ f.r.get_tipo_display }}</td><td>{{ f.r.motivo }}</td>
     <td>{% if f.dias == 0 %}hoy{% else %}{{ f.dias }} día{{ f.dias|pluralize }}{% endif %}</td>
-    <td>{{ f.r.recordatorio_en|date:"d/m/Y"|default:"—" }}</td><td>{{ i.persona.telefono }}</td>
+    <td>{% if f.r.sin_avisar %}<span class="ap-chip"><i class="bi bi-bell-slash"></i> No se le avisó</span>{% else %}{{ f.r.recordatorio_en|date:"d/m/Y"|default:"—" }}{% endif %}</td><td>{{ i.persona.telefono }}</td>
   </tr>{% endwith %}{% endfor %}</tbody></table></div>
 {% else %}<div class="ap-vacio"><i class="bi bi-check-circle-fill"></i> No hay nadie con algo rechazado sin corregir.</div>{% endif %}
 {% endblock %}

@@ -131,6 +131,18 @@ class CondicionTests(TestCase):
         self.client.force_login(self.ale)
         self.assertContains(self.client.get(reverse('aprobaciones_condiciones')), '116.875')
 
+    def test_rechazar_sin_avisar_y_avisar_despues(self):
+        self.carnet()
+        self.emmac()
+        self.pedido(monto='100')
+        c = CambioCondicion.objects.get()
+        mail.outbox.clear()
+        for datos, salieron in (({'accion': 'rechazar', 'motivo': 'Falta plata', 'con_tilde': '1'}, 0), ({'accion': 'avisar'}, 1), ({'accion': 'avisar'}, 1)):
+            self.resolver(c, **datos)
+            self.assertEqual(len(mail.outbox), salieron)
+            r = self.client.get(reverse('aprobaciones_condiciones'))
+            (self.assertNotContains if salieron else self.assertContains)(r, 'No se le avisó')
+
     def test_rechazar_y_reenviar_usa_el_mismo_pedido_y_pago(self):
         self.carnet()
         self.emmac()

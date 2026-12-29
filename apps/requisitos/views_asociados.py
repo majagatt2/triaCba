@@ -13,8 +13,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from apps.requisitos import asociados as srv
 from apps.requisitos.models import Requisito
 from apps.requisitos.pestanias import armar as _pestanias
-from apps.requisitos.permisos import hora_de_cordoba, solo_aprobadores, tipos_que_aprueba
-from apps.requisitos.servicio import ErrorRequisito, archivo_real
+from apps.requisitos.permisos import hora_de_cordoba, quiere_avisar, solo_aprobadores, tipos_que_aprueba
+from apps.requisitos.servicio import ErrorRequisito, archivo_real, avisar
 from apps.requisitos.views import MOTIVOS, _vista_archivo, datos_del_certificado
 from apps.socio.condicion import entrenadores, pesos
 from apps.socio.models import Asociado, Emmac
@@ -124,8 +124,10 @@ def ficha(request, pk):
 def _contar_email(request, a, r):
     """Despues de rechazar: dice si el email salio de verdad (queda anotado en la ficha)."""
     e = srv.ultimo_email([a.persona_id]).get(a.persona_id)
-    r.refresh_from_db(fields=['revisado_en'])
-    if not e or e.creado < r.revisado_en:
+    r.refresh_from_db(fields=['revisado_en', 'avisado_en', 'sin_avisar'])
+    if r.sin_avisar:
+        messages.success(request, 'Rechazado sin avisarle. Podés avisarle después desde su ficha.')
+    elif not e or e.creado < (r.avisado_en or r.revisado_en):
         messages.success(request, 'Rechazado. Le quedó el aviso en su cuenta.')
     elif e.ok:
         messages.success(request, f'Rechazado. Se le avisó en su cuenta y por email a {e.para}.')
@@ -155,8 +157,12 @@ def _revisar(request, a, tipos):
             srv.aprobar(r, request.user, nota=post.get('nota'), **datos)
         elif post.get('accion') == 'rechazar':
             srv.rechazar(r, request.user, post.get('motivo'), solo_no_alcanza=post.get('solo_no_alcanza') == '1',
-                         vencimiento=datos.get('vencimiento'))
+                         vencimiento=datos.get('vencimiento'), avisar=quiere_avisar(post))
             _contar_email(request, a, r)
+        elif post.get('accion') == 'avisar':
+            if avisar(r, request.user):
+                _contar_email(request, a, r)
+            return volver
     except ErrorRequisito as e:
         messages.error(request, str(e))
         return volver

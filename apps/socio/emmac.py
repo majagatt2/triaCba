@@ -241,6 +241,7 @@ def rechazar(emmac, usuario, motivo, avisar=True):
     emmac.rechazado_por = usuario
     emmac.motivo_rechazo = motivo[:200]
     emmac.verificado = False
+    emmac.sin_avisar = not avisar
     emmac.modificado_por = usuario
     emmac.save()
     EmmacCambio.objects.create(emmac=emmac, usuario=usuario, campo='rechazo', despues='rechazado',
@@ -249,6 +250,22 @@ def rechazar(emmac, usuario, motivo, avisar=True):
     # si es el certificado de una inscripcion, el aviso sale de ahi (con el link para subir el reemplazo)
     ya_avisado = requisitos.certificado_rechazado(emmac, usuario, avisar=avisar)
     if avisar and not ya_avisado:
+        transaction.on_commit(lambda: _avisar_rechazo(emmac))
+    return True
+
+
+@transaction.atomic
+def avisar_rechazo(emmac, usuario):
+    """Le avisa ahora de un rechazo que se hizo sin avisar. True si se le aviso."""
+    emmac = Emmac.objects.select_for_update(of=('self',)).select_related('persona').get(pk=emmac.pk)
+    if not emmac.rechazado or not emmac.sin_avisar:
+        return False
+    from apps.requisitos import servicio as requisitos
+    # si es el de una inscripcion o un alta, el aviso sale de ahi (con el link para subir el reemplazo)
+    pedidos = [requisitos.avisar(r, usuario) for r in emmac.requisitos.filter(estado='rechazado', sin_avisar=True)]
+    emmac.sin_avisar = False
+    emmac.save(update_fields=['sin_avisar'])
+    if not any(pedidos):
         transaction.on_commit(lambda: _avisar_rechazo(emmac))
     return True
 

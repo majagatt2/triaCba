@@ -36,7 +36,8 @@
       {% if b.anterior %}<div><a class="ap-sub" href="{{ b.anterior.archivo_anterior_url }}" target="_blank" rel="noopener"><i class="bi bi-clock-history"></i> Ver lo que había mandado antes</a></div>{% endif %}
     </div>{% endif %}
     <div>
-      {% if r.estado == 'rechazado' %}<div class="ap-alerta">Rechazado el {{ r.revisado_en|date:"d/m/Y" }}: {{ r.motivo }}. Estamos esperando la corrección.</div>{% endif %}
+      {% if r.estado == 'rechazado' %}<div class="ap-alerta">Rechazado el {{ r.revisado_en|date:"d/m/Y" }}: {{ r.motivo }}.{% if not r.sin_avisar %} Estamos esperando la corrección.{% endif %}{% if r.avisado_en %} Se le avisó el {{ r.avisado_en|date:"d/m/Y" }}.{% endif %}</div>
+        {% if r.sin_avisar %}{% url 'aprobaciones_asociado' a.pk as url_aviso %}{% include "requisitos/_sin_avisar.html" with url=url_aviso requisito=r.pk visto=b.visto %}{% endif %}{% endif %}
       {% if r.tipo == 'certificado' %}
         {% if r.emmac %}
         <div class="ap-dato"><span>Presentado</span><b>{{ r.emmac.registrado|date:"d/m/Y" }}</b></div>
@@ -83,11 +84,12 @@
         </div>
         {% if r.a_revisar %}
         <div id="x{{ r.pk }}" hidden class="ap-campo">
-          <label for="m{{ r.pk }}">Motivo (lo lee el asociado en el email)</label>
+          <label for="m{{ r.pk }}">Motivo (lo ve el asociado)</label>
           <div class="d-flex gap-1 flex-wrap mb-2">{% for m in b.motivos %}<button type="button" class="btn btn-sm btn-light border" onclick="var t=document.getElementById('m{{ r.pk }}'); t.value='{{ m|escapejs }}'; t.focus()">{{ m }}</button>{% endfor %}</div>
           <textarea id="m{{ r.pk }}" name="motivo" rows="2" maxlength="200" class="form-control"></textarea>
           {% if r.tipo == 'certificado' and r.emmac %}<label class="mt-2" style="font-weight:400"><input type="checkbox" name="solo_no_alcanza" value="1"> El EMMAC es válido, pero vence antes de lo que hace falta. Queda en su historial y se le pide otro.</label>{% endif %}
-          <button class="btn btn-danger mt-2 d-block" name="accion" value="rechazar">Rechazar y avisarle</button>
+          {% include "requisitos/_tilde_avisar.html" %}
+          <button class="btn btn-danger mt-2 d-block" name="accion" value="rechazar">Rechazar</button>
         </div>{% endif %}
       </form>
     </div>
@@ -106,7 +108,7 @@
     <form method="post" class="d-flex gap-2 mt-2 flex-wrap">
       {% csrf_token %}<input type="hidden" name="requisito" value="{{ r.pk }}"><input type="hidden" name="visto" value="{{ b.visto }}"><input type="hidden" name="accion" value="rechazar">
       <input type="text" name="motivo" required maxlength="200" class="form-control" style="flex:1;min-width:220px" placeholder="Motivo (lo lee el asociado)" aria-label="Motivo">
-      <button class="btn btn-outline-danger">Rechazar y avisarle</button>
+      <button class="btn btn-outline-danger">Rechazar</button><div class="w-100">{% include "requisitos/_tilde_avisar.html" %}</div>
     </form></details>
   {% include "requisitos/_historial.html" with cambios=b.cambios %}
 </section>

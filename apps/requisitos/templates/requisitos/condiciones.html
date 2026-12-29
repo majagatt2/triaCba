@@ -15,7 +15,7 @@
   </a>{% endfor %}</div>
 {% else %}<div class="ap-vacio"><i class="bi bi-check-circle-fill"></i> No hay cambios de condición para revisar.</div>{% endif %}
 {% if esperando %}<h5 class="mt-4">Esperando al asociado</h5><div class="ap-caja p-0">{% for c in esperando %}
-  <div class="ap-fila"><div>{% ficha c.persona %}</div><div>{{ c.tipo_anterior }} → {{ c.tipo_nuevo }}<div class="ap-sub">{{ c.motivo_rechazo }}</div></div><div class="ap-sub">{{ c.resuelto_en|date:"d/m/Y" }}</div></div>{% endfor %}</div>{% endif %}
+  <div class="ap-fila"><div>{% ficha c.persona %}</div><div>{{ c.tipo_anterior }} → {{ c.tipo_nuevo }}<div class="ap-sub">{{ c.motivo_rechazo }}</div>{% if c.sin_avisar %}{% url 'aprobaciones_condicion' c.pk as url_aviso %}{% include "requisitos/_sin_avisar.html" with url=url_aviso %}{% endif %}</div><div class="ap-sub">{{ c.resuelto_en|date:"d/m/Y" }}</div></div>{% endfor %}</div>{% endif %}
 {% if resueltos %}<h5 class="mt-4">Últimos aprobados</h5><p class="ap-sub">Bonificado en {{ anio }}: <b>{{ bonificado|plata }}</b></p><div class="ap-caja p-0">{% for c in resueltos %}
   <div class="ap-fila"><div>{% ficha c.persona %}</div><div>{{ c.tipo_anterior }} → {{ c.tipo_nuevo }}{% if c.bonificacion %}<div class="ap-sub">Bonificado {{ c.bonificacion|plata }}: {{ c.bonificacion_motivo }}</div>{% endif %}</div><div class="ap-sub">{{ c.resuelto_en|date:"d/m/Y" }} · {{ c.resuelto_por.first_name }}{% if c.pagado %} · pagó {{ c.pagado|plata }}{% endif %}</div></div>{% endfor %}</div>{% endif %}
 {% endblock %}

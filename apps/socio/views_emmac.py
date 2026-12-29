@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 
 from apps.socio import emmac as srv
 from apps.requisitos.servicio import con_nota
-from apps.requisitos.permisos import hora_de_cordoba, solo_aprobador_general, tipos_que_aprueba
+from apps.requisitos.permisos import hora_de_cordoba, quiere_avisar, solo_aprobador_general, tipos_que_aprueba
 from apps.socio.forms import EmmacAtletaForm
 from apps.socio.models import Emmac
 
@@ -111,6 +111,9 @@ def revisar(request, pk):
         if not motivo:
             _aviso(request, 'error', 'Para rechazar hace falta escribir el motivo (lo ve el atleta).')
             return _volver(request)
-        srv.rechazar(e, request.user, motivo)
-        _aviso(request, 'ok', f'{e.etiqueta} de {nombre} rechazado. Se le avisó en su cuenta y por email.')
+        avisar = quiere_avisar(request.POST)
+        srv.rechazar(e, request.user, motivo, avisar=avisar)
+        _aviso(request, 'ok', f'{e.etiqueta} de {nombre} rechazado{". Se le avisó en su cuenta y por email" if avisar else " sin avisarle"}.')
+    elif accion == 'avisar' and srv.avisar_rechazo(e, request.user):
+        _aviso(request, 'ok', f'Listo: se le avisa a {nombre} en su cuenta y por email.')
     return _volver(request)

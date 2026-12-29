@@ -65,7 +65,7 @@ def _certificado_de(inscripcion):
                             solo_emmac=evento.pide_certificado == Eventos.CERTIFICADO_EMMAC)
 
 
-def _cambiar(r, estado, usuario=None, detalle='', automatico=False, archivo_anterior=''):
+def _cambiar(r, estado, usuario=None, detalle='', automatico=False, archivo_anterior='', avisar=True):
     """Unico lugar que cambia el estado: guarda y deja el renglon en el historial."""
     ahora = timezone.now()
     r.estado, r.automatico = estado, automatico
@@ -74,6 +74,7 @@ def _cambiar(r, estado, usuario=None, detalle='', automatico=False, archivo_ante
         r.nota = ''
     if estado in (R.APROBADO, R.RECHAZADO):
         r.revisado_por, r.revisado_en = usuario, ahora
+    r.sin_avisar, r.avisado_en = estado == R.RECHAZADO and not avisar, None
     if estado == R.RECHAZADO:
         r.recordatorio_en = None
     r.save()
@@ -233,8 +234,8 @@ def aprobar_todo(inscripcion, usuario):
 
 @transaction.atomic
 def rechazar(r, usuario, motivo, solo_este_evento=False, vencimiento=None, tipo_certificado=None,
-             nombre_certificado=None):
-    """Rechaza con motivo y le avisa al atleta (cuenta y email, con el link para reenviar).
+             nombre_certificado=None, avisar=True):
+    """Rechaza con motivo y, salvo avisar=False, le avisa al atleta (cuenta y email, con el link para reenviar).
     solo_este_evento: el certificado es bueno pero no alcanza (vence antes o no es EMMAC). Se verifica con los
     datos corregidos, sigue en su historial y se le pide otro para este evento."""
     r = _bloquear(r)
@@ -252,23 +253,43 @@ def rechazar(r, usuario, motivo, solo_este_evento=False, vencimiento=None, tipo_
             srv.verificar(r.emmac, usuario, vencimiento=vencimiento, tipo=tipo_certificado,
                           nombre_tipo=nombre_certificado, avisar=False)
         else:
-            srv.rechazar(r.emmac, usuario, motivo)        # certificado_rechazado() rechaza este requisito y avisa
+            srv.rechazar(r.emmac, usuario, motivo, avisar=avisar)        # certificado_rechazado() rechaza este requisito y avisa
         r.refresh_from_db()
         if r.estado == R.RECHAZADO:
             return r
-    _rechazar(r, usuario, motivo)
+    _rechazar(r, usuario, motivo, avisar=avisar)
     return r
 
 
 def _rechazar(r, usuario, motivo, avisar=True):
-    _cambiar(r, R.RECHAZADO, usuario, motivo)
+    _cambiar(r, R.RECHAZADO, usuario, motivo, avisar=avisar)
     recalcular(r.inscripcion)
     if avisar:
-        from apps.avisos import servicio as avisos
-        avisos.crear(r.inscripcion.persona, avisos.TIPO_REQUISITO_RECHAZADO,
-                     f'{r.get_tipo_display()}: hay que corregirlo',
-                     f'{r.inscripcion.eventoRelacionado.nombreEvento}. Motivo: {r.motivo}'[:300], enlace=url_reenvio(r))
-        transaction.on_commit(lambda: enviar_email(r.inscripcion, [r]))
+        _avisar_rechazo(r)
+
+
+def _avisar_rechazo(r):
+    from apps.avisos import servicio as avisos
+    avisos.crear(r.inscripcion.persona, avisos.TIPO_REQUISITO_RECHAZADO,
+                 f'{r.get_tipo_display()}: hay que corregirlo',
+                 f'{r.inscripcion.eventoRelacionado.nombreEvento}. Motivo: {r.motivo}'[:300], enlace=url_reenvio(r))
+    transaction.on_commit(lambda: enviar_email(r.inscripcion, [r]))
+
+
+@transaction.atomic
+def avisar(r, usuario):
+    """Le avisa ahora de un rechazo que se hizo sin avisar (de una inscripcion o de un asociado). True si se le aviso."""
+    from apps.requisitos import asociados
+    r = asociados._bloquear(r) if r.asociado_id else _bloquear(r)
+    if r.estado != R.RECHAZADO or not r.sin_avisar:
+        return False
+    r.sin_avisar, r.avisado_en = False, timezone.now()          # los recordatorios cuentan desde este aviso
+    r.save(update_fields=['sin_avisar', 'avisado_en'])
+    if r.emmac_id and r.emmac.rechazado and r.emmac.sin_avisar:
+        type(r.emmac).objects.filter(pk=r.emmac_id).update(sin_avisar=False)
+    RequisitoCambio.objects.create(requisito=r, usuario=usuario, estado=r.estado, detalle='Se le avisó al atleta')
+    (asociados._avisar_rechazo if r.asociado_id else _avisar_rechazo)(r)
+    return True
 
 
 # ------------------------------------------------------------------------------------- reenvio del atleta

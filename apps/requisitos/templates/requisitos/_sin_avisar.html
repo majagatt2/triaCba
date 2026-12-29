@@ -1,0 +1,3 @@
+{% comment %} Leyenda y boton de un rechazo sin aviso. `url`: a donde se manda; `requisito` y `visto`, si es un requisito. {% endcomment %}
+<form method="post" action="{{ url }}" class="d-flex gap-2 align-items-center flex-wrap mt-1">{% csrf_token %}<input type="hidden" name="accion" value="avisar">{% if requisito %}<input type="hidden" name="requisito" value="{{ requisito }}"><input type="hidden" name="visto" value="{{ visto }}">{% endif %}{% if request.GET.sola %}<input type="hidden" name="sola" value="1">{% endif %}
+  <span class="ap-chip"><i class="bi bi-bell-slash"></i> No se le avisó</span><button class="btn btn-sm btn-outline-primary"><i class="bi bi-envelope"></i> Avisarle</button></form>

@@ -11,7 +11,7 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404, redirect, render
 
-from apps.requisitos.permisos import hora_de_cordoba, solo_aprobador_general, tipos_que_aprueba
+from apps.requisitos.permisos import hora_de_cordoba, quiere_avisar, solo_aprobador_general, tipos_que_aprueba
 from apps.requisitos.servicio import archivo_real
 from apps.socio import condicion as srv
 from apps.socio.emmac import emmac_actual
@@ -155,8 +155,12 @@ def revisar(request, pk):
                 messages.success(request, f'{c.persona.last_name}, {c.persona.first_name} pasó a "{c.tipo_nuevo}". Se le avisó.')
                 return redirect('aprobaciones_condiciones')
             if accion == 'rechazar':
-                srv.rechazar(pk, request.user, ' '.join((request.POST.get('motivo') or '').split()))
-                messages.success(request, 'Rechazado. Se le avisó en su cuenta y por email.')
+                srv.rechazar(pk, request.user, ' '.join((request.POST.get('motivo') or '').split()), avisar=quiere_avisar(request.POST))
+                messages.success(request, 'Rechazado. Se le avisa en su cuenta y por email.' if quiere_avisar(request.POST) else 'Rechazado sin avisarle.')
+                return redirect('aprobaciones_condiciones')
+            if accion == 'avisar':
+                if srv.avisar_rechazo(pk):
+                    messages.success(request, 'Listo: se le avisa en su cuenta y por email.')
                 return redirect('aprobaciones_condiciones')
             if accion == 'bonificar':
                 c = srv.bonificar(pk, monto, motivo)

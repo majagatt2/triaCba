@@ -205,16 +205,34 @@ def aprobar(pk, usuario, bonificacion=0, motivo=''):
 
 
 @transaction.atomic
-def rechazar(pk, usuario, motivo):
+def rechazar(pk, usuario, motivo, avisar=True):
     if not motivo:
         raise NoSePuede('Para rechazar hace falta escribir el motivo (lo ve el asociado).')
     c = _abierto(pk)
     c.estado, c.motivo_rechazo, c.resuelto_por, c.resuelto_en = CambioCondicion.RECHAZADO, motivo[:200], usuario, timezone.now()
-    c.save(update_fields=['estado', 'motivo_rechazo', 'resuelto_por', 'resuelto_en', 'modificado'])
+    c.sin_avisar = not avisar
+    c.save(update_fields=['estado', 'motivo_rechazo', 'resuelto_por', 'resuelto_en', 'sin_avisar', 'modificado'])
+    if avisar:
+        _avisar_rechazo(c)
+    return c
+
+
+@transaction.atomic
+def avisar_rechazo(pk):
+    """Le avisa ahora de un rechazo que se hizo sin avisar. True si se le aviso."""
+    c = CambioCondicion.objects.select_for_update(of=('self',)).select_related('persona', 'tipo_nuevo').get(pk=pk)
+    if c.estado != CambioCondicion.RECHAZADO or not c.sin_avisar:
+        return False
+    c.sin_avisar = False
+    c.save(update_fields=['sin_avisar', 'modificado'])
+    _avisar_rechazo(c)
+    return True
+
+
+def _avisar_rechazo(c):
     _avisar(c, avisos.TIPO_REQUISITO_RECHAZADO, 'Tu cambio de condición necesita una corrección',
             [f'Revisamos tu pedido para pasar a "{c.tipo_nuevo}" y todavía no lo pudimos aprobar.', f'Motivo: {c.motivo_rechazo}',
              'Podés corregirlo y volver a enviarlo desde tu cuenta.'], 'Corregir mi pedido')
-    return c
 
 
 def _avisar(c, tipo, titulo, parrafos, boton, destino='cambiar_condicion'):

@@ -43,6 +43,9 @@ class Requisito(models.Model):
     revisado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                                      related_name='+')
     revisado_en = models.DateTimeField(null=True, blank=True)
+    sin_avisar = models.BooleanField('Rechazado sin avisarle', default=False,
+                                     help_text='Quien lo rechazó eligió no avisarle. Se le puede avisar después.')
+    avisado_en = models.DateTimeField(null=True, blank=True, help_text='Solo si se le avisó después de rechazarlo.')
     recordatorio_en = models.DateTimeField('Último recordatorio', null=True, blank=True)
 
     class Meta:

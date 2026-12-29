@@ -99,7 +99,7 @@ class CircuitoTests(Base):
         self.client.force_login(self.ale)
         r = self.client.get(reverse('aprobaciones'))
         self.assertContains(r, 'Empezar a revisar')
-        self.assertContains(self.client.get(reverse('aprobaciones_ficha', args=[i.pk])), 'Rechazar y avisarle')
+        self.assertContains(self.client.get(reverse('aprobaciones_ficha', args=[i.pk])), 'Avisarle por email')
         self.revisar(self.req(i, 'pago'), 'aprobar')
         i.refresh_from_db()
         self.assertTrue(i.control_pago)
@@ -163,6 +163,20 @@ class CircuitoTests(Base):
         self.assertEqual(i.comprobPago.name, nombre)
         self.client.force_login(self.ale)
         self.assertContains(self.client.get(reverse('aprobaciones') + '?reenviados=1'), 'reenviado')
+
+    def test_rechazar_sin_avisar_y_avisar_despues(self):
+        i = self.inscribir()
+        self.client.force_login(self.ale)
+        self.revisar(self.req(i, 'pago'), 'rechazar', motivo='No se lee', con_tilde='1')
+        self.assertEqual((self.estados(i)['pago'], mail.outbox), ('rechazado', []))
+        ficha = reverse('aprobaciones_ficha', args=[i.pk])
+        for url in (ficha, reverse('aprobaciones_esperando')):
+            self.assertContains(self.client.get(url), 'No se le avisó')
+        self.revisar(self.req(i, 'pago'), 'avisar')
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertNotContains(self.client.get(ficha), 'No se le avisó')
+        self.revisar(self.req(i, 'certificado'), 'rechazar', motivo='Borroso', con_tilde='1', avisar='1')
+        self.assertEqual(len(mail.outbox), 2)
 
     def test_link_falso_o_evento_pasado(self):
         self.assertEqual(self.client.get(reverse('requisito_reenviar', args=['1:abc:def'])).status_code, 404)

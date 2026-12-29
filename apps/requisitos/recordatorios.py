@@ -3,6 +3,7 @@ Recordatorio al atleta que tiene algo rechazado y no lo reenvio (Mariano, 20/12/
 - a los 3 dias del rechazo, una vez;
 - si faltan 3 dias o menos para el evento, todos los dias hasta el dia anterior.
 Alta o renovacion de asociado (29/12/2026): a los 3 dias del rechazo, una vez.
+Si se rechazo sin avisarle no se le recuerda nada; si se le aviso despues, los dias cuentan desde ese aviso.
 Un solo email por inscripcion o alta, con todo lo que falta. Sale con la tarea de cada hora, de 9 a 21 (Cordoba).
 """
 from datetime import timedelta
@@ -25,7 +26,7 @@ def _fecha(momento):
 
 
 def toca(r, hoy):
-    rechazado, ultimo = _fecha(r.revisado_en), _fecha(r.recordatorio_en)
+    rechazado, ultimo = _fecha(r.avisado_en or r.revisado_en), _fecha(r.recordatorio_en)
     if r.asociado_id:
         return bool(rechazado) and ultimo is None and (hoy - rechazado).days >= DIAS
     faltan = (r.inscripcion.eventoRelacionado.fechaEvento - hoy).days
@@ -47,7 +48,8 @@ def enviar_recordatorios(ahora=None):
     cupo = settings.REQUISITOS_LIMITE_DIARIO - enviados_24h
     grupos = {}
     for r in [*servicio.esperando(TODOS), *asociados.esperando(TODOS)]:
-        grupos.setdefault((r.inscripcion_id, r.asociado_id), []).append(r)
+        if not r.sin_avisar:
+            grupos.setdefault((r.inscripcion_id, r.asociado_id), []).append(r)
     enviados = 0
     for reqs in grupos.values():
         if enviados >= cupo:

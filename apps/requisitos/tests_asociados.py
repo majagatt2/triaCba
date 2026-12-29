@@ -91,7 +91,7 @@ class AsociadosTests(TestCase):
         self.assertContains(self.client.get(reverse('aprobaciones')), '<span>Asociados</span> <b>1</b>')
         self.assertContains(self.client.get(reverse('hoy')), 'Altas y renovaciones de asociados para aprobar')
         self.assertContains(self.client.get(reverse('aprobaciones_asociados')), 'Alta · Mayores con acceso')
-        self.assertContains(self.client.get(reverse('aprobaciones_asociado', args=[a.pk])), 'Rechazar y avisarle')
+        self.assertContains(self.client.get(reverse('aprobaciones_asociado', args=[a.pk])), 'Avisarle por email')
         self.assertContains(self.client.get(reverse('persona_ficha', args=[self.ana.pk])), 'Revisar su alta')
         mail.outbox.clear()
         self.revisar(a, 'pago')
@@ -303,6 +303,46 @@ class AsociadosTests(TestCase):
         self.assertContains(self.revisar(a, 'pago', 'rechazar', motivo='No se lee'), 'el email no salió')
         self.assertContains(self.client.get(reverse('aprobaciones_asociado', args=[a.pk])), 'No tiene un email cargado')
 
+    def test_rechazar_sin_avisar_y_avisar_despues(self):
+        a = self.alta()
+        mail.outbox.clear()
+        self.assertContains(self.revisar(a, 'pago', 'rechazar', motivo='No se lee', con_tilde='1'), 'Rechazado sin avisarle')
+        r = a.requisitos.get(tipo='pago')
+        self.assertEqual((r.estado, r.sin_avisar, mail.outbox, Aviso.objects.filter(persona=self.ana).count()), ('rechazado', True, [], 0))
+        url = reverse('aprobaciones_asociado', args=[a.pk])
+        self.assertContains(self.client.get(url), 'No se le avisó')
+        self.assertContains(self.client.get(reverse('aprobaciones_asociados_esperando')), 'No se le avisó')
+        mediodia = timezone.now().replace(hour=15, minute=0)
+        self.assertEqual(recordatorios.enviar_recordatorios(mediodia + timedelta(days=5)), 0)
+        Requisito.objects.filter(pk=r.pk).update(revisado_en=mediodia - timedelta(days=5))
+        self.revisar(a, 'pago', 'avisar')
+        self.assertEqual((len(mail.outbox), Aviso.objects.filter(persona=self.ana).count()), (1, 1))
+        self.assertIn('Motivo: No se lee', mail.outbox[0].body)
+        self.revisar(a, 'pago', 'avisar')                       # una sola vez
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertNotContains(self.client.get(url), 'No se le avisó')
+        self.assertEqual(recordatorios.enviar_recordatorios(mediodia), 0)          # los dias cuentan desde el aviso
+        self.assertEqual(recordatorios.enviar_recordatorios(mediodia + timedelta(days=3)), 1)
+
+    def test_emmac_rechazado_sin_avisar(self):
+        a = self.alta()
+        mail.outbox.clear()
+        self.revisar(a, 'certificado', 'rechazar', motivo='No dice APTO', con_tilde='1')
+        e = self.ana.emmacs.get()
+        self.assertEqual((e.rechazado, e.sin_avisar, mail.outbox), (True, True, []))
+        self.assertContains(self.client.get(reverse('emmac_a_verificar')), 'No se le avisó')
+        with self.captureOnCommitCallbacks(execute=True):        # desde Certificados sale el email del alta, uno solo
+            self.client.post(reverse('emmac_revisar', args=[e.pk]), {'accion': 'avisar'})
+        self.assertEqual([m.subject for m in mail.outbox], [srv.ASUNTO_RECHAZO])
+        e.refresh_from_db()
+        self.assertFalse(e.sin_avisar or a.requisitos.get(tipo='certificado').sin_avisar)
+        suelto = srv_emmac.registrar(self.guada, dias(50))
+        mail.outbox.clear()
+        for datos in ({'accion': 'rechazar', 'motivo': 'x', 'con_tilde': '1'}, {'accion': 'avisar'}, {'accion': 'avisar'}):
+            with self.captureOnCommitCallbacks(execute=True):
+                self.client.post(reverse('emmac_revisar', args=[suelto.pk]), datos)
+            self.assertEqual(len(mail.outbox), 0 if 'motivo' in datos else 1)
+
     def test_dos_personas_a_la_vez(self):
         a = self.alta()
         self.assertContains(self.revisar(a, 'pago', visto='0'), 'cambió mientras lo mirabas')
@@ -355,3 +395,17 @@ class AsociadosTests(TestCase):
         self.assertTrue(a.requisitos.get().cuota)
         self.assertFalse(listo.requisitos.exists())
         self.assertEqual(mail.outbox, [])
+
+    def test_une_el_pago_aunque_haya_elegido_otra_condicion(self):
+        a = Asociado.objects.create(persona=self.ana, tipoAsociado=self.con, obra_social='-', inicio=HOY)
+        srv.asegurar(a)
+        pago = AsociadoPagos.objects.create(personaAsociada=self.ana, opcionElegida=self.costo[self.sin.pk], fechaPago=dias(-28),
+                                            montoAbonado=68750, comprobPago=foto())
+        call_command('crear_requisitos_asociados', stdout=io.StringIO())
+        r = a.requisitos.get(tipo='pago')
+        self.assertIsNone(r.cuota)
+        call_command('crear_requisitos_asociados', '--aplicar', stdout=io.StringIO())
+        r.refresh_from_db()
+        self.assertEqual((r.cuota, r.estado), (pago, 'pendiente'))
+        self.client.force_login(self.ale)
+        self.assertContains(self.client.get(reverse('aprobaciones_asociado', args=[a.pk])), 'no de la condición que tiene el carnet')

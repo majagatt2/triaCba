@@ -353,6 +353,8 @@ class Emmac(models.Model):
     rechazado_en = models.DateTimeField(null=True, blank=True)
     rechazado_por = models.ForeignKey(Persona, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     motivo_rechazo = models.CharField('Motivo del rechazo', max_length=200, blank=True, default='')
+    sin_avisar = models.BooleanField('Rechazado sin avisarle', default=False,
+                                     help_text='Quien lo rechazó eligió no avisarle. Se le puede avisar después.')
     registrado = models.DateTimeField('Registrado', default=timezone.now,
                                       help_text='Ordena los EMMAC de la persona: el más reciente es el vigente.')
     creado_por = models.ForeignKey(Persona, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
@@ -516,6 +518,8 @@ class CambioCondicion(models.Model):
     pago = models.OneToOneField(AsociadoPagos, null=True, blank=True, on_delete=models.SET_NULL, related_name='cambio_condicion')
     estado = models.CharField(max_length=10, choices=ESTADOS, default=PENDIENTE, db_index=True)
     motivo_rechazo = models.CharField(max_length=200, blank=True, default='')
+    sin_avisar = models.BooleanField('Rechazado sin avisarle', default=False,
+                                     help_text='Quien lo rechazó eligió no avisarle. Se le puede avisar después.')
     resuelto_por = models.ForeignKey(Persona, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     resuelto_en = models.DateTimeField(null=True, blank=True)
     creado = models.DateTimeField(auto_now_add=True)

@@ -13,6 +13,6 @@
   <a class="ap-fila" data-ventana="Aprobaciones" href="{% url 'aprobaciones_asociado' r.asociado_id %}">
     <div><b>{{ r.asociado.persona.last_name|title }}, {{ r.asociado.persona.first_name|title }}</b><div class="ap-sub">{{ r.asociado.tipoAsociado }} · Tel. {{ r.asociado.persona.telefono }}</div></div>
     <div>{{ r.get_tipo_display }}<div class="ap-sub">{{ r.motivo }}</div></div>
-    <div class="ap-sub">Rechazado el {{ r.revisado_en|date:"d/m/Y" }}{% if r.email %}<br>{% if r.email.ok %}<i class="bi bi-envelope-check"></i> {% if r.recordatorio_en %}Recordatorio{% else %}Email{% endif %} enviado el {{ r.email.creado|date:"d/m/Y" }}{% else %}<span class="ap-chip rechazado">El email no salió</span>{% endif %}{% endif %}</div></a>{% endfor %}</div>
+    <div class="ap-sub">Rechazado el {{ r.revisado_en|date:"d/m/Y" }}{% if r.sin_avisar %}<br><span class="ap-chip"><i class="bi bi-bell-slash"></i> No se le avisó</span>{% elif r.email %}<br>{% if r.email.ok %}<i class="bi bi-envelope-check"></i> {% if r.recordatorio_en %}Recordatorio{% else %}Email{% endif %} enviado el {{ r.email.creado|date:"d/m/Y" }}{% else %}<span class="ap-chip rechazado">El email no salió</span>{% endif %}{% endif %}</div></a>{% endfor %}</div>
 {% else %}<div class="ap-vacio"><i class="bi bi-check-circle-fill"></i> No hay asociados con algo rechazado sin corregir.</div>{% endif %}
 {% endblock %}
