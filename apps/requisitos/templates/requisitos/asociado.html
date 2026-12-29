@@ -50,8 +50,10 @@
       {% elif r.tipo == 'pago' %}
         {% if r.cuota %}
         <div class="ap-dato"><span>Forma de pago</span><b>{{ r.cuota.formaPago|default:"—" }}</b></div>
-        <div class="ap-dato"><span>Cuota de esa opción, hoy</span><b>{{ b.pago.precio|plata }}</b></div>
+        <div class="ap-dato"><span>Eligió</span><b>{{ r.cuota.opcionElegida|default:"—" }}</b></div>
+        <div class="ap-dato"><span>Cuota de {{ a.tipoAsociado }}</span><b>{{ b.pago.precio|plata }}</b></div>
         <div class="ap-dato"><span>Informó que pagó</span><b>{{ b.pago.pagado|plata }}</b></div>
+        <div class="ap-dato"><span>Leído del comprobante</span><b>{% if r.cuota.monto_leido is not None %}{{ r.cuota.monto_leido|plata }}{% else %}no se pudo leer{% endif %}</b></div>
         <div class="ap-dato"><span>Fecha de pago</span><b>{{ r.cuota.fechaPago|date:"d/m/Y" }}</b></div>
         {% if r.cuota.comentario %}<div class="ap-dato"><span>Comentario</span><b>{{ r.cuota.comentario }}</b></div>{% endif %}
         {% with c=b.pago.cuenta %}{% if c %}{% for x in c.unidas %}<div class="ap-alerta" style="background:#E6F4EA;color:#1E5B22"><i class="bi bi-check-circle-fill"></i> <b>El pago está en la cuenta:</b> {{ x.movimiento.cuenta }}, {{ x.movimiento.fecha|date:"d/m/Y" }}, $ {{ x.importe|floatformat:"-2g" }}</div>

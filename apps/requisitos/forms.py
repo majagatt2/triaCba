@@ -17,10 +17,33 @@ def _texto(etiqueta, largo, **attrs):
 
 class PagoForm(forms.Form):
     archivo = _archivo('Comprobante de pago (foto o PDF de hasta 2 MB)')
-    monto = forms.IntegerField(label='Monto total que abonaste', min_value=0, max_value=99_999_999, required=False,
+    monto = forms.IntegerField(label='Monto total que abonaste', min_value=1, max_value=99_999_999,
+                               error_messages={'required': 'Escribí el importe que pagaste.',
+                                               'min_value': 'Escribí el importe que pagaste.'},
                                widget=forms.NumberInput(attrs={'class': 'form-control'}))
     fecha = forms.DateField(label='Fecha de pago', required=False,
                             widget=forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date', 'class': 'form-control'}))
+
+    def __init__(self, *args, persona=None, menos=None, **kwargs):
+        """Con `persona` no acepta un comprobante que ya cargo en otro pago (`menos`: el pago que se corrige)."""
+        super().__init__(*args, **kwargs)
+        self.persona, self.menos = persona, menos
+
+    def clean_archivo(self):
+        archivo = self.cleaned_data['archivo']
+        if self.persona and archivo:
+            from apps.socio.condicion import comprobante_repetido
+            repetido = comprobante_repetido(self.persona, archivo, self.menos)
+            if repetido:
+                raise forms.ValidationError(f'Ese comprobante ya lo cargaste antes ({repetido}). Subí el del pago nuevo.')
+            from apps.socio.lector_comprobante import leer
+            self.monto_leido = leer(archivo)['monto']
+        return archivo
+
+    def clean(self):
+        datos = super().clean()
+        datos['monto_leido'] = getattr(self, 'monto_leido', None)
+        return datos
 
 
 class MenorForm(forms.Form):
@@ -51,7 +74,8 @@ def _form_de_asociado(r, datos, archivos):
         return EmmacAtletaForm(datos, archivos, fecha_evento=fecha_necesaria(r.asociado), solo_emmac=True, para_asociarse=True)
     if r.tipo == Requisito.PAGO:
         c = r.cuota
-        return PagoForm(datos, archivos, initial={'monto': c.montoAbonado, 'fecha': c.fechaPago} if c else None)
+        return PagoForm(datos, archivos, initial={'monto': c.montoAbonado, 'fecha': c.fechaPago} if c else None,
+                        persona=r.asociado.persona, menos=c.pk if c else None)
     return MenorForm(datos, archivos) if r.tipo == Requisito.MENOR else EntrenadorForm(datos, archivos)
 
 

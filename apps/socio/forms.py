@@ -75,16 +75,19 @@ class PagosSocioForm(forms.ModelForm):
     comprobPago = forms.FileField(widget=forms.FileInput(
         attrs={'accept': 'application/pdf,image/jpg,image/jpeg,image/png', 'class': 'form-control'}), label="Adjunte el comprobante de Pago* - Sólo jpg, jpeg, png y pdf hasta 2Mb*", required=True)
 
-    def __init__(self, *args, persona=None, **kwargs):
-        """Con `persona` (pantalla Informar pago) tambien controla el importe y que el comprobante no este ya cargado."""
+    def __init__(self, *args, persona=None, exigir_monto=True, **kwargs):
+        """Con `persona` controla que el comprobante no este ya cargado y, salvo exigir_monto=False (asociarse: depende
+        del precio de la opcion, ver controlar_pedido), que escriba el importe."""
         super().__init__(*args, **kwargs)
-        self.persona = persona
+        self.persona, self.exigir_monto = persona, exigir_monto
+        if persona:
+            self.fields['montoAbonado'].required = False      # lo controlan clean_montoAbonado o controlar_pedido, con mensaje claro
 
     def clean_montoAbonado(self):
         monto = self.cleaned_data.get('montoAbonado')
         if monto is not None and monto < 0:
             raise forms.ValidationError('El importe no puede ser negativo. Si te equivocaste en un pago anterior, escribinos y lo corregimos.')
-        if self.persona and not monto:
+        if self.persona and self.exigir_monto and not monto:
             raise forms.ValidationError('Escribí el importe que pagaste.')
         return monto
 

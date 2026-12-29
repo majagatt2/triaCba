@@ -287,6 +287,7 @@ def _reenviar_pago(r, a, datos):
     c = r.cuota or AsociadoPagos(personaAsociada=a.persona, tipoAsociadoPago=str(a.tipoAsociado)[:40], fechaPago=hoy_cordoba())
     viejo = archivo_real(c.comprobPago) if c.pk else None
     c.comprobPago = datos['archivo']
+    c.monto_leido = datos.get('monto_leido')          # lo lee PagoForm, antes de esta transaccion
     if datos.get('monto') is not None:
         c.montoAbonado = datos['monto']
     if datos.get('fecha') and datos['fecha'] != c.fechaPago:

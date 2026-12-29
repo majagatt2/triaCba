@@ -39,4 +39,5 @@
 {% endif %}
 </div></main>
 {% if r.tipo == 'certificado' %}<script src="{% static 'socio/js/emmac_vence.js' %}?v={% version_estaticos %}"></script>{% endif %}
+{% if abierto and r.tipo == 'pago' and r.asociado_id %}{% include "socio/_leer_comprobante.html" with url="?leer=1" archivo="id_archivo" monto="id_monto" fecha="id_fecha" %}{% endif %}
 </body></html>

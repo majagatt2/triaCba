@@ -1,0 +1,27 @@
+{# Al elegir el comprobante lo lee el servidor y completa importe y fecha si estan vacios. Parametros: url, archivo, monto, fecha (ids). #}
+<script>
+(function () {
+  var archivo = document.getElementById('{{ archivo }}'), monto = document.getElementById('{{ monto }}'), fecha = document.getElementById('{{ fecha }}');
+  if (!archivo || !monto) { return; }
+  var nota = document.createElement('div');
+  nota.className = 'small mt-1'; nota.style.color = '#1E5B22';
+  archivo.parentNode.appendChild(nota);
+  function cookie(n) { var m = document.cookie.match('(^|;)\\s*' + n + '=([^;]*)'); return m ? decodeURIComponent(m[2]) : ''; }
+  archivo.addEventListener('change', function () {
+    nota.textContent = '';
+    if (!archivo.files.length || archivo.files[0].size > 2 * 1024 * 1024) { return; }
+    var datos = new FormData();
+    datos.append('archivo', archivo.files[0]);
+    nota.textContent = 'Leyendo el comprobante…';
+    fetch('{{ url }}', {method: 'POST', body: datos, credentials: 'same-origin', headers: {'X-CSRFToken': cookie('csrftoken') || ((document.querySelector('[name=csrfmiddlewaretoken]') || {}).value || '')}})
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (d) {
+        if (!d.monto) { nota.textContent = 'No pudimos leer el importe: escribilo vos.'; return; }
+        if (!monto.value) { monto.value = d.monto; }
+        if (fecha && d.fecha && !fecha.value) { fecha.value = d.fecha; }
+        nota.textContent = 'En el comprobante leímos $ ' + Number(d.monto).toLocaleString('es-AR') + (d.fecha ? ' del ' + d.fecha.split('-').reverse().join('/') : '') + '. Revisá que esté bien.';
+      })
+      .catch(function () { nota.textContent = ''; });
+  });
+})();
+</script>

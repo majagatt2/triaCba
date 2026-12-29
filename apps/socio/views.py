@@ -1,4 +1,6 @@
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 from django.db import transaction
 from django.shortcuts import render, redirect
 from django.urls import reverse_lazy
@@ -84,6 +86,25 @@ def requisitos_del_tramite(a):
     return list(a.requisitos.exclude(estado=Requisito.NO_CORRESPONDE).order_by('pk'))
 
 
+def costos_del_mes():
+    """Las opciones que se ofrecen al asociarse o renovar: las de contado del mes en curso, con precio.
+    Las de $0 son de Escuela, hoy inactiva (Mariano, 29/12/2026): cuando se active se le aplican los mismos criterios."""
+    from apps.socio.condicion import MESES
+    forma = f'Contado {MESES[hoy_cordoba().month - 1]}'
+    return list(AsociadoCosto.objects.filter(formaPago__formaPago=forma, tipoSocio__isnull=False, precio__gt=0)
+                .select_related('tipoSocio', 'formaPago').order_by('tipoSocio__tipoAsociado'))
+
+
+def completar_pago(pago):
+    """Tipo, forma y monto a abonar salen de la opcion elegida (no del navegador); el importe se lee del comprobante."""
+    from apps.socio.lector_comprobante import leer
+    o = pago.opcionElegida
+    if o:
+        pago.tipoAsociadoPago, pago.formaPago, pago.montoDebeAbonar = str(o.tipoSocio)[:40], str(o.formaPago)[:40], o.precio
+    if pago.comprobPago:
+        pago.monto_leido = leer(pago.comprobPago)['monto']
+
+
 def controlar_pedido(form, form2, persona):
     """Lo que se le exige a la condicion elegida, antes de guardar el pedido (ver apps/requisitos/asociados.py)."""
     from apps.socio.condicion import SIN_ENTRENADOR
@@ -91,6 +112,12 @@ def controlar_pedido(form, form2, persona):
     if not form2.cleaned_data.get('opcionElegida'):
         form2.add_error('opcionElegida', 'Elegí el tipo de asociado y la forma de pago.')
         return
+    opcion = form2.cleaned_data['opcionElegida']
+    if opcion not in costos_del_mes():
+        form2.add_error('opcionElegida', 'Esa opción ya no está vigente. Volvé a elegir el tipo de asociado.')
+        return
+    if not form2.cleaned_data.get('montoAbonado'):
+        form2.add_error('montoAbonado', 'Escribí el importe que pagaste.')
     d = form.cleaned_data
     if form2.cleaned_data['opcionElegida'].tipoSocio.acceso_kempes:
         if d['entrenador'].pk == SIN_ENTRENADOR:
@@ -133,53 +160,7 @@ class AsociadoCreate(LoginRequiredMixin, SuccessMessageMixin, CreateView):
         context['entrenadores'] = EntrenadoresKempe.objects.all().order_by('nombre')
         context['tipos'] = AsociadoTipo.objects.all()
 
-        formas_pago = ['Cuota Enero','Contado Enero','Cuota Febrero','Contado Febrero','Cuota Marzo','Contado Marzo','Cuota Abril','Contado Abril','Cuota Mayo','Contado Mayo','Cuota Junio','Contado Junio','Cuota Julio','Contado Julio','Cuota Agosto','Contado Agosto','Cuota Septiembre','Contado Septiembre','Cuota Octubre','Contado Octubre','Cuota Noviembre','Contado Noviembre','Cuota Diciembre','Contado Diciembre']
-        costos = []
-        fecha = date.today()
-        mes_actual = fecha.month
-        for c in AsociadoCosto.objects.all():
-            if mes_actual == 1:
-                if c.formaPago.formaPago == formas_pago[1]:
-                    costos.append(c)
-            elif mes_actual == 2:
-                if c.formaPago.formaPago == formas_pago[3]:
-                    costos.append(c)
-            elif mes_actual == 3:
-                if c.formaPago.formaPago == formas_pago[5]:
-                    costos.append(c)
-            elif mes_actual == 4:
-                if c.formaPago.formaPago == formas_pago[7]:
-                    costos.append(c)
-            elif mes_actual == 5:
-                if c.formaPago.formaPago == formas_pago[9]:
-                    costos.append(c)
-            elif mes_actual == 6:
-                if c.formaPago.formaPago == formas_pago[11]:
-                    costos.append(c)
-            elif mes_actual == 7:
-                if c.formaPago.formaPago == formas_pago[13]:
-                    costos.append(c)
-            elif mes_actual == 8:
-                if  c.formaPago.formaPago == formas_pago[15]:
-                    costos.append(c)
-            elif mes_actual == 9:
-                if c.formaPago.formaPago == formas_pago[17]:
-                    costos.append(c)
-            elif mes_actual == 10:
-                if c.formaPago.formaPago == formas_pago[19]:
-                    costos.append(c)
-            elif mes_actual == 11:
-                if  c.formaPago.formaPago == formas_pago[21]:
-                    costos.append(c)
-            elif mes_actual == 12:
-                if  c.formaPago.formaPago == formas_pago[23]:
-                    costos.append(c)
-
-
-
-
-
-        context['costos'] = costos
+        context['costos'] = costos_del_mes()
         return context
 
     def dispatch(self, request, *args, **kwargs):
@@ -197,7 +178,7 @@ class AsociadoCreate(LoginRequiredMixin, SuccessMessageMixin, CreateView):
     def post(self, request, *args, **kwargs ):
         self.object = None                            # con self.get_object, un error en el formulario terminaba en error 500
         form = SocioForm(request.POST, request.FILES)
-        form2 = PagosSocioForm(request.POST, request.FILES)
+        form2 = PagosSocioForm(request.POST, request.FILES, persona=request.user, exigir_monto=False)
 
         if form.is_valid() and form2.is_valid():
             controlar_pedido(form, form2, request.user)
@@ -211,6 +192,7 @@ class AsociadoCreate(LoginRequiredMixin, SuccessMessageMixin, CreateView):
 
             pago = form2.save(commit=False)
             pago.personaAsociada = persona
+            completar_pago(pago)                      # lee el comprobante: fuera de la transaccion, puede tardar unos segundos
             nuevo.tipoAsociado = pago.opcionElegida.tipoSocio
             anterior = Asociado.objects.filter(persona=persona).order_by('id').last()
             if anterior and not request.FILES.get('emmac_file') and anterior.emmac_file:
@@ -286,6 +268,8 @@ class AsociadoPagoCreate(LoginRequiredMixin, SuccessMessageMixin, CreateView):
     def form_valid(self, form):
         form.instance.personaAsociada = self.request.user
         persona = form.instance.personaAsociada
+        from apps.socio.lector_comprobante import leer
+        form.instance.monto_leido = leer(form.instance.comprobPago)['monto']
 
         enviar_html(f"ALERTA PAGO CUOTA ASOCIADO:  {persona}", 'email/alerta_admin_PagoAsociado.html', {
             'persona': persona,
@@ -332,6 +316,22 @@ class AsociadoPagosList(ListView):
     def form_valid(self, form):
         form.instance.personaAsociada = self.request.user
         return super().form_valid(form)
+
+
+def respuesta_lectura(archivo):
+    """JSON con lo que se leyo del comprobante, para completar el formulario. Vacio si no hay archivo o pesa mas de 2 MB."""
+    from django.http import JsonResponse
+    from apps.socio.lector_comprobante import leer
+    if not archivo or archivo.size > 2 * 1024 * 1024:
+        return JsonResponse({})
+    d = leer(archivo)
+    return JsonResponse({'monto': d['monto'], 'fecha': d['fecha'].isoformat() if d['fecha'] else None})
+
+
+@login_required
+@require_POST
+def leer_comprobante(request):
+    return respuesta_lectura(request.FILES.get('archivo'))
 
 
 def mensaje(request):

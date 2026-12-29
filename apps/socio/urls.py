@@ -16,6 +16,7 @@ urlpatterns = [
     path('asociarse/', login_required(AsociadoCreate.as_view()), name='asociarse'),
     path('editar_socio/<pk>/', login_required(AsociadoEditar.as_view()), name='editar_socio'),
     path('pagos/', login_required(AsociadoPagoCreate.as_view()), name='pagos'),
+    path('leer-comprobante/', views.leer_comprobante, name='leer_comprobante'),
     path('mensaje/', login_required(views.mensaje), name='mensaje'),
     
     # la lista vieja ahora es el historico (cuota asociativa + escuela, solo los pagos propios)

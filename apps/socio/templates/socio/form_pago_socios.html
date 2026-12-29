@@ -167,6 +167,7 @@
 
         });
     </script>
+    {% url 'leer_comprobante' as url_leer %}{% include "socio/_leer_comprobante.html" with url=url_leer archivo="id_comprobPago" monto="id_montoAbonado" fecha="id_fechaPago" %}
 
 
 

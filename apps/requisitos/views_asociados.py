@@ -16,8 +16,8 @@ from apps.requisitos.pestanias import armar as _pestanias
 from apps.requisitos.permisos import hora_de_cordoba, quiere_avisar, solo_aprobadores, tipos_que_aprueba
 from apps.requisitos.servicio import ErrorRequisito, archivo_real, avisar
 from apps.requisitos.views import MOTIVOS, _vista_archivo, datos_del_certificado
-from apps.socio.condicion import entrenadores, pesos
-from apps.socio.models import Asociado, Emmac
+from apps.socio.condicion import entrenadores, pesos, precios
+from apps.socio.models import Asociado, AsociadoCosto, Emmac
 
 MOTIVOS_ASOCIADO = {**MOTIVOS,
                     Requisito.CERTIFICADO: ['La foto no se lee', 'Está vencido', 'No es un EMMAC', 'No dice APTO', 'Está a nombre de otra persona'],
@@ -69,19 +69,47 @@ def aprobados(request):
         'aprobados': lista, **_pestanias('asociados_aprobados', tipos_que_aprueba(request.user))})
 
 
+def _precio_condicion(a, o):
+    """La cuota de la condicion del carnet, con la forma de pago que eligio (si eligio otra condicion, la de su carnet)."""
+    if o.tipoSocio_id == a.tipoAsociado_id:
+        return o.precio
+    misma = AsociadoCosto.objects.filter(tipoSocio=a.tipoAsociado_id, formaPago=o.formaPago_id).first()
+    return misma.precio if misma else precios().get(a.tipoAsociado_id, 0)
+
+
+def _comprobante_repetido(c):
+    from apps.socio.condicion import comprobante_repetido
+    archivo = archivo_real(c.comprobPago)
+    if not archivo:
+        return ''
+    try:
+        return comprobante_repetido(c.personaAsociada, archivo, menos=c.pk)
+    except (OSError, ValueError):                 # el archivo ya no esta en el servidor
+        return ''
+    finally:
+        archivo.close()
+
+
 def _datos_pago(r, user):
     from apps.tesoreria.conciliacion import estado_del_pago
     from apps.tesoreria.views import puede_cargar
     c = r.cuota
     if not c:
         return {'alertas': ['No hay un pago informado con este pedido.']}
-    # el monto "a abonar" lo manda el navegador: el que vale es el precio cargado
-    precio = c.opcionElegida.precio if c.opcionElegida else c.montoDebeAbonar or 0
+    a, o = r.asociado, c.opcionElegida
+    precio = _precio_condicion(a, o) if o else c.montoDebeAbonar or 0
     pagado, alertas = c.montoAbonado or 0, []
+    if o and o.tipoSocio_id != a.tipoAsociado_id:
+        alertas.append(f'Eligió la opción "{o}", que no es la condición que tiene el carnet ({a.tipoAsociado}).')
+    elif o and not o.precio:
+        alertas.append(f'La opción elegida ("{o}") no tiene precio cargado.')
     if pagado < precio:
-        alertas.append(f'Informó {pesos(precio - pagado)} menos que la cuota de hoy.')
-    if c.opcionElegida and c.opcionElegida.tipoSocio_id != r.asociado.tipoAsociado_id:
-        alertas.append(f'El pago es de "{c.opcionElegida.tipoSocio}", no de la condición que tiene el carnet.')
+        alertas.append(f'Informó {pesos(precio - pagado)} menos que la cuota de {a.tipoAsociado}.')
+    if c.monto_leido is not None and c.monto_leido != pagado:
+        alertas.append(f'En el comprobante se lee {pesos(c.monto_leido)} y declaró {pesos(pagado)}.')
+    repetido = _comprobante_repetido(c)
+    if repetido:
+        alertas.append(f'El comprobante es el mismo archivo que el del pago de {repetido}.')
     return {'precio': precio, 'pagado': pagado, 'alertas': alertas, 'cuenta': estado_del_pago(c), 'clave': f's{c.pk}',
             'puede_unir': puede_cargar(user)}
 

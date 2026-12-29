@@ -276,6 +276,9 @@ def reenviar(request, token):
         return render(request, 'requisitos/reenviar.html', {'invalido': True}, status=404)
     contexto = {'r': r, 'evento': r.inscripcion.eventoRelacionado if r.inscripcion_id else None, 'persona': r.persona,
                 'abierto': srv.se_puede_reenviar(r)}
+    if contexto['abierto'] and request.method == 'POST' and request.GET.get('leer') and r.tipo == Requisito.PAGO and r.asociado_id:
+        from apps.socio.views import respuesta_lectura
+        return respuesta_lectura(request.FILES.get('archivo'))      # completa importe y fecha al elegir el comprobante
     if contexto['abierto']:
         form = form_de_reenvio(r, request.POST or None, request.FILES or None)
         if request.method == 'POST' and form.is_valid():

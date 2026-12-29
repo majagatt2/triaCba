@@ -19,6 +19,7 @@ from apps.requisitos.servicio import certificados_sueltos, url_reenvio
 from apps.socio import emmac as srv_emmac
 from apps.socio.models import (Asociado, AsociadoCosto, AsociadoFormasPago, AsociadoPagos, AsociadoTipo, EntrenadoresKempe,
                                EntrenamientoTurno)
+from apps.socio.condicion import MESES
 from apps.socio.situacion import hoy_cordoba, situacion_de
 from apps.socio.tests_renovacion import MEDIA_PRUEBA, PNG, persona
 
@@ -43,7 +44,7 @@ class AsociadosTests(TestCase):
         EntrenadoresKempe.objects.create(id=12, nombre='Sin entrenador', turno=turno, habilitado=True)
         self.luis = EntrenadoresKempe.objects.create(id=20, nombre='Luis', turno=turno, habilitado=True)
         self.eva = EntrenadoresKempe.objects.create(id=22, nombre='Eva', turno=turno, habilitado=True)
-        forma = AsociadoFormasPago.objects.create(formaPago='Contado')
+        forma = AsociadoFormasPago.objects.create(formaPago=f'Contado {MESES[hoy_cordoba().month - 1]}')
         self.costo = {t.pk: AsociadoCosto.objects.create(tipoSocio=t, formaPago=forma, precio=p) for t, p in ((self.con, 185625), (self.sin, 68750))}
         self.ana, self.ale, self.guada = persona(1), persona(2, is_staff=True), persona(3, is_staff=True)
         self.ale.groups.add(Group.objects.get_or_create(name='Aprobador')[0])
@@ -408,4 +409,82 @@ class AsociadosTests(TestCase):
         r.refresh_from_db()
         self.assertEqual((r.cuota, r.estado), (pago, 'pendiente'))
         self.client.force_login(self.ale)
-        self.assertContains(self.client.get(reverse('aprobaciones_asociado', args=[a.pk])), 'no de la condición que tiene el carnet')
+        ficha = self.client.get(reverse('aprobaciones_asociado', args=[a.pk]))
+        self.assertContains(ficha, 'que no es la condición que tiene el carnet')
+        self.assertContains(ficha, 'Informó $116.875 menos que la cuota de Mayores con acceso')
+
+    # ------------------------------------------------------------------------------------------ comprobante de pago (29/12/2026)
+
+    def errores(self, resp):
+        return {**resp.context['form'].errors, **resp.context['form2'].errors}
+
+    def test_no_acepta_un_comprobante_ya_cargado(self):
+        AsociadoPagos.objects.create(personaAsociada=self.ana, fechaPago=dias(-400), montoAbonado=150000, comprobPago=foto(b'1'))
+        r = self.pedir(comprobPago=foto(b'1'))
+        self.assertIn('Ese comprobante ya lo cargaste', str(self.errores(r)['comprobPago']))
+        self.assertFalse(Asociado.objects.exists())
+
+    def test_pide_el_importe_y_una_opcion_del_mes(self):
+        self.assertIn('importe', str(self.errores(self.pedir(montoAbonado=None))['montoAbonado']))
+        vieja = AsociadoCosto.objects.create(tipoSocio=self.con, formaPago=AsociadoFormasPago.objects.create(formaPago='Contado Viejo'),
+                                             precio=1000)
+        self.assertIn('ya no está vigente', str(self.errores(self.pedir(opcionElegida=vieja.pk, montoAbonado=1000))['opcionElegida']))
+        self.assertNotContains(self.client.get(reverse('asociarse')), 'Contado Viejo')
+
+    def test_el_servidor_completa_la_opcion_y_lee_el_comprobante(self):
+        with mock.patch('apps.socio.lector_comprobante.leer', return_value={'monto': 185000, 'fecha': None}):
+            a = self.alta(montoDebeAbonar=1, tipoAsociadoPago='otra cosa')
+        c = AsociadoPagos.objects.get()
+        self.assertEqual((c.montoDebeAbonar, c.tipoAsociadoPago, c.monto_leido), (185625, 'Mayores con acceso', 185000))
+        self.client.force_login(self.ale)
+        ficha = self.client.get(reverse('aprobaciones_asociado', args=[a.pk]))
+        self.assertContains(ficha, 'En el comprobante se lee $185.000 y declaró $185.625.')
+        self.assertNotContains(ficha, 'El comprobante es el mismo archivo')
+
+    def test_no_ofrece_opciones_sin_precio(self):
+        escuela = AsociadoTipo.objects.create(tipoAsociado='Escuela')
+        gratis = AsociadoCosto.objects.create(tipoSocio=escuela, formaPago=self.costo[self.sin.pk].formaPago, precio=0)
+        self.assertIn('ya no está vigente', str(self.errores(self.pedir(opcionElegida=gratis.pk))['opcionElegida']))
+        self.assertNotContains(self.client.get(reverse('asociarse')), 'Escuela')
+
+    def test_la_ficha_avisa_si_la_opcion_no_tiene_precio(self):
+        AsociadoCosto.objects.filter(pk=self.costo[self.con.pk].pk).update(precio=0)
+        a = Asociado.objects.create(persona=self.ana, tipoAsociado=self.con, obra_social='-', inicio=HOY)
+        srv.asegurar(a, cuota=AsociadoPagos.objects.create(personaAsociada=self.ana, opcionElegida=self.costo[self.con.pk],
+                                                          fechaPago=HOY, montoAbonado=1000, comprobPago=foto(b'5')))
+        self.client.force_login(self.ale)
+        self.assertContains(self.client.get(reverse('aprobaciones_asociado', args=[a.pk])), 'no tiene precio cargado')
+
+    def test_la_ficha_avisa_si_el_comprobante_es_uno_anterior(self):
+        AsociadoPagos.objects.create(personaAsociada=self.ana, fechaPago=dias(-400), montoAbonado=150000, comprobPago=foto(b'9'))
+        a = Asociado.objects.create(persona=self.ana, tipoAsociado=self.con, obra_social='-', inicio=HOY)
+        srv.asegurar(a, cuota=AsociadoPagos.objects.create(personaAsociada=self.ana, opcionElegida=self.costo[self.con.pk],
+                                                          fechaPago=HOY, montoAbonado=185625, comprobPago=foto(b'9')))
+        self.client.force_login(self.ale)
+        self.assertContains(self.client.get(reverse('aprobaciones_asociado', args=[a.pk])),
+                            f'El comprobante es el mismo archivo que el del pago de $150.000 del {dias(-400):%d/%m/%Y}.')
+
+    def test_el_reenvio_del_pago_pide_importe_y_otro_comprobante(self):
+        AsociadoPagos.objects.create(personaAsociada=self.ana, fechaPago=dias(-400), montoAbonado=150000, comprobPago=foto(b'7'))
+        a = self.alta()
+        self.revisar(a, 'pago', 'rechazar', motivo='No se lee')
+        url = self.link(a, 'pago')
+        r = self.client.post(url, {'archivo': foto(b'7'), 'fecha': HOY.isoformat()})
+        self.assertIn('ya lo cargaste antes', str(r.context['form'].errors['archivo']))
+        self.assertIn('importe', str(r.context['form'].errors['monto']))
+        with mock.patch('apps.socio.lector_comprobante.leer', return_value={'monto': 185625, 'fecha': None}):
+            self.assertRedirects(self.client.post(url, {'archivo': foto(b'1'), 'monto': 185625}), url)  # el mismo que se corrige, si
+        self.assertEqual(AsociadoPagos.objects.get(pk=a.requisitos.get(tipo='pago').cuota_id).monto_leido, 185625)
+
+    def test_al_elegir_el_comprobante_completa_importe_y_fecha(self):
+        leido = {'monto': 103125, 'fecha': dias(-2)}
+        with mock.patch('apps.socio.lector_comprobante.leer', return_value=leido):
+            self.client.force_login(self.ana)
+            r = self.client.post(reverse('leer_comprobante'), {'archivo': foto()})
+            self.assertEqual(r.json(), {'monto': 103125, 'fecha': dias(-2).isoformat()})
+            a = self.alta()
+            self.revisar(a, 'pago', 'rechazar', motivo='No se lee')
+            url = self.link(a, 'pago')
+            self.assertEqual(self.client.post(url + '?leer=1', {'archivo': foto()}).json()['monto'], 103125)
+            self.assertContains(self.client.get(url), "En el comprobante leímos")
+        self.assertEqual(self.client.post(reverse('leer_comprobante'), {'archivo': foto()}).status_code, 302)   # sin sesion

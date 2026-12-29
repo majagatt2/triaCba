@@ -15,6 +15,7 @@ from django.urls import reverse
 from apps.escuela.models import EscuelaPagos
 from apps.socio.models import (Asociado, AsociadoCosto, AsociadoFormasPago, AsociadoPagos, AsociadoTipo,
                                EntrenadoresKempe, EntrenamientoTurno)
+from apps.socio.condicion import MESES
 from apps.socio.recordatorios import candidatos, enviar_recordatorios
 from apps.socio.situacion import hoy_cordoba, inicio_nuevo_periodo, situacion_de
 from apps.usuarios.models import Persona
@@ -42,7 +43,7 @@ class RenovacionTests(TestCase):
         cls.escuela = AsociadoTipo.objects.create(tipoAsociado='Escuela', duracion=365)
         turno = EntrenamientoTurno.objects.create(nombre='M', cupo_turno=1, desde='07:00', hasta='08:00')
         cls.sin_entrenador = EntrenadoresKempe.objects.create(id=12, nombre='Sin entrenador', turno=turno, habilitado=True)
-        forma = AsociadoFormasPago.objects.create(formaPago='Contado')
+        forma = AsociadoFormasPago.objects.create(formaPago=f'Contado {MESES[hoy_cordoba().month - 1]}')
         cls.costo = AsociadoCosto.objects.create(tipoSocio=cls.tipo, formaPago=forma, precio=50000)
 
     @classmethod

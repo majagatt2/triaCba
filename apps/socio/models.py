@@ -254,6 +254,8 @@ class AsociadoPagos(models.Model):
     comprobPago = models.FileField(
         upload_to='media/pagos', null=True, default="comprobante de Pago", verbose_name="comprobante", validators=[validate_field_size])
     confirm_pago = models.BooleanField(default=False)
+    monto_leido = models.IntegerField('Monto leído del comprobante', null=True, blank=True,
+                                      help_text='Lo lee el sistema al subirlo (apps/socio/lector_comprobante.py). Vacío = no se pudo leer.')
 
 
     class Meta:
