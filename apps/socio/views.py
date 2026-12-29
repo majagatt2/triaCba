@@ -1,3 +1,5 @@
+from django.contrib import messages
+from django.db import transaction
 from django.shortcuts import render, redirect
 from django.urls import reverse_lazy
 from django.contrib.messages.views import SuccessMessageMixin  # for create and update
@@ -50,6 +52,7 @@ class AsociadoCertifList(ListView):
             context['asociado'] = sit.carnets
             context['carnet'] = ultimo
             context['renovacion'] = sit.renovacion
+            context['tramite'] = requisitos_del_tramite(sit.carnets[-1])
             context['ahora'] = ahora_cordoba()
             context['ahora_ms'] = int(timezone.now().timestamp() * 1000)
             token = signing.dumps(ultimo.pk, salt=SALT_CARNET)
@@ -73,6 +76,39 @@ def datos_para_renovar(anterior):
     return {k: v for k, v in datos.items() if v not in (None, '')}
 
 
+def requisitos_del_tramite(a):
+    """Los requisitos del alta o renovacion que todavia no se activo (vacio si no hay). Para el carnet."""
+    from apps.requisitos.models import Requisito
+    if a.estado or not a.get_vigente:
+        return []
+    return list(a.requisitos.exclude(estado=Requisito.NO_CORRESPONDE).order_by('pk'))
+
+
+def controlar_pedido(form, form2, persona):
+    """Lo que se le exige a la condicion elegida, antes de guardar el pedido (ver apps/requisitos/asociados.py)."""
+    from apps.socio.condicion import SIN_ENTRENADOR
+    from apps.socio.emmac import certificado_para
+    if not form2.cleaned_data.get('opcionElegida'):
+        form2.add_error('opcionElegida', 'Elegí el tipo de asociado y la forma de pago.')
+        return
+    d = form.cleaned_data
+    if form2.cleaned_data['opcionElegida'].tipoSocio.acceso_kempes:
+        if d['entrenador'].pk == SIN_ENTRENADOR:
+            form.add_error('entrenador', 'Para tener acceso al Kempes elegí tu entrenador.')
+        desde = max(hoy_cordoba(), inicio_nuevo_periodo(persona, form2.cleaned_data['fechaPago']))
+        if not certificado_para(persona, desde, solo_emmac=True):
+            if not d.get('emmac_file'):
+                form.add_error('emmac_file', 'Para tener acceso al Kempes necesitás un EMMAC vigente: adjuntá la foto.')
+            if not d.get('fecha_emision_emmac'):
+                form.add_error('fecha_emision_emmac', 'Poné la fecha de emisión que figura en el EMMAC.')
+    if d.get('fecha_emision_emmac') and d['fecha_emision_emmac'] > hoy_cordoba():
+        form.add_error('fecha_emision_emmac', 'La fecha de emisión no puede ser posterior a hoy.')
+    if persona.get_edad < 18:
+        for campo in ('responsable_tutor', 'dni_responsable', 'telefono_responsable'):
+            if not d.get(campo):
+                form.add_error(campo, 'Sos menor de 18 años: completá este dato del adulto responsable.')
+
+
 class AsociadoCreate(LoginRequiredMixin, SuccessMessageMixin, CreateView):
     model = Asociado
     template_name = 'socio/form_asociarse.html'
@@ -88,6 +124,8 @@ class AsociadoCreate(LoginRequiredMixin, SuccessMessageMixin, CreateView):
         # Renovacion: el formulario viene con los datos del año anterior (antes habia que cargar todo de nuevo)
         context['form'] = self.form_class(initial=datos_para_renovar(anterior))
         context['form2'] = self.second_form()
+        from apps.socio.emmac import certificado_para
+        context['emmac_vigente'] = certificado_para(self.request.user, hoy_cordoba(), solo_emmac=True)
         context['sit'] = sit
         context['anterior'] = anterior
         if anterior:
@@ -144,11 +182,25 @@ class AsociadoCreate(LoginRequiredMixin, SuccessMessageMixin, CreateView):
         context['costos'] = costos
         return context
 
+    def dispatch(self, request, *args, **kwargs):
+        """Con un pedido en revision no se carga otro: se corrige ese desde el carnet."""
+        if request.user.is_authenticated and self.en_revision():
+            messages.info(request, 'Ya recibimos tu pedido y lo estamos revisando. Acá ves cómo va cada requisito.')
+            return redirect('carnet')
+        return super().dispatch(request, *args, **kwargs)
+
+    def en_revision(self):
+        from apps.requisitos.asociados import en_tramite
+        ultimo = Asociado.objects.filter(persona=self.request.user).select_related('tipoAsociado').order_by('id').last()
+        return en_tramite(ultimo) and ultimo.get_vigente
+
     def post(self, request, *args, **kwargs ):
-        self.object = self.get_object
+        self.object = None                            # con self.get_object, un error en el formulario terminaba en error 500
         form = SocioForm(request.POST, request.FILES)
         form2 = PagosSocioForm(request.POST, request.FILES)
 
+        if form.is_valid() and form2.is_valid():
+            controlar_pedido(form, form2, request.user)
         if form.is_valid() and form2.is_valid():
             form.instance.persona = self.request.user
             if form.instance.fecha_emision_emmac == None:
@@ -166,8 +218,17 @@ class AsociadoCreate(LoginRequiredMixin, SuccessMessageMixin, CreateView):
             # renueva antes de vencer: el periodo nuevo empieza el dia siguiente al vencimiento; si no, el dia del pago
             nuevo.inicio = inicio_nuevo_periodo(persona, pago.fechaPago)
             nuevo._usuario_emmac = request.user       # queda en el historial del EMMAC
-            nuevo.save()
-            pago.save()
+            if nuevo.tipoAsociado.acceso_kempes:
+                nuevo.con_entrenador = '1'
+            from apps.requisitos.asociados import asegurar
+            with transaction.atomic():
+                Persona.objects.select_for_update().get(pk=persona.pk)      # dos envios seguidos: el segundo espera
+                if self.en_revision():
+                    return redirect('carnet')
+                nuevo.save()
+                self.object = nuevo
+                pago.save()
+                asegurar(nuevo, cuota=pago)           # lo que hay que aprobar para que se active
 
             datos = {
                 'persona': persona,

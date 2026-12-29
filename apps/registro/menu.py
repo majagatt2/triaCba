@@ -93,7 +93,7 @@ BLOQUES = (
     ('Día a día', (
         Entrada('Hoy', 'bi-sun-fill', 'm-rojo', todos, 'hoy', paginas=('index2', 'adminWeb')),
         Entrada('Aprobaciones', 'bi-clipboard-check-fill', 'm-verde', aprueba_algo, 'aprobaciones', clave='aprobaciones', paginas=(
-            'aprobaciones_ficha', 'inscripcion_pago', 'aprobaciones_condiciones', 'aprobaciones_condicion', 'aprobaciones_esperando',
+            'aprobaciones_ficha', 'inscripcion_pago', 'aprobaciones_asociados', 'aprobaciones_asociado', 'aprobaciones_condiciones', 'aprobaciones_condicion', 'aprobaciones_esperando',
             'aprobaciones_certificados', 'carga_inicial', 'carga_inicial_ficha', 'emmac_a_verificar')),
     )),
     ('Gestión', (

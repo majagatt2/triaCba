@@ -1,5 +1,7 @@
 """
 Requisitos de una inscripcion (20/12/2026): certificado medico, pago, autorizacion de menores y deslinde.
+Desde el 29/12/2026 tambien los de un alta o renovacion de asociado: EMMAC, entrenador, pago y menor (asociados.py).
+Cada requisito es de una inscripcion o de un carnet (Asociado), nunca de los dos.
 
 Cada requisito se aprueba o se rechaza por separado. Inscripcion.confirm_pago ("Aprobado") y control_pago
 ("CP") ya no se tildan a mano: los calcula servicio.recalcular() y los sigue usando el resto del portal
@@ -15,16 +17,20 @@ from apps.registro.validators import validate_field_size
 
 
 class Requisito(models.Model):
-    CERTIFICADO, PAGO, MENOR, DESLINDE = 'certificado', 'pago', 'menor', 'deslinde'
+    CERTIFICADO, PAGO, MENOR, DESLINDE, ENTRENADOR = 'certificado', 'pago', 'menor', 'deslinde', 'entrenador'
     TIPOS = [(CERTIFICADO, 'Certificado médico'), (PAGO, 'Pago'), (MENOR, 'Autorización de menor'),
-             (DESLINDE, 'Deslinde y reglamento')]
+             (DESLINDE, 'Deslinde y reglamento'), (ENTRENADOR, 'Entrenador en el Kempes')]
     PENDIENTE, REENVIADO, RECHAZADO, APROBADO, NO_CORRESPONDE = (
         'pendiente', 'reenviado', 'rechazado', 'aprobado', 'no_corresponde')
     ESTADOS = [(PENDIENTE, 'En revisión'), (REENVIADO, 'Reenviado, en revisión'), (RECHAZADO, 'Rechazado'),
                (APROBADO, 'Aprobado'), (NO_CORRESPONDE, 'No corresponde')]
     A_REVISAR = (PENDIENTE, REENVIADO)          # lo que tiene que mirar la Asociacion
 
-    inscripcion = models.ForeignKey('inscripcion.Inscripcion', on_delete=models.CASCADE, related_name='requisitos')
+    inscripcion = models.ForeignKey('inscripcion.Inscripcion', null=True, blank=True, on_delete=models.CASCADE, related_name='requisitos')
+    asociado = models.ForeignKey('socio.Asociado', null=True, blank=True, on_delete=models.CASCADE, related_name='requisitos',
+                                 verbose_name='Alta o renovación')
+    cuota = models.ForeignKey('socio.AsociadoPagos', null=True, blank=True, on_delete=models.SET_NULL, related_name='requisitos',
+                              verbose_name='Pago de la cuota', help_text='Solo en el requisito de pago de un asociado.')
     tipo = models.CharField(max_length=12, choices=TIPOS)
     estado = models.CharField(max_length=15, choices=ESTADOS, default=PENDIENTE, db_index=True)
     emmac = models.ForeignKey('socio.Emmac', null=True, blank=True, on_delete=models.SET_NULL,
@@ -43,10 +49,18 @@ class Requisito(models.Model):
         verbose_name = 'requisito'
         verbose_name_plural = 'requisitos'
         ordering = ['inscripcion', 'id']
-        constraints = [models.UniqueConstraint(fields=['inscripcion', 'tipo'], name='requisito_unico_por_tipo')]
+        constraints = [models.UniqueConstraint(fields=['inscripcion', 'tipo'], name='requisito_unico_por_tipo'),
+                       models.UniqueConstraint(fields=['asociado', 'tipo'], name='requisito_unico_por_asociado'),
+                       models.CheckConstraint(name='requisito_de_uno_solo', check=(
+                           models.Q(inscripcion__isnull=False, asociado__isnull=True)
+                           | models.Q(inscripcion__isnull=True, asociado__isnull=False)))]
 
     def __str__(self):
-        return f'{self.get_tipo_display()} · {self.inscripcion.persona} · {self.get_estado_display()}'
+        return f'{self.get_tipo_display()} · {self.persona} · {self.get_estado_display()}'
+
+    @property
+    def persona(self):
+        return self.asociado.persona if self.asociado_id else self.inscripcion.persona
 
     @property
     def a_revisar(self):

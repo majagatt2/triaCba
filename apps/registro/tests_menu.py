@@ -133,7 +133,7 @@ class MenuTests(TestCase):
             self.assertRegex(r.content.decode(), f'href="{reverse(f"admin:{nombre}_changelist")}" data-ventana="[^"]+" data-lista>')
         self.assertContains(r, f'href="{reverse("admin:index")}" target="_blank"')
         en_ventana = {t['clave'] for t in self.abrir(jefe, 'hoy').context['listos'] if t['ventana']}
-        self.assertEqual(en_ventana, {'altas'})                         # desde Hoy, lo unico que va al Admin
+        self.assertEqual(en_ventana, set())                             # desde Hoy ya nada va al Admin (altas: Aprobaciones)
 
     def test_personas_por_relacion(self):
         self.persona('vol', 'Acreditador')

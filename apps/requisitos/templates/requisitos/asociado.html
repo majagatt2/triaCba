@@ -1,0 +1,110 @@
+{% extends "base/index2.html" %}
+{% load persona_tags %}
+{% block content %}
+{% include "requisitos/_pestanias.html" %}
+<div class="ap-caja">
+  <div class="d-flex justify-content-between flex-wrap gap-2">
+    <div>
+      <h3 style="color:#0E2A47;font-weight:700;margin:0">{% ficha p %}</h3>
+      <div class="ap-sub">DNI {{ p.dni }}{% if dni_url %} (<a href="{{ dni_url }}" target="_blank" rel="noopener">ver foto</a>){% endif %} · {{ p.get_edad }} años · {{ p.ciudad }} · Tel. {{ p.telefono }} · {{ p.email }}</div>
+      <div class="mt-1">{% if anterior %}Renovación{% else %}Alta{% endif %} · <b>{{ a.tipoAsociado }}</b> · período del {{ a.inicio_periodo|date:"d/m/Y" }} al {{ a.get_vencimiento|date:"d/m/Y" }}</div>
+      {% if anterior %}<div class="ap-sub">Carnet anterior: {{ anterior.tipoAsociado }}{% if anterior.entrenador_id != 12 %}, {{ anterior.entrenador }}{% endif %}, {% if anterior.get_vigente %}vale hasta el{% else %}venció el{% endif %} {{ anterior.get_vencimiento|date:"d/m/Y" }}</div>{% endif %}
+    </div>
+    <div class="text-end">
+      {% if a.estado %}<span class="ap-chip aprobado"><i class="bi bi-check-lg"></i> Asociación activa</span>{% endif %}
+      <div class="mt-2 d-flex gap-2 justify-content-end">
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'aprobaciones_asociados' %}" data-cerrar>Volver a la lista</a>
+        {% if siguiente %}<a class="btn btn-sm btn-outline-primary" href="{% url 'aprobaciones_asociado' siguiente.pk %}">Siguiente <i class="bi bi-arrow-right"></i></a>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% for b in bloques %}{% with r=b.r %}
+{% if r.a_revisar or r.estado == 'rechazado' %}
+<section class="ap-caja" id="r{{ r.pk }}">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2"><h4>{{ r.get_tipo_display }}</h4><span class="ap-chip {{ r.estado }}">{{ r.get_estado_display }}</span></div>
+  <div{% if r.tipo != 'entrenador' %} class="ap-dos"{% endif %}>
+    {% if r.tipo != 'entrenador' %}<div>
+      {% if r.tipo == 'menor' and not b.archivo %}<div class="ap-visor"><span class="ap-sub p-4">Controlá los datos del adulto responsable. No se pidió un archivo.</span></div>
+      {% else %}{% include "requisitos/_visor.html" with archivo=b.archivo %}{% endif %}
+      {% if b.anterior %}<div><a class="ap-sub" href="{{ b.anterior.archivo_anterior_url }}" target="_blank" rel="noopener"><i class="bi bi-clock-history"></i> Ver lo que había mandado antes</a></div>{% endif %}
+    </div>{% endif %}
+    <div>
+      {% if r.estado == 'rechazado' %}<div class="ap-alerta">Rechazado el {{ r.revisado_en|date:"d/m/Y" }}: {{ r.motivo }}. Estamos esperando la corrección.</div>{% endif %}
+      {% if r.tipo == 'certificado' %}
+        {% if r.emmac %}
+        <div class="ap-dato"><span>Presentado</span><b>{{ r.emmac.registrado|date:"d/m/Y" }}</b></div>
+        <div class="ap-dato"><span>Emisión declarada</span><b>{{ r.emmac.fecha_emision|date:"d/m/Y"|default:"—" }}</b></div>
+        <div class="ap-dato"><span>Origen del vencimiento</span><b>{{ r.emmac.fuente_corta }}</b></div>
+        {% if r.emmac.vencimiento < fecha_necesaria %}<div class="ap-alerta">Con la fecha cargada vence el {{ r.emmac.vencimiento|date:"d/m/Y" }} y hace falta que esté vigente el {{ fecha_necesaria|date:"d/m/Y" }}.</div>{% endif %}
+        {% else %}<div class="ap-alerta">No tiene un EMMAC en su historial. Si el archivo sirve, cargá el vencimiento que figura y, al aprobarlo, queda registrado.</div>{% endif %}
+      {% elif r.tipo == 'entrenador' %}
+        <div class="ap-dato"><span>Eligió</span><b>{% if a.entrenador_id == 12 %}No eligió{% else %}{{ a.entrenador }}{% endif %}</b></div>
+      {% elif r.tipo == 'pago' %}
+        {% if r.cuota %}
+        <div class="ap-dato"><span>Forma de pago</span><b>{{ r.cuota.formaPago|default:"—" }}</b></div>
+        <div class="ap-dato"><span>Cuota de esa opción, hoy</span><b>{{ b.pago.precio|plata }}</b></div>
+        <div class="ap-dato"><span>Informó que pagó</span><b>{{ b.pago.pagado|plata }}</b></div>
+        <div class="ap-dato"><span>Fecha de pago</span><b>{{ r.cuota.fechaPago|date:"d/m/Y" }}</b></div>
+        {% if r.cuota.comentario %}<div class="ap-dato"><span>Comentario</span><b>{{ r.cuota.comentario }}</b></div>{% endif %}
+        {% with c=b.pago.cuenta %}{% if c %}{% for x in c.unidas %}<div class="ap-alerta" style="background:#E6F4EA;color:#1E5B22"><i class="bi bi-check-circle-fill"></i> <b>El pago está en la cuenta:</b> {{ x.movimiento.cuenta }}, {{ x.movimiento.fecha|date:"d/m/Y" }}, $ {{ x.importe|floatformat:"-2g" }}</div>
+        {% empty %}<div class="ap-alerta" style="background:#EEF2F6;color:#1B2430"><i class="bi bi-search"></i> Todavía no se unió con ningún ingreso.{% if b.pago.puede_unir and b.pago.pagado %} <a href="{% url 'tesoreria_buscar_ingreso' b.pago.clave %}" target="_blank" rel="noopener">Buscarlo</a>{% endif %}</div>{% endfor %}{% endif %}{% endwith %}
+        {% endif %}
+        {% for x in b.pago.alertas %}<div class="ap-alerta">{{ x }}</div>{% endfor %}
+      {% elif r.tipo == 'menor' %}
+        <div class="ap-dato"><span>Responsable</span><b>{{ a.responsable_tutor|default:"—" }}</b></div>
+        <div class="ap-dato"><span>Relación</span><b>{{ a.get_relacion_legal_display|default:"—" }}</b></div>
+        <div class="ap-dato"><span>DNI</span><b>{{ a.dni_responsable|default:"—" }}</b></div>
+        <div class="ap-dato"><span>Teléfono</span><b>{{ a.telefono_responsable|default:"—" }}</b></div>
+      {% endif %}
+
+      <form method="post">
+        {% csrf_token %}<input type="hidden" name="requisito" value="{{ r.pk }}"><input type="hidden" name="visto" value="{{ b.visto }}">
+        {% if r.tipo == 'certificado' %}
+        <div class="ap-campo"><label>Tipo</label><div class="d-flex gap-2 flex-wrap">{% include "requisitos/_tipo_certificado.html" with elegido=r.emmac.tipo|default:'emmac' nombre=r.emmac.nombre_tipo %}</div></div>
+        <div class="ap-campo"><label for="v{{ r.pk }}">Vencimiento</label>
+          <input type="date" id="v{{ r.pk }}" name="vencimiento" value="{{ r.emmac.vencimiento|date:'Y-m-d' }}" class="form-control" style="max-width:200px">
+          <small class="ap-sub">Corregilo si no coincide con el certificado. Tiene que estar vigente el {{ fecha_necesaria|date:"d/m/Y" }}.</small></div>
+        {% elif r.tipo == 'entrenador' %}
+        <div class="ap-campo"><label for="e{{ r.pk }}">Entrenador</label>
+          <select id="e{{ r.pk }}" name="entrenador" class="form-select" style="max-width:320px"><option value="">Elegir…</option>{% for e in entrenadores %}<option value="{{ e.pk }}"{% if e.pk == a.entrenador_id %} selected{% endif %}>{{ e }}</option>{% endfor %}</select></div>
+        {% endif %}
+        <div class="ap-campo"><label for="n{{ r.pk }}">Nota interna <span class="ap-sub" style="font-weight:400">(opcional, no la ve el asociado)</span></label>
+          <input type="text" id="n{{ r.pk }}" name="nota" maxlength="{% if r.tipo == 'certificado' %}150{% else %}250{% endif %}" class="form-control"{% if r.tipo == 'pago' %} placeholder="Ej: pagó menos por una promoción especial"{% endif %}></div>
+        <div class="d-flex gap-2 mt-3">
+          <button class="btn btn-success" name="accion" value="aprobar"><i class="bi bi-check-lg"></i> Aprobar</button>
+          {% if r.a_revisar %}<button type="button" class="btn btn-outline-danger" onclick="var c=document.getElementById('x{{ r.pk }}'); c.hidden=!c.hidden; if(!c.hidden) c.querySelector('textarea').focus()"><i class="bi bi-x-lg"></i> Rechazar…</button>{% endif %}
+        </div>
+        {% if r.a_revisar %}
+        <div id="x{{ r.pk }}" hidden class="ap-campo">
+          <label for="m{{ r.pk }}">Motivo (lo lee el asociado en el email)</label>
+          <div class="d-flex gap-1 flex-wrap mb-2">{% for m in b.motivos %}<button type="button" class="btn btn-sm btn-light border" onclick="var t=document.getElementById('m{{ r.pk }}'); t.value='{{ m|escapejs }}'; t.focus()">{{ m }}</button>{% endfor %}</div>
+          <textarea id="m{{ r.pk }}" name="motivo" rows="2" maxlength="200" class="form-control"></textarea>
+          {% if r.tipo == 'certificado' and r.emmac %}<label class="mt-2" style="font-weight:400"><input type="checkbox" name="solo_no_alcanza" value="1"> El EMMAC es válido, pero vence antes de lo que hace falta. Queda en su historial y se le pide otro.</label>{% endif %}
+          <button class="btn btn-danger mt-2 d-block" name="accion" value="rechazar">Rechazar y avisarle</button>
+        </div>{% endif %}
+      </form>
+    </div>
+  </div>
+  {% include "requisitos/_historial.html" with cambios=b.cambios %}
+</section>
+{% else %}
+<section class="ap-caja">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h4>{{ r.get_tipo_display }}{% if r.tipo == 'entrenador' %}: {{ a.entrenador }}{% endif %}</h4>
+    <div>{% if b.archivo %}<a class="ap-sub me-2" href="{{ b.archivo.url }}" target="_blank" rel="noopener">ver archivo</a>{% endif %}<span class="ap-chip aprobado"><i class="bi bi-check-lg"></i> Aprobado{% if r.automatico %} por el sistema{% elif r.revisado_por %} por {{ r.revisado_por.first_name|default:r.revisado_por.username }}{% endif %}</span></div>
+  </div>
+  {% if r.nota %}<div class="ap-alerta mt-2" style="background:#EEF2F6;color:#1B2430"><i class="bi bi-sticky"></i> Nota: {{ r.nota }}</div>{% endif %}
+  <details class="mt-2"><summary class="ap-sub">Deshacer: rechazarlo</summary>
+    {% if a.estado %}<p class="ap-sub mt-2 mb-0">El carnet deja de estar activo hasta que lo corrija.</p>{% endif %}
+    <form method="post" class="d-flex gap-2 mt-2 flex-wrap">
+      {% csrf_token %}<input type="hidden" name="requisito" value="{{ r.pk }}"><input type="hidden" name="visto" value="{{ b.visto }}"><input type="hidden" name="accion" value="rechazar">
+      <input type="text" name="motivo" required maxlength="200" class="form-control" style="flex:1;min-width:220px" placeholder="Motivo (lo lee el asociado)" aria-label="Motivo">
+      <button class="btn btn-outline-danger">Rechazar y avisarle</button>
+    </form></details>
+  {% include "requisitos/_historial.html" with cambios=b.cambios %}
+</section>
+{% endif %}
+{% endwith %}{% endfor %}
+{% endblock %}

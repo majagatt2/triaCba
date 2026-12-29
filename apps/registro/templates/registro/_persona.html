@@ -20,6 +20,7 @@
     <p><span class="estado-tag {% if sit.es_socio and sit.aprobado %}estado-acreditado{% elif sit.es_socio %}estado-aprobado{% else %}estado-pendiente{% endif %}">{% if sit.es_socio and sit.aprobado %}Asociado al día{% elif sit.es_socio %}Sin activar{% else %}Vencido{% endif %}</span>
       {{ a.tipoAsociado }}{% if a.entrenador_id != 12 %} · {{ a.entrenador }}{% endif %} · {% if sit.es_socio %}vence{% else %}venció{% endif %} el {{ sit.vencimiento|date:"d/m/Y" }}{% if sit.renovacion %} · ya renovó desde el {{ sit.renovacion.inicio_periodo|date:"d/m/Y" }}{% endif %}</p>
     {% endwith %}{% endif %}
+    {% if alta %}<p><a class="pf-accion" href="{% url 'aprobaciones_asociado' alta.pk %}" data-ventana="Aprobaciones">{% if alta.estado %}Ver lo que se aprobó{% else %}Revisar su {% if sit.carnets|length > 1 %}renovación{% else %}alta{% endif %}{% endif %} en Aprobaciones <i class="bi bi-arrow-right"></i></a></p>{% endif %}
     {% if cuotas %}<ul class="pf-lista">{% for c in cuotas %}<li><span>{{ c.fechaPago|date:"d/m/Y" }} · {{ c.montoAbonado|default:0|pesos }}</span>
       <small>{% for a in c.pagos_aplicados.all %}<i class="bi bi-check-circle-fill pf-ok"></i> En la cuenta: {{ a.movimiento.cuenta }}{% empty %}{% if c.confirm_pago %}Confirmado{% else %}Sin confirmar{% endif %}{% endfor %}</small></li>{% endfor %}</ul>{% endif %}
   </section>

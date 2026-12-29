@@ -18,10 +18,10 @@
 <div class="marca"><img src="{% static 'registro/logo_triatloncba.png' %}" alt="Triatlón Córdoba"></div>
 <main class="hoja"><div class="tarjeta">
 {% if invalido %}
-  <h1>Este link no es válido</h1><p>Abrí el botón del último email que te mandamos, o ingresá a tu cuenta y entrá en Mis inscripciones.</p><a class="btn btn-primary" href="{% url 'mis_inscripciones' %}">Ingresar a mi cuenta</a>
+  <h1>Este link no es válido</h1><p>Abrí el botón del último email que te mandamos, o ingresá a tu cuenta y entrá en Mis inscripciones o en Mi carnet.</p><a class="btn btn-primary" href="{% url 'mis_inscripciones' %}">Ingresar a mi cuenta</a>
 {% elif abierto %}
-  <h1>{{ r.get_tipo_display }}: enviá el reemplazo</h1>
-  <p class="mb-0">{{ persona.first_name|title }}, es para tu inscripción a <b>{{ evento.nombreEvento }}</b> ({{ evento.fechaEvento|date:"d/m/Y" }}).</p>
+  <h1>{{ r.get_tipo_display }}: {% if r.tipo == 'entrenador' %}elegilo de nuevo{% else %}enviá el reemplazo{% endif %}</h1>
+  <p class="mb-0">{{ persona.first_name|title }}, es para {% if evento %}tu inscripción a <b>{{ evento.nombreEvento }}</b> ({{ evento.fechaEvento|date:"d/m/Y" }}){% else %}tu asociación como <b>{{ r.asociado.tipoAsociado }}</b>{% endif %}.</p>
   <div class="motivo"><b>Qué hay que corregir:</b> {{ r.motivo }}</div>
   <form method="post" enctype="multipart/form-data" onsubmit="var b=this.querySelector('button[type=submit]'); b.disabled=true; b.textContent='Enviando…'">
     {% csrf_token %}
@@ -33,7 +33,7 @@
 {% elif r.estado == 'reenviado' or r.estado == 'pendiente' %}
   <h1><i class="bi bi-check-circle-fill text-success"></i> Ya lo recibimos</h1><p class="mb-0">Lo vamos a revisar. Si hay que corregir algo más, te avisamos por email. No hace falta que lo mandes de nuevo.</p>
 {% elif r.estado == 'rechazado' %}
-  <h1>El evento ya pasó</h1><p class="mb-0">Este link ya no recibe archivos.</p>
+  <h1>{% if evento %}El evento ya pasó{% else %}Este pedido ya no está abierto{% endif %}</h1><p class="mb-0">Este link ya no recibe archivos.</p>
 {% else %}
   <h1><i class="bi bi-check-circle-fill text-success"></i> Ya está aprobado</h1><p class="mb-0">No hace falta que mandes nada más.</p>
 {% endif %}

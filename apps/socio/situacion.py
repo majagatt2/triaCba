@@ -88,11 +88,12 @@ def situacion_de(persona, hoy=None):
     return Situacion(estado, actual, renovacion, actual.get_vencimiento, dias_actual, carnets)
 
 
-def inicio_nuevo_periodo(persona, fecha_pago):
+def inicio_nuevo_periodo(persona, fecha_pago, menos=None):
     """Si renueva antes de que venza su periodo, el nuevo empieza el dia siguiente al vencimiento.
-    Si ya habia vencido (o nunca fue socio), empieza el dia del pago."""
+    Si ya habia vencido (o nunca fue socio), empieza el dia del pago.
+    menos: el pk de un carnet que no se tiene en cuenta (el mismo pedido, cuando se corrige su pago)."""
     from apps.socio.models import Asociado
-    anteriores = Asociado.objects.filter(persona=persona).select_related('tipoAsociado')
+    anteriores = Asociado.objects.filter(persona=persona).exclude(pk=menos).select_related('tipoAsociado')
     if not anteriores:
         return fecha_pago
     ultimo_vencimiento = max(a.get_vencimiento for a in anteriores)

@@ -284,17 +284,23 @@ def requisito_del_link(token):
         pk = signing.loads(token, salt=SALT)
     except signing.BadSignature:
         return None
-    return (R.objects.select_related('emmac', 'inscripcion__persona', 'inscripcion__eventoRelacionado')
-            .filter(pk=pk).first())
+    return (R.objects.select_related('emmac', 'inscripcion__persona', 'inscripcion__eventoRelacionado',
+                                     'asociado__persona', 'asociado__tipoAsociado', 'cuota').filter(pk=pk).first())
 
 
 def se_puede_reenviar(r):
+    if r.asociado_id:
+        from apps.requisitos import asociados
+        return asociados.se_puede_reenviar(r)
     return r.estado == R.RECHAZADO and r.inscripcion.eventoRelacionado.fechaEvento >= hoy_cordoba()
 
 
 @transaction.atomic
 def reenviar(r, datos):
     """Guarda el reemplazo que subio el atleta (datos ya validados) y lo devuelve a la cola."""
+    if r.asociado_id:
+        from apps.requisitos import asociados
+        return asociados.reenviar(r, datos)
     r = _bloquear(r)
     if not se_puede_reenviar(r):
         return False
@@ -356,6 +362,8 @@ def _de_la_persona(certificado):
 
 def certificado_subido(certificado):
     """El atleta subio uno (desde el link, su cuenta u otra inscripcion): reemplaza al que falta o fue rechazado."""
+    from apps.requisitos import asociados
+    asociados.certificado_subido(certificado)
     for r in _de_la_persona(certificado).exclude(estado=R.APROBADO):
         if not certificado_sirve(r.inscripcion.eventoRelacionado, certificado):
             continue
@@ -370,6 +378,8 @@ def certificado_subido(certificado):
 
 def certificado_cambiado(certificado, usuario=None):
     """Se verifico o se corrigio un certificado: aprueba lo que lo esperaba y reabre lo que ya no cumple."""
+    from apps.requisitos import asociados
+    asociados.certificado_cambiado(certificado, usuario)
     for r in _de_la_persona(certificado):
         sirve = certificado.verificado and not certificado.rechazado and \
             certificado_sirve(r.inscripcion.eventoRelacionado, certificado)
@@ -396,7 +406,8 @@ def certificado_cambiado(certificado, usuario=None):
 def certificado_rechazado(certificado, usuario=None, avisar=True):
     """Se rechazo un certificado: se rechazan los requisitos que lo usaban, salvo que haya otro verificado.
     Devuelve True si ya se le aviso al atleta."""
-    avisado = False
+    from apps.requisitos import asociados
+    avisado = asociados.certificado_rechazado(certificado, usuario, avisar)
     for r in _de_la_persona(certificado).filter(emmac=certificado).exclude(estado=R.RECHAZADO):
         otro = _certificado_de(r.inscripcion)
         if otro and otro.verificado:
@@ -445,9 +456,11 @@ def aprobadas_sin_registrar():
 
 
 def certificados_sueltos():
-    """Certificados a verificar que no son de una inscripcion en la cola (los subieron desde su cuenta)."""
+    """Certificados a verificar que no son de una inscripcion ni de un alta en la cola (los subieron desde su cuenta)."""
+    from apps.requisitos import asociados
     from apps.socio.emmac import pendientes
-    return pendientes().exclude(pk__in=a_revisar([R.CERTIFICADO]).filter(emmac__isnull=False).values('emmac'))
+    return (pendientes().exclude(pk__in=a_revisar([R.CERTIFICADO]).filter(emmac__isnull=False).values('emmac'))
+            .exclude(pk__in=asociados.a_revisar([R.CERTIFICADO]).filter(emmac__isnull=False).values('emmac')))
 
 
 def estadisticas(tipos):
@@ -463,7 +476,7 @@ def estadisticas(tipos):
     return {
         'inscripciones': pendientes.values('inscripcion').distinct().count(),
         'por_tipo': [{'clave': t, 'nombre': n, 'cantidad': por_tipo.get(t, 0)}
-                     for t, n in R.TIPOS if t in tipos and (por_tipo.get(t) or t != R.DESLINDE)],
+                     for t, n in R.TIPOS if t in tipos and (por_tipo.get(t) or t not in (R.DESLINDE, R.ENTRENADOR))],
         'reenviados': pendientes.filter(estado=R.REENVIADO).count(),
         'esperando': rechazados.count(),
         'esperando_dias': (timezone.now() - mas_viejo.revisado_en).days if mas_viejo and mas_viejo.revisado_en else None,

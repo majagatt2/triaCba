@@ -19,10 +19,10 @@ from django.views.decorators.http import require_POST
 
 from apps.avisos.models import EmailEnviado, NotaPersona
 from apps.inscripcion.models import Eventos, Inscripcion, hoy_cordoba
+from apps.requisitos import asociados as altas
 from apps.requisitos import servicio as req
 from apps.requisitos.models import Requisito
 from apps.requisitos.permisos import aprueba_algo, aprueba_todo, hora_de_cordoba, tipos_que_aprueba
-from apps.socio.models import Asociado
 from apps.usuarios.models import Persona
 
 DIAS_EVENTOS = 60
@@ -71,6 +71,11 @@ def _aprobaciones(user):
     if e['reenviados']:
         detalle += f' · {e["reenviados"]} {_plural(e["reenviados"], "reenviada", "reenviadas")} por el atleta'
     t = [_tarea('inscripciones', e['inscripciones'], 'Inscripciones para revisar', reverse('aprobaciones'), detalle, 'bi-clipboard-check-fill')]
+    en_cola = list(altas.cola(tipos))
+    n_esperando = altas.esperando(tipos).values('asociado').distinct().count()
+    t.append(_tarea('altas', len(en_cola), 'Altas y renovaciones de asociados para aprobar', reverse('aprobaciones_asociados'),
+                    ', '.join(str(a.persona) for a in en_cola[:3]) + ('…' if len(en_cola) > 3 else '')
+                    + (f' · {n_esperando} esperando que corrijan' if n_esperando else ''), 'bi-person-plus-fill'))
     if Requisito.CERTIFICADO in tipos:
         t.append(_tarea('certificados', req.certificados_sueltos().count(), 'Certificados a verificar', reverse('emmac_a_verificar'),
                         'Los que subieron desde su cuenta', 'bi-file-earmark-medical-fill'))
@@ -85,12 +90,11 @@ def _aprobaciones(user):
 
 def _asociados(hoy):
     from apps.registro.views_vencimientos import vencimientos_del_mes
-    nuevos = [a for a in Asociado.objects.filter(estado=False, fecha__gte=hoy - timedelta(days=60), persona__isnull=False)
-              .select_related('persona', 'tipoAsociado') if a.get_vencimiento >= hoy]
+    viejos = [a for a in altas.sin_circuito() if a.get_vencimiento >= hoy]        # cargados antes de los requisitos
     vencen = [f for f in vencimientos_del_mes(hoy.replace(day=1)) if not f['renovo'] and f['vence'] >= hoy]
-    return [_tarea('altas', len(nuevos), 'Altas y renovaciones de asociados sin activar', reverse('admin:socio_asociado_changelist') + '?estado__exact=0&o=-2',
-                   ', '.join(str(a.persona) for a in nuevos[:3]) + ('…' if len(nuevos) > 3 else ''), 'bi-person-plus-fill'),
-            _tarea('vencen', len(vencen), 'Asociados que vencen este mes y no renovaron', reverse('asociados_a_vencer') + '?ver=pendientes',
+    t = [_tarea('sin_circuito', len(viejos), 'Pedidos viejos de asociados sin activar', reverse('admin:socio_asociado_changelist') + '?estado__exact=0&o=-2',
+                ', '.join(str(a.persona) for a in viejos[:3]) + ('…' if len(viejos) > 3 else ''), 'bi-person-plus-fill')] if viejos else []
+    return t + [_tarea('vencen', len(vencen), 'Asociados que vencen este mes y no renovaron', reverse('asociados_a_vencer') + '?ver=pendientes',
                    '', 'bi-calendar-x-fill')]
 
 
@@ -192,6 +196,8 @@ def _datos(persona, user):
          'avisos': persona.avisos.all()[:6], 'telefono': ''.join(c for c in persona.telefono or '' if c.isdigit())}
     from apps.requisitos.views_pago import puede_corregir_pago
     d['corrige_pago'] = puede_corregir_pago(user)
+    ultimo = d['sit'].carnets[-1] if d['sit'].carnets else None
+    d['alta'] = ultimo if tipos and ultimo and ultimo.requisitos.exists() else None
     if salud:
         d['certificados'] = persona.emmacs.all()[:6]
     else:                                                # el motivo de un rechazo puede hablar del certificado

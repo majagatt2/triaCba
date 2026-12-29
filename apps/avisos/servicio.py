@@ -45,6 +45,11 @@ def tareas_staff(usuario):
     if n:
         tareas.append({'clave': 'inscripciones', 'titulo': f'{n} inscripciones para revisar' if n > 1 else '1 inscripción para revisar',
                        'cantidad': n, 'enlace': reverse('aprobaciones'), 'icono': 'bi-clipboard-check-fill'})
+    from apps.requisitos.asociados import a_revisar as altas
+    n = altas(tipos).values('asociado').distinct().count()
+    if n:
+        tareas.append({'clave': 'asociados', 'titulo': f'{n} asociados para aprobar' if n > 1 else '1 asociado para aprobar',
+                       'cantidad': n, 'enlace': reverse('aprobaciones_asociados'), 'icono': 'bi-person-plus-fill'})
     n = certificados_sueltos().count() if Requisito.CERTIFICADO in tipos else 0
     if n:
         tareas.append({'clave': 'emmac', 'titulo': f'{n} certificados a verificar' if n > 1 else '1 certificado a verificar',

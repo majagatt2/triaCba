@@ -3,6 +3,7 @@
 <nav class="ap-tabs" aria-label="Aprobaciones">
   <a href="{% url 'aprobaciones' %}"{% if pestania == 'cola' %} class="activa" aria-current="page"{% endif %}>Inscripciones{% if n_cola %} <b>{{ n_cola }}</b>{% endif %}</a>
   <a href="{% url 'aprobaciones_esperando' %}"{% if pestania == 'esperando' %} class="activa" aria-current="page"{% endif %}>Esperando al atleta{% if n_esperando %} <b class="gris">{{ n_esperando }}</b>{% endif %}</a>
+  <a href="{% url 'aprobaciones_asociados' %}"{% if pestania == 'asociados' %} class="activa" aria-current="page"{% endif %}>Asociados{% if n_asociados %} <b>{{ n_asociados }}</b>{% endif %}</a>
   {% if ve_todo %}
   <a href="{% url 'emmac_a_verificar' %}"{% if pestania == 'certificados' %} class="activa" aria-current="page"{% endif %}>Certificados{% if n_certificados %} <b>{{ n_certificados }}</b>{% endif %}</a>
   <a href="{% url 'aprobaciones_condiciones' %}"{% if pestania == 'condiciones' %} class="activa" aria-current="page"{% endif %}>Cambios de condición{% if n_condiciones %} <b>{{ n_condiciones }}</b>{% endif %}</a>

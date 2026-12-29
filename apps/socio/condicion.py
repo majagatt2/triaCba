@@ -42,9 +42,11 @@ def precios():
 
 
 def carnet_a_cambiar(persona):
-    """El carnet que se cambia: si ya renovo, el del periodo nuevo. None si no es socio."""
+    """El carnet que se cambia: si ya renovo, el del periodo nuevo. None si no es socio o si todavia no le aprobaron el alta."""
+    from apps.requisitos.asociados import en_tramite
     sit = situacion_de(persona)
-    return (sit.renovacion or sit.actual) if sit.es_socio else None
+    carnet = (sit.renovacion or sit.actual) if sit.es_socio else None
+    return None if en_tramite(carnet) else carnet
 
 
 def opciones(carnet):

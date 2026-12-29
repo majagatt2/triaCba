@@ -9,7 +9,7 @@ from apps.registro.miniaturas import miniatura_html
 
 class AsociadoAdmin(admin.ModelAdmin):
     list_display = ('id','persona', 'fecha', 'inicio', 'tipoAsociado', 'entrenador', 'estado', 'asiste','fecha_emision_emmac', 'emmac_foto', 'get_vencimiento')
-    list_editable = ['entrenador', 'fecha_emision_emmac', 'estado','asiste', 'inicio']
+    list_editable = ['entrenador', 'fecha_emision_emmac', 'asiste', 'inicio']      # `estado` se calcula: apps/requisitos/asociados.py
     list_filter = ('tipoAsociado',  'con_entrenador',  'entrenador', 'estado','asiste','persona',)
     list_display_links = ('persona',)
     #search_fields = ('persona',)
@@ -22,6 +22,15 @@ class AsociadoAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         obj._usuario_emmac = request.user          # el EMMAC del carnet queda con quien lo cargo
         super().save_model(request, obj, form, change)
+        from apps.requisitos.asociados import asegurar, en_tramite
+        if obj.persona_id and obj.get_vigente and (en_tramite(obj) if change else True):
+            asegurar(obj, usuario=request.user)
+
+    def get_readonly_fields(self, request, obj=None):
+        # el alta se aprueba en Aprobaciones > Asociados; los carnets viejos (sin requisitos) se corrigen a mano
+        if obj is None or obj.requisitos.exists():
+            return tuple(self.readonly_fields) + ('estado',)
+        return self.readonly_fields
 
 
 class EmmacCambioInline(admin.TabularInline):
@@ -81,8 +90,13 @@ class AsociadoExportarAdmin(admin.ModelAdmin):
 class AsociadoPagosAdmin(admin.ModelAdmin):
     list_display = ('personaAsociada','tipoAsociadoPago','fechaPago','montoAbonado','formaPago','comprobante','confirm_pago' )
     list_filter = ('confirm_pago','personaAsociada',)
-    list_editable = ('confirm_pago',)
     list_display_links = ('personaAsociada',)
+
+    def get_readonly_fields(self, request, obj=None):
+        # el pago de un alta o renovacion se aprueba en Aprobaciones > Asociados
+        if obj is not None and obj.requisitos.exists():
+            return tuple(self.readonly_fields) + ('confirm_pago',)
+        return self.readonly_fields
 
     ordering = ('-fechaPago',)
     list_per_page = 10

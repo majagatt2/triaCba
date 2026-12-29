@@ -13,7 +13,8 @@ class SoloLectura:
 
     def has_delete_permission(self, request, obj=None):
         # sin esto, el Admin no dejaria borrar una inscripcion (borra tambien sus requisitos)
-        return request.user.has_perm('inscripcion.delete_inscripcion')
+        # (lo mismo con un asociado)
+        return request.user.has_perm('inscripcion.delete_inscripcion') or request.user.has_perm('socio.delete_asociado')
 
 
 class CambioInline(SoloLectura, admin.TabularInline):
@@ -25,8 +26,8 @@ class CambioInline(SoloLectura, admin.TabularInline):
 
 @admin.register(Requisito)
 class RequisitoAdmin(SoloLectura, admin.ModelAdmin):
-    list_display = ('inscripcion', 'tipo', 'estado', 'motivo', 'automatico', 'revisado_por', 'revisado_en')
+    list_display = ('persona', 'inscripcion', 'asociado', 'tipo', 'estado', 'motivo', 'automatico', 'revisado_por', 'revisado_en')
     list_filter = ('estado', 'tipo')
-    search_fields = ('inscripcion__persona__last_name', 'inscripcion__persona__dni')
-    list_select_related = ('inscripcion__persona', 'revisado_por')
+    search_fields = ('inscripcion__persona__last_name', 'inscripcion__persona__dni', 'asociado__persona__last_name', 'asociado__persona__dni')
+    list_select_related = ('inscripcion__persona', 'asociado__persona', 'revisado_por')
     inlines = [CambioInline]

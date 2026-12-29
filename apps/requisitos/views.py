@@ -35,6 +35,7 @@ MOTIVOS = {
                      'No encontramos el pago en la cuenta', 'El comprobante es de otro pago'],
     Requisito.MENOR: ['Faltan datos del adulto responsable', 'El DNI del responsable no es correcto'],
     Requisito.DESLINDE: ['Falta la firma'],
+    Requisito.ENTRENADOR: ['Tu entrenador no te confirmó', 'Elegí el entrenador con el que entrenás en el Kempes'],
 }
 
 
@@ -57,6 +58,8 @@ def _con_query(url, query):
 def _pestanias(activa, tipos):
     p = {'pestania': activa, 've_todo': Requisito.CERTIFICADO in tipos, 'n_esperando': srv.esperando(tipos).count(),
          'n_cola': srv.a_revisar(tipos).values('inscripcion').distinct().count()}
+    from apps.requisitos import asociados
+    p['n_asociados'] = asociados.a_revisar(tipos).values('asociado').distinct().count()
     if p['ve_todo']:
         from apps.socio.condicion import a_revisar as cambios
         p['n_certificados'] = srv_emmac.cantidad_pendientes()
@@ -156,13 +159,23 @@ def _fecha(texto):
     return date.fromisoformat(texto) if texto else None
 
 
+def datos_del_certificado(post):
+    """Lo que corrigio quien revisa un certificado; ValueError si la fecha no es valida."""
+    datos = {'vencimiento': _fecha(post.get('vencimiento'))}
+    if post.get('tipo') in dict(Emmac.TIPOS):
+        datos['tipo_certificado'] = post['tipo']
+        datos['nombre_certificado'] = (post.get('nombre_tipo') or '').strip()
+    return datos
+
+
 @hora_de_cordoba
 @login_required
 @solo_aprobadores
 @require_POST
 def revisar(request, pk):
     tipos = tipos_que_aprueba(request.user)
-    r = get_object_or_404(Requisito.objects.select_related('inscripcion__persona'), pk=pk, tipo__in=tipos)
+    r = get_object_or_404(Requisito.objects.select_related('inscripcion__persona'), pk=pk, tipo__in=tipos,
+                          inscripcion__isnull=False)
     insc = r.inscripcion
     elegidos, evento, reenviados, query = _filtros(request.POST, tipos)
     volver = _con_query(reverse('aprobaciones_ficha', args=[insc.pk]), query)
@@ -174,13 +187,10 @@ def revisar(request, pk):
     datos = {}
     if r.tipo == Requisito.CERTIFICADO:
         try:
-            datos['vencimiento'] = _fecha(request.POST.get('vencimiento'))
+            datos = datos_del_certificado(request.POST)
         except ValueError:
             messages.error(request, 'La fecha de vencimiento no es válida.')
             return redirect(volver)
-        if request.POST.get('tipo') in dict(Emmac.TIPOS):
-            datos['tipo_certificado'] = request.POST['tipo']
-            datos['nombre_certificado'] = (request.POST.get('nombre_tipo') or '').strip()
     try:
         if request.POST.get('accion') == 'aprobar':
             srv.aprobar(r, request.user, nota=request.POST.get('nota'), **datos)
@@ -268,7 +278,7 @@ def reenviar(request, token):
     r = srv.requisito_del_link(token)
     if r is None:
         return render(request, 'requisitos/reenviar.html', {'invalido': True}, status=404)
-    contexto = {'r': r, 'evento': r.inscripcion.eventoRelacionado, 'persona': r.inscripcion.persona,
+    contexto = {'r': r, 'evento': r.inscripcion.eventoRelacionado if r.inscripcion_id else None, 'persona': r.persona,
                 'abierto': srv.se_puede_reenviar(r)}
     if contexto['abierto']:
         form = form_de_reenvio(r, request.POST or None, request.FILES or None)
@@ -278,6 +288,6 @@ def reenviar(request, token):
         contexto['form'] = form
         if r.tipo == Requisito.CERTIFICADO:
             from apps.socio.views_emmac import datos_js
-            contexto.update(datos_js(r.inscripcion.persona))
+            contexto.update(datos_js(r.persona))
             contexto['emmac_nacimiento'] = ''           # la pagina es publica: no se expone la fecha de nacimiento
     return render(request, 'requisitos/reenviar.html', contexto)

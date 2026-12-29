@@ -1,0 +1,26 @@
+{% extends "base/index2.html" %}
+{% load persona_tags %}
+{% block content %}
+{% include "requisitos/_pestanias.html" %}
+<style>
+  .ap-fila { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr) auto; gap:12px; align-items:center; padding:12px 16px; border-bottom:1px solid #EEF2F6; color:inherit; }
+  .ap-fila:last-child { border-bottom:0; } a.ap-fila:hover { background:#F5F8FB; } .ap-fila b { color:#0E2A47; }
+  .ap-chips { display:flex; gap:6px; flex-wrap:wrap; }
+  @media (max-width:760px) { .ap-fila { grid-template-columns:1fr; } }
+</style>
+{% if cola %}<div class="ap-caja p-0">{% for a in cola %}
+  <a class="ap-fila" data-ventana="Aprobaciones" href="{% url 'aprobaciones_asociado' a.pk %}">
+    <div><b>{{ a.persona.last_name|title }}, {{ a.persona.first_name|title }}</b><div class="ap-sub">{% if a.renueva %}Renovación{% else %}Alta{% endif %} · {{ a.tipoAsociado }}</div></div>
+    <div class="ap-chips">{% for r in a.visibles %}{% include "requisitos/_chip.html" %}{% endfor %}</div>
+    <div class="ap-sub">Pedido el {{ a.fecha|date:"d/m/Y" }}</div>
+  </a>{% endfor %}</div>
+{% else %}<div class="ap-vacio"><i class="bi bi-check-circle-fill"></i> No hay altas ni renovaciones para revisar.</div>{% endif %}
+{% if esperando %}<h5 class="mt-4">Esperando al asociado</h5><p class="ap-sub">Rechazados que todavía no corrigió. El portal se lo recuerda por email a los 3 días.</p><div class="ap-caja p-0">{% for r in esperando %}
+  <a class="ap-fila" data-ventana="Aprobaciones" href="{% url 'aprobaciones_asociado' r.asociado_id %}">
+    <div><b>{{ r.asociado.persona.last_name|title }}, {{ r.asociado.persona.first_name|title }}</b><div class="ap-sub">{{ r.asociado.tipoAsociado }}</div></div>
+    <div>{{ r.get_tipo_display }}<div class="ap-sub">{{ r.motivo }}</div></div>
+    <div class="ap-sub">Rechazado el {{ r.revisado_en|date:"d/m/Y" }}{% if r.recordatorio_en %}<br>Recordado el {{ r.recordatorio_en|date:"d/m/Y" }}{% endif %}</div></a>{% endfor %}</div>{% endif %}
+{% if aprobados %}<h5 class="mt-4">Últimos aprobados</h5><div class="ap-caja p-0">{% for a in aprobados %}
+  <div class="ap-fila"><div>{% ficha a.persona %}</div><div>{{ a.tipoAsociado }}<div class="ap-sub">Del {{ a.inicio_periodo|date:"d/m/Y" }} al {{ a.get_vencimiento|date:"d/m/Y" }}</div></div>
+    <a class="ap-sub" data-ventana="Aprobaciones" href="{% url 'aprobaciones_asociado' a.pk %}">Ver lo aprobado</a></div>{% endfor %}</div>{% endif %}
+{% endblock %}

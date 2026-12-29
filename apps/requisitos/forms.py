@@ -35,7 +35,29 @@ class DeslindeForm(forms.Form):
     archivo = _archivo('Deslinde firmado (foto o PDF de hasta 2 MB)')
 
 
+class EntrenadorForm(forms.Form):
+    entrenador = forms.ModelChoiceField(label='Tu entrenador en el Kempes', queryset=None, empty_label='Elegí tu entrenador',
+                                        widget=forms.Select(attrs={'class': 'form-select'}))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from apps.socio.condicion import entrenadores
+        self.fields['entrenador'].queryset = entrenadores()
+
+
+def _form_de_asociado(r, datos, archivos):
+    from apps.requisitos.asociados import fecha_necesaria
+    if r.tipo == Requisito.CERTIFICADO:
+        return EmmacAtletaForm(datos, archivos, fecha_evento=fecha_necesaria(r.asociado), solo_emmac=True, para_asociarse=True)
+    if r.tipo == Requisito.PAGO:
+        c = r.cuota
+        return PagoForm(datos, archivos, initial={'monto': c.montoAbonado, 'fecha': c.fechaPago} if c else None)
+    return MenorForm(datos, archivos) if r.tipo == Requisito.MENOR else EntrenadorForm(datos, archivos)
+
+
 def form_de_reenvio(r, datos=None, archivos=None):
+    if r.asociado_id:
+        return _form_de_asociado(r, datos, archivos)
     insc = r.inscripcion
     if r.tipo == Requisito.CERTIFICADO:
         evento = insc.eventoRelacionado

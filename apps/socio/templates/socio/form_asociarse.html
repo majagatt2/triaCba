@@ -12,7 +12,7 @@
 </system.webServer>
 
     <div class="container">
-        {% include "inscripcion/_errores_formulario.html" with form_a=form titulo="Todavía NO se guardó" %}
+        {% include "inscripcion/_errores_formulario.html" with form_a=form form_b=form2 titulo="Todavía NO se guardó" %}
         <form  method="POST" class="needs-validation form-control text-white bg-black bg-opacity-75" enctype="multipart/form-data" onsubmit="send();move();">
             {% csrf_token %}
             {%  if user.is_authenticated%}
@@ -48,6 +48,8 @@
                         {{form.entrenador}}
                         <br>
 
+                        <div class="aviso-renovacion">{% if emmac_vigente %}<b>Ya tenés un EMMAC vigente</b> hasta el {{ emmac_vigente.vencimiento|date:"d/m/Y" }}: no hace falta que subas otro.{% else %}No tenés un EMMAC vigente cargado.{% endif %}
+                          <br><small>Para asociarte <b>con acceso al Kempes</b> hacen falta el EMMAC vigente y tu entrenador. La Asociación revisa cada cosa y te avisa por email.</small></div>
                         {{form.fecha_emision_emmac.label}}
                         {{form.fecha_emision_emmac}}
 
