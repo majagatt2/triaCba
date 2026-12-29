@@ -11,3 +11,4 @@ venv/
 *.tgz
 PENDIENTES.md
 *.code-workspace
+.DS_Store
