@@ -23,6 +23,7 @@ from apps.inscripcion.models import EventoCosto, Eventos, Inscripcion
 from apps.requisitos import servicio as srv
 from apps.requisitos.forms import form_de_reenvio
 from apps.requisitos.models import Requisito
+from apps.requisitos.pestanias import armar as _pestanias
 from apps.requisitos.permisos import hora_de_cordoba, solo_aprobador_general, solo_aprobadores, tipos_que_aprueba
 from apps.socio import emmac as srv_emmac
 from apps.socio.models import Emmac
@@ -53,18 +54,6 @@ def _filtros(datos, tipos):
 
 def _con_query(url, query):
     return url + ('?' + query if query else '')
-
-
-def _pestanias(activa, tipos):
-    p = {'pestania': activa, 've_todo': Requisito.CERTIFICADO in tipos, 'n_esperando': srv.esperando(tipos).count(),
-         'n_cola': srv.a_revisar(tipos).values('inscripcion').distinct().count()}
-    from apps.requisitos import asociados
-    p['n_asociados'] = asociados.a_revisar(tipos).values('asociado').distinct().count()
-    if p['ve_todo']:
-        from apps.socio.condicion import a_revisar as cambios
-        p['n_certificados'] = srv_emmac.cantidad_pendientes()
-        p['n_condiciones'] = cambios().count()
-    return p
 
 
 @hora_de_cordoba

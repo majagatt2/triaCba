@@ -15,12 +15,4 @@
     <div class="ap-sub">Pedido el {{ a.fecha|date:"d/m/Y" }}</div>
   </a>{% endfor %}</div>
 {% else %}<div class="ap-vacio"><i class="bi bi-check-circle-fill"></i> No hay altas ni renovaciones para revisar.</div>{% endif %}
-{% if esperando %}<h5 class="mt-4">Esperando al asociado</h5><p class="ap-sub">Rechazados que todavía no corrigió. El portal se lo recuerda por email a los 3 días.</p><div class="ap-caja p-0">{% for r in esperando %}
-  <a class="ap-fila" data-ventana="Aprobaciones" href="{% url 'aprobaciones_asociado' r.asociado_id %}">
-    <div><b>{{ r.asociado.persona.last_name|title }}, {{ r.asociado.persona.first_name|title }}</b><div class="ap-sub">{{ r.asociado.tipoAsociado }}</div></div>
-    <div>{{ r.get_tipo_display }}<div class="ap-sub">{{ r.motivo }}</div></div>
-    <div class="ap-sub">Rechazado el {{ r.revisado_en|date:"d/m/Y" }}{% if r.recordatorio_en %}<br>Recordado el {{ r.recordatorio_en|date:"d/m/Y" }}{% endif %}</div></a>{% endfor %}</div>{% endif %}
-{% if aprobados %}<h5 class="mt-4">Últimos aprobados</h5><div class="ap-caja p-0">{% for a in aprobados %}
-  <div class="ap-fila"><div>{% ficha a.persona %}</div><div>{{ a.tipoAsociado }}<div class="ap-sub">Del {{ a.inicio_periodo|date:"d/m/Y" }} al {{ a.get_vencimiento|date:"d/m/Y" }}</div></div>
-    <a class="ap-sub" data-ventana="Aprobaciones" href="{% url 'aprobaciones_asociado' a.pk %}">Ver lo aprobado</a></div>{% endfor %}</div>{% endif %}
 {% endblock %}

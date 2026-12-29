@@ -20,6 +20,11 @@
   </div>
 </div>
 
+{% if emails %}<section class="ap-caja"><h4>Emails al asociado</h4><ul class="list-unstyled mb-0">{% for e in emails %}
+  <li class="mt-2">{% if e.ok %}<span class="ap-chip aprobado"><i class="bi bi-envelope-check"></i> Enviado</span>{% else %}<span class="ap-chip rechazado"><i class="bi bi-envelope-x"></i> No salió</span>{% endif %}
+    {{ e.creado|date:"d/m/Y H:i" }} · <b>{{ e.asunto }}</b> <span class="ap-sub">{% if e.para %}a {{ e.para }}{% endif %}{% if not e.ok %} · {{ e.error }}{% endif %}</span>
+    {% if e.texto and ve_motivos %}<details><summary class="ap-sub">Ver lo que decía</summary><div class="ap-sub" style="white-space:pre-line">{{ e.texto }}</div></details>{% endif %}</li>{% endfor %}</ul></section>{% endif %}
+
 {% for b in bloques %}{% with r=b.r %}
 {% if r.a_revisar or r.estado == 'rechazado' %}
 <section class="ap-caja" id="r{{ r.pk }}">

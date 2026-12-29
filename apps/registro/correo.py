@@ -60,7 +60,8 @@ def enviar_html(asunto, plantilla, contexto, destinatarios, reply_to=None, image
     imagenes: {'qr': bytes_png} para mostrarlas adentro del mail con <img src="cid:qr">.
     persona: a quien es, para el registro, si no viene en el contexto."""
     destinatarios = [d for d in dict.fromkeys(destinatarios) if d]
-    if not destinatarios:
+    if not destinatarios:                   # sin email cargado: tampoco salio, y tiene que quedar a la vista
+        _anotar(asunto, plantilla, contexto, destinatarios, persona, error='No tiene un email cargado')
         return False
     texto = ''
     try:

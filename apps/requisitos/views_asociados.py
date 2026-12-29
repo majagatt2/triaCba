@@ -1,7 +1,7 @@
 """
 Altas y renovaciones de asociados en Aprobaciones (29/12/2026; reglas en asociados.py).
 
-- /aprobaciones/asociados/        para revisar, esperando al asociado y ultimos aprobados
+- /aprobaciones/asociados/        para revisar (y /esperando/ y /aprobados/, sus otras pestañas)
 - /aprobaciones/asociados/<pk>/   ficha: cada requisito con su archivo al lado, Aprobar / Rechazar
 Alejandro (grupo Aprobador) ve todo; Guada (Aprobador de pagos), solo el pago.
 """
@@ -12,9 +12,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from apps.requisitos import asociados as srv
 from apps.requisitos.models import Requisito
+from apps.requisitos.pestanias import armar as _pestanias
 from apps.requisitos.permisos import hora_de_cordoba, solo_aprobadores, tipos_que_aprueba
 from apps.requisitos.servicio import ErrorRequisito, archivo_real
-from apps.requisitos.views import MOTIVOS, _pestanias, _vista_archivo, datos_del_certificado
+from apps.requisitos.views import MOTIVOS, _vista_archivo, datos_del_certificado
 from apps.socio.condicion import entrenadores, pesos
 from apps.socio.models import Asociado, Emmac
 
@@ -42,10 +43,30 @@ def lista(request):
     cola = _marcar_renovaciones(list(srv.cola(tipos)))
     for a in cola:
         a.visibles = [r for r in a.requisitos.all() if r.tipo in tipos and r.estado != Requisito.NO_CORRESPONDE]
-    aprobados = (Asociado.objects.filter(estado=True, requisitos__isnull=False).annotate(cuando=Max('requisitos__revisado_en'))
-                 .select_related('persona', 'tipoAsociado').order_by('-cuando')[:15])
-    return render(request, 'requisitos/asociados.html', {
-        'cola': cola, 'esperando': srv.esperando(tipos), 'aprobados': aprobados, **_pestanias('asociados', tipos)})
+    return render(request, 'requisitos/asociados.html', {'cola': cola, **_pestanias('asociados', tipos)})
+
+
+@hora_de_cordoba
+@login_required
+@solo_aprobadores
+def esperando(request):
+    tipos = tipos_que_aprueba(request.user)
+    filas = list(srv.esperando(tipos))
+    ultimos = srv.ultimo_email({r.asociado.persona_id for r in filas})
+    for r in filas:
+        e = ultimos.get(r.asociado.persona_id)
+        r.email = e if e and e.creado >= r.revisado_en else None        # el del rechazo o su recordatorio, no uno anterior
+    return render(request, 'requisitos/asociados_esperando.html', {'filas': filas, **_pestanias('asociados_esperando', tipos)})
+
+
+@hora_de_cordoba
+@login_required
+@solo_aprobadores
+def aprobados(request):
+    lista = (Asociado.objects.filter(estado=True, requisitos__isnull=False).annotate(cuando=Max('requisitos__revisado_en'))
+             .select_related('persona', 'tipoAsociado').order_by('-cuando')[:30])
+    return render(request, 'requisitos/asociados_aprobados.html', {
+        'aprobados': lista, **_pestanias('asociados_aprobados', tipos_que_aprueba(request.user))})
 
 
 def _datos_pago(r, user):
@@ -95,8 +116,21 @@ def ficha(request, pk):
     p = a.persona
     return render(request, 'requisitos/asociado.html', {
         'a': a, 'p': p, 'bloques': bloques, 'anterior': anterior, 'fecha_necesaria': srv.fecha_necesaria(a), 'tipos_certificado': Emmac.TIPOS,
+        'emails': srv.emails_de(a), 've_motivos': Requisito.CERTIFICADO in tipos,
         'entrenadores': entrenadores(), 'dni_url': p.fotoDni.url if p.fotoDni and p.fotoDni.name != 'foto Dni' else '',
         'siguiente': srv.cola(tipos).exclude(pk=a.pk).first(), **_pestanias('asociados', tipos)})
+
+
+def _contar_email(request, a, r):
+    """Despues de rechazar: dice si el email salio de verdad (queda anotado en la ficha)."""
+    e = srv.ultimo_email([a.persona_id]).get(a.persona_id)
+    r.refresh_from_db(fields=['revisado_en'])
+    if not e or e.creado < r.revisado_en:
+        messages.success(request, 'Rechazado. Le quedó el aviso en su cuenta.')
+    elif e.ok:
+        messages.success(request, f'Rechazado. Se le avisó en su cuenta y por email a {e.para}.')
+    else:
+        messages.warning(request, 'Rechazado. Le quedó el aviso en su cuenta, pero el email no salió: conviene avisarle por teléfono.')
 
 
 def _revisar(request, a, tipos):
@@ -122,7 +156,7 @@ def _revisar(request, a, tipos):
         elif post.get('accion') == 'rechazar':
             srv.rechazar(r, request.user, post.get('motivo'), solo_no_alcanza=post.get('solo_no_alcanza') == '1',
                          vencimiento=datos.get('vencimiento'))
-            messages.success(request, 'Rechazado. Se le avisó en su cuenta y por email.')
+            _contar_email(request, a, r)
     except ErrorRequisito as e:
         messages.error(request, str(e))
         return volver

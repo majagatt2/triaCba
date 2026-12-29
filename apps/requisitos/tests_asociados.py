@@ -1,6 +1,7 @@
 """Alta y renovacion de asociado con requisitos: pedido, aprobacion, rechazo, reenvio, recordatorio y permisos (29/12/2026)."""
 import io
 from datetime import timedelta
+from unittest import mock
 
 from django.contrib.auth.models import Group
 from django.core import mail
@@ -87,7 +88,7 @@ class AsociadosTests(TestCase):
         self.assertEqual(certificados_sueltos().count(), 0)                 # se revisa en el alta, no suelto
         self.assertContains(self.client.get(reverse('carnet')), 'Tu asociación está en revisión')
         self.client.force_login(self.ale)
-        self.assertContains(self.client.get(reverse('aprobaciones')), 'Asociados <b>1</b>')
+        self.assertContains(self.client.get(reverse('aprobaciones')), '<span>Asociados</span> <b>1</b>')
         self.assertContains(self.client.get(reverse('hoy')), 'Altas y renovaciones de asociados para aprobar')
         self.assertContains(self.client.get(reverse('aprobaciones_asociados')), 'Alta · Mayores con acceso')
         self.assertContains(self.client.get(reverse('aprobaciones_asociado', args=[a.pk])), 'Rechazar y avisarle')
@@ -256,6 +257,51 @@ class AsociadosTests(TestCase):
         self.assertEqual(self.estados(a), {'certificado': 'pendiente', 'entrenador': 'pendiente', 'pago': 'aprobado'})
         self.client.force_login(self.ana)
         self.assertEqual(self.client.get(reverse('aprobaciones_asociados')).status_code, 302)
+
+    def test_primero_la_parte_y_debajo_sus_pestanias(self):
+        a = self.alta()
+        self.client.force_login(self.ale)
+
+        def partes(nombre, *args):
+            r = self.client.get(reverse(nombre, args=args))
+            self.assertEqual(r.status_code, 200)
+            return {x['titulo']: x['n'] for x in r.context['areas']}, r.context['area'], [x['titulo'] for x in r.context['pestanias']]
+        areas, area, tabs = partes('aprobaciones')
+        self.assertEqual((areas['Inscripciones'], areas['Asociados'], area, tabs), (0, 1, 'Inscripciones', ['Para revisar', 'Esperando al atleta']))
+        de_asociados = ['Para revisar', 'Esperando al asociado', 'Últimos aprobados', 'Cambios de condición']
+        for nombre, args in (('aprobaciones_asociados', ()), ('aprobaciones_asociados_esperando', ()), ('aprobaciones_asociados_aprobados', ()),
+                             ('aprobaciones_condiciones', ()), ('aprobaciones_asociado', (a.pk,))):
+            self.assertEqual(partes(nombre, *args)[1:], ('Asociados', de_asociados))
+        for nombre in ('emmac_a_verificar', 'aprobaciones_certificados', 'carga_inicial'):
+            self.assertEqual(partes(nombre)[1:], ('Certificados', ['A verificar', 'Corregir', 'Carga inicial']))
+        self.client.force_login(self.guada)
+        areas, _, tabs = partes('aprobaciones_asociados')
+        self.assertEqual((list(areas), tabs), (['Inscripciones', 'Asociados'], de_asociados[:3]))
+
+    @mock.patch('django.db.transaction.on_commit', lambda f, **k: f())          # como en el portal: el email sale antes de responder
+    def test_queda_asentado_el_email_del_rechazo(self):
+        a = self.alta()
+        self.assertContains(self.revisar(a, 'pago', 'rechazar', motivo='No se lee'), f'por email a {self.ana.email}')
+        url = reverse('aprobaciones_asociado', args=[a.pk])
+        r = self.client.get(url)
+        self.assertContains(r, 'Emails al asociado')
+        self.assertContains(r, 'Motivo: No se lee')
+        self.assertContains(self.client.get(reverse('aprobaciones_asociados_esperando')), 'Email enviado el')
+        with mock.patch('apps.registro.correo.EmailMultiAlternatives.send', side_effect=OSError('sin red')):
+            self.assertContains(self.revisar(a, 'entrenador', 'rechazar', motivo='No te confirmó'), 'el email no salió')
+        self.assertContains(self.client.get(url), 'OSError: sin red')
+        self.assertContains(self.client.get(reverse('aprobaciones_asociados_esperando')), 'El email no salió')
+        self.client.force_login(self.guada)                    # el email puede nombrar el motivo de otro requisito
+        r = self.client.get(url)
+        self.assertContains(r, 'Emails al asociado')
+        self.assertNotContains(r, 'No te confirmó')
+
+    @mock.patch('django.db.transaction.on_commit', lambda f, **k: f())          # como en el portal: el email sale antes de responder
+    def test_sin_email_cargado_tambien_queda_a_la_vista(self):
+        a = self.alta()
+        type(self.ana).objects.filter(pk=self.ana.pk).update(email='')
+        self.assertContains(self.revisar(a, 'pago', 'rechazar', motivo='No se lee'), 'el email no salió')
+        self.assertContains(self.client.get(reverse('aprobaciones_asociado', args=[a.pk])), 'No tiene un email cargado')
 
     def test_dos_personas_a_la_vez(self):
         a = self.alta()

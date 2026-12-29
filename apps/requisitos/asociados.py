@@ -282,6 +282,24 @@ def _reenviar_pago(r, a, datos):
 
 # ------------------------------------------------------------------------------------- avisos y emails
 
+ASUNTO_RECHAZO, ASUNTO_RECORDATORIO, ASUNTO_ACTIVO = (
+    'Hay que corregir algo de tu asociación', 'Recordatorio: falta corregir tu asociación', 'Tu asociación está aprobada')
+
+
+def emails_de(a):
+    """Los emails de este pedido que salieron o fallaron, el mas nuevo primero (los anota registro/correo.py)."""
+    from apps.avisos.models import EmailEnviado
+    return EmailEnviado.objects.filter(persona=a.persona_id, asunto__in=(ASUNTO_RECHAZO, ASUNTO_RECORDATORIO, ASUNTO_ACTIVO),
+                                       creado__date__gte=a.fecha)
+
+
+def ultimo_email(personas):
+    """{persona_id: su ultimo email de rechazo o recordatorio}, con una sola consulta."""
+    from apps.avisos.models import EmailEnviado
+    qs = EmailEnviado.objects.filter(persona__in=personas, asunto__in=(ASUNTO_RECHAZO, ASUNTO_RECORDATORIO))
+    return {e.persona_id: e for e in qs.order_by('creado', 'pk')}
+
+
 def _base():
     return settings.SITIO_URL.rstrip('/')
 
@@ -300,7 +318,7 @@ def _avisar_activo(a):
     parrafos = ['Revisamos todo y tu asociación ya está aprobada.', texto]
     if a.inicio_periodo > hoy_cordoba():
         parrafos.append('Hasta que empiece el período nuevo sigue valiendo tu carnet actual.')
-    transaction.on_commit(lambda: _email(a, 'Tu asociación está aprobada', parrafos, reverse('carnet'), 'Ver mi carnet'))
+    transaction.on_commit(lambda: _email(a, ASUNTO_ACTIVO, parrafos, reverse('carnet'), 'Ver mi carnet'))
 
 
 def enviar_email(a, requisitos, recordatorio=False):
@@ -312,7 +330,7 @@ def enviar_email(a, requisitos, recordatorio=False):
         url, final = reverse('carnet'), 'Entrá a tu carnet: ahí está el botón para corregir cada cosa.'
     primero = ('Tu asociación todavía no está activa: falta que corrijas lo que te pedimos.' if recordatorio
                else 'Revisamos tu asociación y hay algo para corregir. No hace falta que te asocies de nuevo.')
-    return _email(a, 'Recordatorio: falta corregir tu asociación' if recordatorio else 'Hay que corregir algo de tu asociación',
+    return _email(a, ASUNTO_RECORDATORIO if recordatorio else ASUNTO_RECHAZO,
                   [primero, *lineas, final], url, 'Corregirlo')
 
 

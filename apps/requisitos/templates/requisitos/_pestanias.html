@@ -1,13 +1,9 @@
-{% comment %} Pestañas del escritorio de aprobacion y estilos compartidos. {% endcomment %}
+{% comment %} Escritorio de aprobacion: primero que se aprueba (Inscripciones, Asociados o Certificados) y debajo sus pestañas.
+Lo arma requisitos/pestanias.py. {% endcomment %}
 {% include "requisitos/_estilos.html" %}
-<nav class="ap-tabs" aria-label="Aprobaciones">
-  <a href="{% url 'aprobaciones' %}"{% if pestania == 'cola' %} class="activa" aria-current="page"{% endif %}>Inscripciones{% if n_cola %} <b>{{ n_cola }}</b>{% endif %}</a>
-  <a href="{% url 'aprobaciones_esperando' %}"{% if pestania == 'esperando' %} class="activa" aria-current="page"{% endif %}>Esperando al atleta{% if n_esperando %} <b class="gris">{{ n_esperando }}</b>{% endif %}</a>
-  <a href="{% url 'aprobaciones_asociados' %}"{% if pestania == 'asociados' %} class="activa" aria-current="page"{% endif %}>Asociados{% if n_asociados %} <b>{{ n_asociados }}</b>{% endif %}</a>
-  {% if ve_todo %}
-  <a href="{% url 'emmac_a_verificar' %}"{% if pestania == 'certificados' %} class="activa" aria-current="page"{% endif %}>Certificados{% if n_certificados %} <b>{{ n_certificados }}</b>{% endif %}</a>
-  <a href="{% url 'aprobaciones_condiciones' %}"{% if pestania == 'condiciones' %} class="activa" aria-current="page"{% endif %}>Cambios de condición{% if n_condiciones %} <b>{{ n_condiciones }}</b>{% endif %}</a>
-  <a href="{% url 'aprobaciones_certificados' %}"{% if pestania == 'corregir' %} class="activa" aria-current="page"{% endif %}>Corregir certificado</a>
-  <a href="{% url 'carga_inicial' %}"{% if pestania == 'carga' %} class="activa" aria-current="page"{% endif %}>Carga inicial</a>
-  {% endif %}
+<nav class="ap-areas" aria-label="Qué querés aprobar">{% for x in areas %}
+  <a href="{% url x.url %}"{% if x.activa %} class="activa" aria-current="true"{% endif %}><i class="bi {{ x.icono }}"></i> <span>{{ x.titulo }}</span>{% if x.n %} <b>{{ x.n }}</b>{% endif %}</a>{% endfor %}
+</nav>
+<nav class="ap-tabs" aria-label="{{ area }}">{% for x in pestanias %}
+  <a href="{% url x.url %}"{% if x.activa %} class="activa" aria-current="page"{% endif %}>{{ x.titulo }}{% if x.n %} <b{% if x.gris %} class="gris"{% endif %}>{{ x.n }}</b>{% endif %}</a>{% endfor %}
 </nav>
