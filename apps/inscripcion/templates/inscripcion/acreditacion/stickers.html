@@ -35,6 +35,26 @@
       {% endfor %}
     </div>
     {% endfor %}
+    <div id="stk-cuenta" class="acr-tag" style="margin-bottom:12px;white-space:normal"></div>
+    <script>
+      (function () {
+        var MAX = {{ maximo }}, d = document.getElementById('id_desde'), h = document.getElementById('id_hasta'),
+            info = document.getElementById('stk-cuenta');
+        function ajustar(e) {
+          var a = parseInt(d.value, 10), b = parseInt(h.value, 10);
+          if (isNaN(a)) { h.removeAttribute('min'); h.removeAttribute('max'); info.textContent = 'Hasta ' + MAX + ' números por tanda.'; return; }
+          h.min = a; h.max = a + MAX - 1;
+          if (e && e.type === 'change' && !isNaN(b)) {
+            if (b < a) h.value = b = a;
+            if (b > a + MAX - 1) h.value = b = a + MAX - 1;
+          }
+          info.textContent = isNaN(b) ? 'Hasta puede ir de ' + a + ' a ' + (a + MAX - 1) + '.'
+            : (b - a + 1) + ' números (del ' + a + ' al ' + b + '). Máximo ' + MAX + ': hasta el ' + (a + MAX - 1) + '.';
+        }
+        d.min = 1; d.addEventListener('input', ajustar); d.addEventListener('change', ajustar);
+        h.addEventListener('input', ajustar); h.addEventListener('change', ajustar); ajustar();
+      })();
+    </script>
     <datalist id="colores">{% for nombre, hex in colores.items %}<option value="{{ hex|lower }}">{{ nombre }}</option>{% endfor %}</datalist>
     <button type="submit" class="btn btn-primary" onclick="setTimeout(()=>{this.disabled=true;this.textContent='Generando… (unos segundos)'},0)">Generar</button>
   </form>
