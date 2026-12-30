@@ -20,6 +20,8 @@ class LectorTests(SimpleTestCase):
             'Monto 68750.00\nOperacion 123456789': 68750,
             'Enviaste\n$ 50.000\nA Juan Perez\nSaldo disponible $ 1.250.000': 50000,
             'Sin importes, solo el numero de operacion 93847562934': None,
+            'Importe\n$ 175\nOperacion 12345678': None,                     # menos de $1.000: mal leido
+            'Pagaste $ 175\nTotal $ 175.000': 175000,
         }
         for texto, monto in casos.items():
             self.assertEqual(lector.buscar_monto(texto), monto, texto)

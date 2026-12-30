@@ -441,6 +441,12 @@ class AsociadosTests(TestCase):
         self.assertContains(ficha, 'En el comprobante se lee $185.000 y declaró $185.625.')
         self.assertNotContains(ficha, 'El comprobante es el mismo archivo')
 
+    def test_diferencia_de_hasta_100_no_avisa(self):
+        with mock.patch('apps.socio.lector_comprobante.leer', return_value={'monto': 185525, 'fecha': None}):
+            a = self.alta()
+        self.client.force_login(self.ale)
+        self.assertNotContains(self.client.get(reverse('aprobaciones_asociado', args=[a.pk])), 'En el comprobante se lee')
+
     def test_no_ofrece_opciones_sin_precio(self):
         escuela = AsociadoTipo.objects.create(tipoAsociado='Escuela')
         gratis = AsociadoCosto.objects.create(tipoSocio=escuela, formaPago=self.costo[self.sin.pk].formaPago, precio=0)

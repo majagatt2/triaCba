@@ -309,7 +309,7 @@ def emails_de(a):
     """Los emails de este pedido que salieron o fallaron, el mas nuevo primero (los anota registro/correo.py)."""
     from apps.avisos.models import EmailEnviado
     return EmailEnviado.objects.filter(persona=a.persona_id, asunto__in=(ASUNTO_RECHAZO, ASUNTO_RECORDATORIO, ASUNTO_ACTIVO),
-                                       creado__date__gte=a.fecha)
+                                       creado__date__gte=a.fecha - timedelta(days=1))   # un dia de margen: fecha del pedido y hora UTC del email no coinciden de noche
 
 
 def ultimo_email(personas):

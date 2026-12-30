@@ -105,7 +105,8 @@ def _datos_pago(r, user):
         alertas.append(f'La opción elegida ("{o}") no tiene precio cargado.')
     if pagado < precio:
         alertas.append(f'Informó {pesos(precio - pagado)} menos que la cuota de {a.tipoAsociado}.')
-    if c.monto_leido is not None and c.monto_leido != pagado:
+    from apps.tesoreria.conciliacion import TOLERANCIA            # $100, como en Conciliar pagos
+    if c.monto_leido is not None and abs(c.monto_leido - pagado) > TOLERANCIA:
         alertas.append(f'En el comprobante se lee {pesos(c.monto_leido)} y declaró {pesos(pagado)}.')
     repetido = _comprobante_repetido(c)
     if repetido:

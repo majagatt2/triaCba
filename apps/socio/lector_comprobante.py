@@ -23,10 +23,11 @@ IMPORTE = re.compile(r'(\$\s*)?(\d{1,3}(?:[.\s]\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d
 FECHA_NUM = re.compile(r'\b(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})\b')
 FECHA_TXT = re.compile(r'\b(\d{1,2})\s*(?:de\s+)?([a-záéíóú]{3,10})\.?\s*(?:de\s+|del\s+)?(\d{4})\b', re.I)
 SEGUNDOS = 40
+MINIMO = 1000          # menos es un error de lectura: en la inscripcion 3217 leyo $175 por $175.000
 
 
 def _entero(texto):
-    """'103.125,00' -> 103125; '103125.00' -> 103125; None si no es un importe razonable."""
+    """'103.125,00' -> 103125; '103125.00' -> 103125; None si no es un importe razonable (menos de $1.000 o mas de 99 millones)."""
     t = texto.replace(' ', '')
     if re.search(r',\d{1,2}$', t):
         t = t.rsplit(',', 1)[0]
@@ -36,7 +37,7 @@ def _entero(texto):
     if not t.isdigit():
         return None
     n = int(t)
-    return n if 100 <= n <= 99_999_999 else None
+    return n if MINIMO <= n <= 99_999_999 else None
 
 
 def buscar_monto(texto):
