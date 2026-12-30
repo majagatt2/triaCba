@@ -675,8 +675,9 @@ class StaffOClaveMixin:
 
 
 class SeguroListAsociados(StaffOClaveMixin, ListView):
+    """Los "Sin Entrenador" se sacan aca (antes, en la plantilla) para que el Nº sea correlativo."""
     model = Asociado
-    queryset = Asociado.objects.filter(estado=True).select_related('persona', 'tipoAsociado', 'entrenador').prefetch_related('persona__emmacs')
+    queryset = Asociado.objects.filter(estado=True).exclude(entrenador__nombre='Sin Entrenador').select_related('persona', 'tipoAsociado', 'entrenador').prefetch_related('persona__emmacs')
     template_name = 'seguro/lista_seguro_asociados.html'
     ordering = ['persona',]
 

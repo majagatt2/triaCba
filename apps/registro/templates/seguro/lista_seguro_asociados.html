@@ -38,7 +38,6 @@
             {% if object_list %}
                 {% for s in object_list %}
 
-                {% if  s.entrenador.nombre != 'Sin Entrenador'%}
                 <tr >
                     <td>{{forloop.counter}}</td>
 
@@ -55,7 +54,6 @@
                     {% endif %}
 
                 </tr>
-                {% endif %}
                 {% endfor %}
             {% endif %}
         </tbody>

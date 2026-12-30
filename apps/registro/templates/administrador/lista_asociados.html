@@ -7,6 +7,7 @@
     <div class="lista-acciones" style="margin-top:0">
         <h3 style="margin:0">Socios activos <span class="text-muted" style="font-size:1rem">({{ object_list|length }})</span></h3>
         <div class="lista-botones">
+            <button type="button" class="btn btn-sm btn-outline-primary" id="soc-sin-kempes" aria-pressed="false">Activos sin Kempes</button>
             <a class="btn btn-sm btn-success" href="?exportar=xlsx"><i class="bi bi-file-earmark-excel"></i> Exportar a Excel</a>
         </div>
     </div>
@@ -14,8 +15,13 @@
         <span class="estado-tag estado-aprobado">EMMAC vencido</span> ·
         <span class="estado-tag estado-pendiente">Carnet vencido</span> (hay que renovar o desactivar).</p>
 
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+        <input type="search" id="soc-buscar" class="form-control form-control-sm" style="max-width:280px" placeholder="Buscar en toda la tabla…">
+        <span class="text-muted small" id="soc-cuenta"></span>
+        <a href="#" class="small" id="soc-limpiar" hidden>Quitar filtros</a>
+    </div>
     <div style="overflow-x:auto;">
-    <table class="table datatable">
+    <table class="table table-hover" id="soc-tabla">
         <thead>
             <tr class="table-info">
                 <th></th>
@@ -29,6 +35,7 @@
                 <th>Tipo de socio</th>
                 <th>Entrenador</th>
                 <th>Nº EMMAC</th>
+                <th>Kempes</th>
             </tr>
         </thead>
         <tbody>
@@ -45,13 +52,102 @@
                 <td>{{ s.tipoAsociado }}</td>
                 <td>{{ s.entrenador }}</td>
                 <td>{{ s.numero_emmac }}</td>
+                <td>{% if s.tipoAsociado.acceso_kempes %}Sí{% else %}No{% endif %}</td>
             </tr>
             {% endwith %}{% empty %}
-            <tr><td colspan="11"><h4>No hay socios activos</h4></td></tr>
+            <tr><td colspan="12"><h4>No hay socios activos</h4></td></tr>
             {% endfor %}
         </tbody>
     </table>
     </div>
+<style>
+  #soc-tabla thead th { cursor: pointer; white-space: nowrap; vertical-align: top; }
+  #soc-tabla thead th[data-orden="1"]::after { content: " ▲"; font-size: .7em; }
+  #soc-tabla thead th[data-orden="-1"]::after { content: " ▼"; font-size: .7em; }
+  #soc-tabla thead tr.soc-filtros th { cursor: default; padding: 2px 4px; }
+  #soc-tabla .soc-filtros .form-control, #soc-tabla .soc-filtros .form-select { font-size: .8rem; padding: 2px 6px; min-width: 70px; }
+  #soc-tabla .soc-filtros .puesto { border-color: #17466A; background-color: #EAF2F8; }
+</style>
+<script>
+/* Filtro por columna (texto o lista si hay pocos valores), busqueda general y orden al tocar el titulo. */
+(function () {
+  var tabla = document.getElementById('soc-tabla');
+  if (!tabla) return;
+  var titulos = Array.from(tabla.tHead.rows[0].cells);
+  var filas = Array.from(tabla.tBodies[0].rows).filter(function (f) { return f.cells.length === titulos.length; });
+  var buscar = document.getElementById('soc-buscar'), cuenta = document.getElementById('soc-cuenta'),
+      limpiar = document.getElementById('soc-limpiar'), boton = document.getElementById('soc-sin-kempes');
+  function txt(f, i) { return f.cells[i].textContent.replace(/\s+/g, ' ').trim(); }
+  function norm(t) { return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  var filaFiltros = tabla.tHead.insertRow(), controles = [];
+  titulos.forEach(function (th, i) {
+    var celda = document.createElement('th'), ctl = null;
+    filaFiltros.appendChild(celda);
+    if (i === 0) return;
+    var valores = Array.from(new Set(filas.map(function (f) { return txt(f, i); }))).sort();
+    if (valores.length <= 15) {
+      ctl = document.createElement('select'); ctl.className = 'form-select form-select-sm';
+      ctl.add(new Option('Todos', ''));
+      valores.forEach(function (v) { ctl.add(new Option(v || '(vacío)', v || '\u0000')); });
+      ctl.dataset.exacto = '1';
+    } else {
+      ctl = document.createElement('input'); ctl.type = 'search'; ctl.className = 'form-control form-control-sm';
+      ctl.placeholder = 'Filtrar';
+    }
+    ctl.dataset.col = i; ctl.setAttribute('aria-label', 'Filtrar ' + th.textContent.trim());
+    ctl.addEventListener('input', aplicar);
+    celda.appendChild(ctl); controles.push(ctl);
+    if (th.textContent.trim() === 'Kempes') boton.dataset.col = i;
+  });
+  filaFiltros.className = 'soc-filtros';
+  function aplicar() {
+    var q = norm(buscar.value.trim()), visibles = 0, alguno = !!q;
+    controles.forEach(function (c) { c.classList.toggle('puesto', !!c.value); if (c.value) alguno = true; });
+    filas.forEach(function (f) {
+      var ok = !q || norm(f.textContent).indexOf(q) >= 0;
+      controles.forEach(function (c) {
+        if (!ok || !c.value) return;
+        var v = txt(f, +c.dataset.col);
+        ok = c.dataset.exacto ? (c.value === '\u0000' ? v === '' : v === c.value) : norm(v).indexOf(norm(c.value)) >= 0;
+      });
+      f.hidden = !ok; if (ok) visibles++;
+    });
+    cuenta.textContent = visibles + ' de ' + filas.length;
+    limpiar.hidden = !alguno;
+    var k = controles.find(function (c) { return c.dataset.col === boton.dataset.col; }),
+        sit = controles.find(function (c) { return titulos[+c.dataset.col].textContent.trim() === 'Situación'; });
+    var activo = k && k.value === 'No' && sit && sit.value === 'Activo';
+    boton.classList.toggle('btn-primary', activo); boton.classList.toggle('btn-outline-primary', !activo);
+    boton.setAttribute('aria-pressed', activo);
+  }
+  buscar.addEventListener('input', aplicar);
+  limpiar.addEventListener('click', function (e) {
+    e.preventDefault(); buscar.value = ''; controles.forEach(function (c) { c.value = ''; }); aplicar();
+  });
+  boton.addEventListener('click', function () {
+    var k = controles.find(function (c) { return c.dataset.col === boton.dataset.col; }),
+        sit = controles.find(function (c) { return titulos[+c.dataset.col].textContent.trim() === 'Situación'; });
+    var poner = boton.getAttribute('aria-pressed') !== 'true';
+    if (k) k.value = poner ? 'No' : '';
+    if (sit) sit.value = poner && Array.from(sit.options).some(function (o) { return o.value === 'Activo'; }) ? 'Activo' : '';
+    aplicar();
+  });
+  titulos.forEach(function (th, i) {
+    if (i === 0) return;
+    th.addEventListener('click', function () {
+      var orden = th.dataset.orden === '1' ? -1 : 1;
+      titulos.forEach(function (t) { delete t.dataset.orden; }); th.dataset.orden = orden;
+      var clave = function (f) { var c = f.cells[i]; return c.dataset.content || txt(f, i); };
+      var num = filas.every(function (f) { var v = clave(f); return v === '' || !isNaN(v); });
+      filas.sort(function (a, b) {
+        var x = clave(a), y = clave(b);
+        return orden * (num ? (+x || 0) - (+y || 0) : x.localeCompare(y, 'es'));
+      }).forEach(function (f) { tabla.tBodies[0].appendChild(f); });
+    });
+  });
+  aplicar();
+})();
+</script>
 {% endif %}
 {% endif %}
 {% endblock  %}
