@@ -331,3 +331,7 @@ if os.environ.get('DB_LOCAL_SQLITE') == '1':
 if os.environ.get('LOCAL_SYNCDB') == '1':
     MIGRATION_MODULES = {app: None for app in [
         'escuela', 'registro', 'socio', 'inscripcion', 'usuarios', 'emails', 'tesoreria', 'avisos', 'requisitos']}
+
+
+# Archivos que no se sirven por /media/ (ej.: PDF de stickers, llevan el codigo secreto de la tanda).
+PRIVADO_ROOT = Path(MEDIA_ROOT).parent / 'privado'

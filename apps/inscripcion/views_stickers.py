@@ -2,13 +2,15 @@
 Generador de stickers con QR (etapa 3 del QR, 30/12/2026). Solo el staff.
 
 - /inscripcion/acreditacion/stickers/             formulario (rango y colores) y tandas anteriores
-- /inscripcion/acreditacion/stickers/<id>/pdf/    el PDF del pliego (se vuelve a armar cada vez, igual)
+- /inscripcion/acreditacion/stickers/<id>/pdf/    descarga el PDF del pliego. Se arma una sola vez (al generar la
+  tanda) y queda en PRIVADO_ROOT/stickers/, fuera de /media/ porque lleva el codigo secreto.
 """
 import re
+from pathlib import Path
 
 from django import forms
 from django.contrib.admin.views.decorators import staff_member_required
-from django.http import HttpResponse
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.conf import settings
 
@@ -42,6 +44,18 @@ class ImpresionForm(forms.ModelForm):
         return datos
 
 
+def archivo_pdf(imp):
+    """Ruta del PDF de la tanda; lo arma si todavia no existe (tandas anteriores a este cambio)."""
+    ruta = Path(settings.PRIVADO_ROOT) / 'stickers' / f'stickers_{imp.desde}-{imp.hasta}_{imp.juego}.pdf'
+    if not ruta.exists():
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        temporal = ruta.with_suffix('.tmp')
+        temporal.write_bytes(stickers.pdf(imp.desde, imp.hasta, imp.juego, imp.color_fondo, imp.color_letras,
+                                          settings.SITIO_URL))
+        temporal.replace(ruta)
+    return ruta
+
+
 @staff_member_required
 def stickers_inicio(request):
     if request.method == 'POST':
@@ -50,6 +64,7 @@ def stickers_inicio(request):
             imp = form.save(commit=False)
             imp.creada_por = request.user
             imp.save()
+            archivo_pdf(imp)
             return redirect(f'{request.path}?nueva={imp.pk}')
     else:
         form = ImpresionForm()
@@ -61,8 +76,5 @@ def stickers_inicio(request):
 
 @staff_member_required
 def stickers_pdf(request, pk):
-    imp = get_object_or_404(ImpresionStickers, pk=pk)
-    contenido = stickers.pdf(imp.desde, imp.hasta, imp.juego, imp.color_fondo, imp.color_letras, settings.SITIO_URL)
-    r = HttpResponse(contenido, content_type='application/pdf')
-    r['Content-Disposition'] = f'inline; filename="stickers_{imp.desde}-{imp.hasta}_{imp.juego}.pdf"'
-    return r
+    ruta = archivo_pdf(get_object_or_404(ImpresionStickers, pk=pk))
+    return FileResponse(open(ruta, 'rb'), as_attachment=True, filename=ruta.name, content_type='application/pdf')

@@ -1,6 +1,10 @@
 import io
+import tempfile
+from pathlib import Path
 
 from pypdf import PdfReader
+from django.conf import settings
+from django.test import override_settings
 from django.urls import reverse
 
 from apps.inscripcion import stickers
@@ -8,6 +12,7 @@ from apps.inscripcion.models import ImpresionStickers
 from apps.requisitos.tests import Base
 
 
+@override_settings(PRIVADO_ROOT=tempfile.mkdtemp())
 class StickersTests(Base):
     def datos(self, **kw):
         return {'desde': '1001', 'hasta': '1004', 'uso': 'Niños',
@@ -32,9 +37,14 @@ class StickersTests(Base):
         imp = ImpresionStickers.objects.get()
         self.assertRedirects(r, f'{url}?nueva={imp.pk}')
         self.assertEqual((len(imp.juego), imp.creada_por), (2, self.ale))
+        ruta = Path(settings.PRIVADO_ROOT) / 'stickers' / f'stickers_{imp.desde}-{imp.hasta}_{imp.juego}.pdf'
+        self.assertTrue(ruta.exists())
         r = self.client.get(reverse('acreditacion_stickers_pdf', args=[imp.pk]))
         self.assertEqual(r['Content-Type'], 'application/pdf')
+        self.assertIn('attachment', r['Content-Disposition'])
         self.assertIn(f'{imp.juego}', r['Content-Disposition'])
+        self.assertTrue(b''.join(r.streaming_content).startswith(b'%PDF'))
+        r.close()
         otra = ImpresionStickers.objects.create(desde=1, hasta=2)
         self.assertNotEqual(otra.juego, imp.juego)
 

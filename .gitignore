@@ -3,6 +3,7 @@
 __pycache__/
 *.pyc
 /media/
+/privado/
 /static/
 /staticfiles/
 *.sqlite3

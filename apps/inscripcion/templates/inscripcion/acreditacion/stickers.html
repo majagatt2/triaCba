@@ -18,7 +18,7 @@
       {% if campo.errors %}<br><span class="acr-tag pend" style="white-space:normal">{{ campo.errors|join:" " }}</span>{% endif %}</p>
     {% endfor %}
     <datalist id="colores">{% for nombre, hex in colores.items %}<option value="{{ hex|lower }}">{{ nombre }}</option>{% endfor %}</datalist>
-    <button type="submit" class="btn btn-primary">Generar</button>
+    <button type="submit" class="btn btn-primary" onclick="setTimeout(()=>{this.disabled=true;this.textContent='Generando… (unos segundos)'},0)">Generar</button>
   </form>
 
   {% if impresiones %}
@@ -31,7 +31,7 @@
         <td>{{ imp.desde }} a {{ imp.hasta }}</td><td>{{ imp.uso }}</td>
         <td><span style="display:inline-block;padding:0 8px;border:1px solid #999;background:{{ imp.color_fondo }};color:{{ imp.color_letras }}">123</span></td>
         <td>{{ imp.juego }}</td><td>{{ imp.creada_en|date:"d/m/Y H:i" }}{% if imp.creada_por %} · {{ imp.creada_por.first_name|default:imp.creada_por.username }}{% endif %}</td>
-        <td><a href="{% url 'acreditacion_stickers_pdf' imp.pk %}" target="_blank">PDF</a></td>
+        <td><a href="{% url 'acreditacion_stickers_pdf' imp.pk %}" download>Descargar PDF</a></td>
       </tr>
       {% endfor %}
     </table>
