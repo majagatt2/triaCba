@@ -1,10 +1,12 @@
 """
 Pliego de stickers con QR (etapa 3 del QR, 30/12/2026). Modelo: NUMEROS_KIT_2027_*.pdf de Ale.
 
-Pliego de 320 x 470 mm, todo adhesivo, con 3 juegos por pagina. Cada juego ocupa dos filas:
-- Bici: banderita que se dobla en el caño del asiento y se pega por detras. Lleva el numero en cada
-  mitad y un QR en cada punta (se lee de los dos lados de la bici). Al medio, "BICI" y el logo.
-- Canasto (con un QR) y, despues de una franja blanca, casco (numero girado y un QR chico).
+Pliego de 320 x 470 mm, todo adhesivo, con 3 juegos por pagina, con las medidas del modelo (31/12: margenes,
+alto de cada pieza, tamaños y posiciones). Cada juego (155 mm) tiene dos filas:
+- Bici (90 mm): banderita que se dobla en el caño del asiento. Lleva el numero en cada mitad y un QR en cada
+  punta (se lee de los dos lados de la bici). Al medio, "BICI" y el logo.
+- Canasto (240 x 65 mm, con un QR), 10 mm de blanco (corte) y casco (70 x 65 mm: "CASCO", numero y logo
+  girados y un QR chico a la derecha).
 Cada QR es /n/<numero>-<juego>-<pieza>/ con la pieza B (bici), K (canasto) o C (casco), y lleva la letra
 en chiquito abajo. El QR va siempre negro sobre blanco, sea cual sea el color del pliego.
 
@@ -24,13 +26,20 @@ from reportlab.pdfgen import canvas
 ANCHO, ALTO = 320 * mm, 470 * mm
 JUEGOS_POR_PAGINA = 3
 MAXIMO = 300                                    # numeros por impresion (tarda unos segundos)
-FILA = ALTO / (2 * JUEGOS_POR_PAGINA)          # 78,3 mm
 FUENTE = 'Helvetica-Bold'                       # mismas medidas que Arial Bold
-CASCO_X = 258 * mm                              # donde empieza el casco (antes, la franja blanca)
-FRANJA = 4 * mm
-QR_LADO = 17 * mm
 LOGO = os.path.join(os.path.dirname(__file__), '..', 'registro', 'static', 'registro', 'logo_triatloncba.png')
 
+# Medidas del modelo de Ale (NUMEROS KIT 2027, medido el 30/12/2026). En puntos y desde ARRIBA de cada pieza.
+MARGEN_SUP = 2.4 * mm                           # blanco arriba (abajo quedan otros 2,5 mm)
+JUEGO = 155 * mm                                # alto de un juego: bici + canasto/casco
+BICI_ALTO = 90 * mm                             # tira de bici, de punta a punta del pliego
+FILA2_ALTO = 65 * mm                            # canasto y casco
+CANASTO_ANCHO = 240 * mm
+CASCO_X = 250 * mm                              # 10 mm de blanco entre canasto y casco (linea de corte)
+DESCENSO = 0.212                                # Arial: baseline = abajo de la caja - 0,212 x tamaño
+QR_LADO = 17 * mm
+QR_CASCO = 13 * mm
+ALTO_LETRA = 3.2 * mm
 COLORES = {'Amarillo': '#FFED00', 'Rojo': '#E30613', 'Blanco': '#FFFFFF', 'Azul': '#1D4F9E', 'Negro': '#000000'}
 
 
@@ -81,49 +90,56 @@ def _qr(c, texto, letra, x, y, lado=QR_LADO):
     c.restoreState()
 
 
-def _numero(c, texto, cx, cy, ancho_max, alto_max):
-    """Numero lo mas grande posible dentro de ancho_max x alto_max, centrado en (cx, cy)."""
-    tam = min(alto_max / 0.72, ancho_max / (c.stringWidth(texto, FUENTE, 1)))
+def _texto(c, texto, tam, cx, base_top, top):
+    """Texto centrado en cx con la baseline a base_top puntos debajo de 'top' (borde superior de la pieza)."""
     c.setFont(FUENTE, tam)
-    c.drawCentredString(cx, cy - tam * 0.36, texto)
+    c.drawCentredString(cx, ALTO - top - base_top, texto)
 
 
-def _bici(c, y, n, juego, base, logo, prop):
-    medio = ANCHO / 2
-    c.setFont(FUENTE, 9)
-    c.drawCentredString(medio, y + FILA * 0.68, 'BICI')
-    ancho_logo = 34 * mm
-    c.drawImage(logo, medio - ancho_logo / 2, y + FILA * 0.3, ancho_logo, ancho_logo * prop, mask='auto')
-    qy = y + (FILA - QR_LADO - 3.2 * mm) / 2
-    for qx, cx in ((6 * mm, 80 * mm), (ANCHO - 6 * mm - QR_LADO, ANCHO - 80 * mm)):
-        _qr(c, url(base, n, juego, 'B'), 'B', qx, qy)
-        _numero(c, str(n), cx, y + FILA / 2, 100 * mm, 36 * mm)
+def _logo_en(c, logo, prop, x0, ancho, top_logo):
+    c.drawImage(logo, x0, ALTO - top_logo - ancho * prop, ancho, ancho * prop, mask='auto')
 
 
-def _canasto_casco(c, y, n, juego, base, logo, prop):
-    qy = y + (FILA - QR_LADO - 3.2 * mm) / 2
-    _qr(c, url(base, n, juego, 'K'), 'K', 6 * mm, qy)
-    _numero(c, str(n), 85 * mm, y + FILA / 2, 100 * mm, 36 * mm)
-    c.setFont(FUENTE, 11)
-    c.drawCentredString(162 * mm, y + FILA / 2 - 4, 'CANASTO')
-    ancho_logo = 50 * mm
-    c.drawImage(logo, 203 * mm, y + FILA / 2 - ancho_logo * prop / 2, ancho_logo, ancho_logo * prop, mask='auto')
-    # franja blanca y casco
+def _qr_centrado(c, texto, letra, cx, cy_top, lado):
+    """QR (con su letra) centrado en (cx, cy_top), cy_top medido desde arriba del pliego."""
+    _qr(c, texto, letra, cx - lado / 2, ALTO - cy_top - (lado + ALTO_LETRA) / 2, lado)
+
+
+def _bici(c, top, n, juego, base, logo, prop):
+    num = str(n)
+    for cx in (220.6, 695.3):
+        _texto(c, num, 130.3, cx, 122.7, top)
+    _texto(c, 'BICI', 12, 458.5, 106.5, top)
+    _logo_en(c, logo, prop, 389.6, 132, top + 185.7)
+    centro = top + 122.7 - 0.36 * 130.3            # mitad del alto de los numeros
+    _qr_centrado(c, url(base, n, juego, 'B'), 'B', 75.7 / 2, centro, QR_LADO)
+    _qr_centrado(c, url(base, n, juego, 'B'), 'B', (840.2 + ANCHO) / 2, centro, QR_LADO)
+
+
+def _canasto(c, top, n, juego, base, logo, prop):
+    _texto(c, str(n), 119.6, 219.3, 105.3, top)
+    _texto(c, 'CANASTO', 20, 430.4, 98.0, top)
+    _logo_en(c, logo, prop, 525.1, 112.6, top + 75.8)
+    _qr_centrado(c, url(base, n, juego, 'K'), 'K', 86.3 / 2, top + 105.3 - 0.36 * 119.6, QR_LADO)
+
+
+def _casco(c, top, n, juego, base, logo, prop):
+    """Numero, "CASCO" y logo girados: se leen de abajo hacia arriba."""
+    cy = ALTO - top - 89.6                          # centro vertical de lo girado
+    for texto, tam, x_base in (('CASCO', 12, 742.8), (str(n), 54.2, 805.5)):
+        c.saveState()
+        c.translate(x_base, cy)
+        c.rotate(90)
+        c.setFont(FUENTE, tam)
+        c.drawCentredString(0, 0, texto)
+        c.restoreState()
+    largo = 54.7
     c.saveState()
-    c.setFillColor(white)
-    c.rect(CASCO_X, y, FRANJA, FILA, stroke=0, fill=1)
-    c.restoreState()
-    lado = 14 * mm
-    _qr(c, url(base, n, juego, 'C'), 'C', CASCO_X + FRANJA + 3 * mm, y + 3 * mm, lado)
-    c.saveState()                                   # numero, "CASCO" y logo girados (se leen de abajo hacia arriba)
-    c.translate(ANCHO - 4 * mm, y)
+    c.translate(851.65 + largo * prop / 2, cy)
     c.rotate(90)
-    _numero(c, str(n), FILA / 2, 17 * mm, FILA - 6 * mm, 30 * mm)
-    c.setFont(FUENTE, 7)
-    c.drawString(lado + 6 * mm, 40 * mm, 'CASCO')
-    chico = 22 * mm
-    c.drawImage(logo, FILA - chico - 3 * mm, 37 * mm, chico, chico * prop, mask='auto')
+    c.drawImage(logo, -largo / 2, 0, largo, largo * prop, mask='auto')
     c.restoreState()
+    _qr_centrado(c, url(base, n, juego, 'C'), 'C', (860.7 + ANCHO) / 2, top + 89.6, QR_CASCO)
 
 
 def pdf(desde, hasta, juego, fondo='#FFED00', letras='#000000', base='https://portal.triatloncordoba.org'):
@@ -134,14 +150,17 @@ def pdf(desde, hasta, juego, fondo='#FFED00', letras='#000000', base='https://po
     logo, prop = _logo(letras)
     numeros = list(range(desde, hasta + 1))
     for i in range(0, len(numeros), JUEGOS_POR_PAGINA):
-        c.setFillColor(HexColor(fondo))
-        c.rect(0, 0, ANCHO, ALTO, stroke=0, fill=1)
         for j, n in enumerate(numeros[i:i + JUEGOS_POR_PAGINA]):
-            y = ALTO - (2 * j + 1) * FILA
+            top = MARGEN_SUP + j * JUEGO
+            fila2 = top + BICI_ALTO
+            c.setFillColor(HexColor(fondo))             # fondos; lo demas queda blanco, como en el modelo
+            c.rect(0, ALTO - fila2, ANCHO, BICI_ALTO, stroke=0, fill=1)
+            c.rect(0, ALTO - fila2 - FILA2_ALTO, CANASTO_ANCHO, FILA2_ALTO, stroke=0, fill=1)
+            c.rect(CASCO_X, ALTO - fila2 - FILA2_ALTO, ANCHO - CASCO_X, FILA2_ALTO, stroke=0, fill=1)
             c.setFillColor(HexColor(letras))
-            _bici(c, y, n, juego, base, logo, prop)
-            c.setFillColor(HexColor(letras))
-            _canasto_casco(c, y - FILA, n, juego, base, logo, prop)
+            _bici(c, top, n, juego, base, logo, prop)
+            _canasto(c, fila2, n, juego, base, logo, prop)
+            _casco(c, fila2, n, juego, base, logo, prop)
         c.showPage()
     c.save()
     return buf.getvalue()
