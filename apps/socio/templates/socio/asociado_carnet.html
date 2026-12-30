@@ -45,6 +45,7 @@
             <div>
                 <strong>{{ estado_texto }}</strong>
                 {% if estado == 'vigente' %}<span>hasta el {{ vencimiento|date:"d/m/Y" }}</span>
+                {% elif estado == 'inactivo' %}<span>período hasta el {{ vencimiento|date:"d/m/Y" }}; renová el EMMAC para volver a estar activo</span>
                 {% else %}<span>Tu activación está en proceso</span>{% endif %}
             </div>
         </section>
@@ -148,6 +149,8 @@
   .carnet-vigente .carnet-punto { background: #2E7D32; box-shadow: 0 0 0 0 rgba(46, 125, 50, .6); animation: carnet-pulso 1.6s infinite; }
   .carnet-pendiente .carnet-estado { background: #FFF4DB; color: #7A5200; }
   .carnet-pendiente .carnet-punto { background: #E0A100; }
+  .carnet-inactivo .carnet-estado { background: #FFF4DB; color: #7A5200; }
+  .carnet-inactivo .carnet-punto { background: #E0A100; }
 
   .carnet-detalle { margin: 14px 18px 4px; }
   .carnet-detalle > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #EEF1F5; }

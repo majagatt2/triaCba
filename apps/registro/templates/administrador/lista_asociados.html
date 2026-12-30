@@ -5,15 +5,18 @@
 {% if request.user.is_staff %}
 
     <div class="lista-acciones" style="margin-top:0">
-        <h3 style="margin:0">Socios activos <span class="text-muted" style="font-size:1rem">({{ object_list|length }})</span></h3>
+        <h3 style="margin:0">Total Asociados <span class="text-muted" style="font-size:1rem">({{ object_list|length }})</span></h3>
         <div class="lista-botones">
             <button type="button" class="btn btn-sm btn-outline-primary" id="soc-sin-kempes" aria-pressed="false">Activos sin Kempes</button>
             <a class="btn btn-sm btn-success" href="?exportar=xlsx"><i class="bi bi-file-earmark-excel"></i> Exportar a Excel</a>
         </div>
     </div>
-    <p class="text-muted">Situación: <span class="estado-tag estado-acreditado">Activo</span> carnet y EMMAC al día ·
-        <span class="estado-tag estado-aprobado">EMMAC vencido</span> ·
-        <span class="estado-tag estado-pendiente">Carnet vencido</span> (hay que renovar o desactivar).</p>
+    <div class="d-flex flex-wrap gap-2 mb-2" id="soc-chips">
+        {% for clase, texto, n in chips %}{% if n or clase != 'estado-pendiente' %}
+        <button type="button" class="estado-tag {{ clase }} soc-chip" data-sit="{{ clase }}" aria-pressed="false">{{ texto }}: {{ n }}</button>
+        {% endif %}{% endfor %}
+    </div>
+    <p class="text-muted small">Activo = carnet y EMMAC al día (son los que van al Seguro y a Autorizados Kempes, si tienen Kempes y entrenador). Tocá un recuadro para filtrar.</p>
 
     <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
         <input type="search" id="soc-buscar" class="form-control form-control-sm" style="max-width:280px" placeholder="Buscar en toda la tabla…">
@@ -40,7 +43,7 @@
         </thead>
         <tbody>
             {% for s in object_list %}{% with sit=s.situacion %}
-            <tr>
+            <tr data-sit="{{ sit.1 }}">
                 <td><a href="{% url 'admin:socio_asociado_change' s.pk %}" data-ventana="Editar" title="Editar el socio en el Admin" aria-label="Editar el socio en el Admin"><i class="bi bi-pencil-square" style="font-size:1.1rem"></i></a></td>
                 <td>{% ficha s.persona %}</td>
                 <td>{{ s.persona.get_edad }}</td>
@@ -55,7 +58,7 @@
                 <td>{% if s.tipoAsociado.acceso_kempes %}Sí{% else %}No{% endif %}</td>
             </tr>
             {% endwith %}{% empty %}
-            <tr><td colspan="12"><h4>No hay socios activos</h4></td></tr>
+            <tr><td colspan="12"><h4>No hay asociados</h4></td></tr>
             {% endfor %}
         </tbody>
     </table>
@@ -67,6 +70,8 @@
   #soc-tabla thead tr.soc-filtros th { cursor: default; padding: 2px 4px; }
   #soc-tabla .soc-filtros .form-control, #soc-tabla .soc-filtros .form-select { font-size: .8rem; padding: 2px 6px; min-width: 70px; }
   #soc-tabla .soc-filtros .puesto { border-color: #17466A; background-color: #EAF2F8; }
+  .soc-chip { border: 2px solid transparent; cursor: pointer; font-size: .95rem; padding: 4px 12px; }
+  .soc-chip[aria-pressed="true"] { border-color: #17466A; }
 </style>
 <script>
 /* Filtro por columna (texto o lista si hay pocos valores), busqueda general y orden al tocar el titulo. */
@@ -76,7 +81,8 @@
   var titulos = Array.from(tabla.tHead.rows[0].cells);
   var filas = Array.from(tabla.tBodies[0].rows).filter(function (f) { return f.cells.length === titulos.length; });
   var buscar = document.getElementById('soc-buscar'), cuenta = document.getElementById('soc-cuenta'),
-      limpiar = document.getElementById('soc-limpiar'), boton = document.getElementById('soc-sin-kempes');
+      limpiar = document.getElementById('soc-limpiar'), boton = document.getElementById('soc-sin-kempes'),
+      chips = Array.from(document.querySelectorAll('.soc-chip')), chipSit = '';
   function txt(f, i) { return f.cells[i].textContent.replace(/\s+/g, ' ').trim(); }
   function norm(t) { return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
   var filaFiltros = tabla.tHead.insertRow(), controles = [];
@@ -101,10 +107,11 @@
   });
   filaFiltros.className = 'soc-filtros';
   function aplicar() {
-    var q = norm(buscar.value.trim()), visibles = 0, alguno = !!q;
+    var q = norm(buscar.value.trim()), visibles = 0, alguno = !!q || !!chipSit;
+    chips.forEach(function (c) { c.setAttribute('aria-pressed', c.dataset.sit === chipSit); });
     controles.forEach(function (c) { c.classList.toggle('puesto', !!c.value); if (c.value) alguno = true; });
     filas.forEach(function (f) {
-      var ok = !q || norm(f.textContent).indexOf(q) >= 0;
+      var ok = (!q || norm(f.textContent).indexOf(q) >= 0) && (!chipSit || f.dataset.sit === chipSit);
       controles.forEach(function (c) {
         if (!ok || !c.value) return;
         var v = txt(f, +c.dataset.col);
@@ -122,7 +129,10 @@
   }
   buscar.addEventListener('input', aplicar);
   limpiar.addEventListener('click', function (e) {
-    e.preventDefault(); buscar.value = ''; controles.forEach(function (c) { c.value = ''; }); aplicar();
+    e.preventDefault(); buscar.value = ''; chipSit = ''; controles.forEach(function (c) { c.value = ''; }); aplicar();
+  });
+  chips.forEach(function (c) {
+    c.addEventListener('click', function () { chipSit = chipSit === c.dataset.sit ? '' : c.dataset.sit; aplicar(); });
   });
   boton.addEventListener('click', function () {
     var k = controles.find(function (c) { return c.dataset.col === boton.dataset.col; }),

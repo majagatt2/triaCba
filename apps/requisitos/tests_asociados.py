@@ -107,7 +107,7 @@ class AsociadosTests(TestCase):
         self.assertTrue(Aviso.objects.filter(persona=self.ana, titulo='Tu asociación está aprobada').exists())
         self.client.force_login(self.ana)
         r = self.client.get(reverse('carnet'))
-        self.assertContains(r, 'Vigente')
+        self.assertContains(r, '<strong>Activo</strong>', html=False)
         self.assertNotContains(r, 'está en revisión')
 
     def test_sin_acceso_solo_el_pago(self):

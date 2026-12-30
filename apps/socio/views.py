@@ -362,13 +362,17 @@ def datos_carnet(asociado):
     hoy = date.today()
     vencimiento = asociado.get_vencimiento
     vigente = vencimiento >= hoy
+    emmac_presentado = bool(asociado.emmac_actual) or (bool(asociado.fecha_emision_emmac) and not asociado.get_emmac_no_presentado)
+    emmac_ok = emmac_presentado and asociado.get_sit_emmac
+    # Activo = periodo vigente y EMMAC vigente; con el EMMAC vencido el carnet no habilita
     if not vigente:
         estado, estado_texto = 'vencido', 'Vencido'
     elif not asociado.estado:
         estado, estado_texto = 'pendiente', 'Pendiente de activación'
+    elif not emmac_ok:
+        estado, estado_texto = 'inactivo', 'Inactivo: EMMAC vencido' if emmac_presentado else 'Inactivo: sin EMMAC'
     else:
-        estado, estado_texto = 'vigente', 'Vigente'
-    emmac_presentado = bool(asociado.emmac_actual) or (bool(asociado.fecha_emision_emmac) and not asociado.get_emmac_no_presentado)
+        estado, estado_texto = 'vigente', 'Activo'
     persona = asociado.persona
     foto = ''
     if persona.fotoPerfil and 'Default_1234' not in persona.fotoPerfil.name:
@@ -382,7 +386,7 @@ def datos_carnet(asociado):
         'estado': estado,
         'estado_texto': estado_texto,
         'vencimiento': vencimiento,
-        'emmac_ok': emmac_presentado and asociado.get_sit_emmac,
+        'emmac_ok': emmac_ok,
         'emmac_presentado': emmac_presentado,
         'emmac_vencimiento': asociado.get_vencimiento_emmac if emmac_presentado else None,
     }

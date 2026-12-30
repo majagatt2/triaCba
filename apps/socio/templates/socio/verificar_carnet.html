@@ -21,6 +21,7 @@
             <strong>{{ estado_texto }}</strong>
             {% if estado == 'vigente' %}<span>hasta el {{ vencimiento|date:"d/m/Y" }}</span>
             {% elif estado == 'vencido' %}<span>venció el {{ vencimiento|date:"d/m/Y" }}</span>
+            {% elif estado == 'inactivo' %}<span>no habilitado hasta renovar el EMMAC</span>
             {% else %}<span>pago sin aprobar</span>{% endif %}
         </div>
         <p class="verif-dato mt-2"><b>Emmac:</b>
@@ -37,7 +38,7 @@
   .verif-estado { border-radius: 10px; padding: 12px 14px; }
   .verif-estado strong { display: block; font-family: 'Barlow Condensed', sans-serif; font-size: 1.7rem; line-height: 1; }
   .verif-vigente { background: #E7F3EA; color: #1F5F2A; }
-  .verif-pendiente { background: #FFF4DB; color: #7A5200; }
+  .verif-pendiente, .verif-inactivo { background: #FFF4DB; color: #7A5200; }
   .verif-vencido { background: #FDECEC; color: #8A1C1C; }
   .verif-hora { margin: 16px 0 0; font-size: .85rem; color: var(--gris); text-align: center; }
 </style>

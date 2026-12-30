@@ -34,7 +34,7 @@ class CarnetTests(TestCase):
         self.assertContains(r, 'Deportista federado')
         self.assertContains(r, 'Ana Pérez')
         self.assertContains(r, 'DNI 30.123.456')
-        self.assertContains(r, 'Vigente')
+        self.assertContains(r, '<strong>Activo</strong>', html=False)
         self.assertContains(r, 'id="carnet-qr"')
         self.assertContains(r, 'id="carnet-reloj"')
 
@@ -43,7 +43,7 @@ class CarnetTests(TestCase):
         self.client.logout()                       # el que escanea no tiene cuenta
         r = self.client.get(url)
         self.assertContains(r, 'Verificación de carnet')
-        self.assertContains(r, 'Vigente')
+        self.assertContains(r, '<strong>Activo</strong>', html=False)
         # si despues vence, el mismo QR lo muestra vencido
         Asociado.objects.filter(pk=self.asociado.pk).update(fecha=date.today() - timedelta(days=400))
         self.assertContains(self.client.get(url), 'Vencido')
@@ -52,6 +52,15 @@ class CarnetTests(TestCase):
         r = self.client.get('/asociado/verificar/inventado123/')
         self.assertEqual(r.status_code, 404)
         self.assertContains(r, 'Carnet no válido', status_code=404)
+
+    def test_emmac_vencido_carnet_inactivo(self):
+        Asociado.objects.filter(pk=self.asociado.pk).update(fecha_emision_emmac=date.today() - timedelta(days=400))
+        url = self.url_qr()
+        r = self.client.get('/asociado/carnet/')
+        self.assertContains(r, 'Inactivo: EMMAC vencido')
+        self.assertNotContains(r, '<strong>Activo</strong>', html=False)
+        self.client.logout()
+        self.assertContains(self.client.get(url), 'Inactivo: EMMAC vencido')
 
     def test_pago_pendiente(self):
         Asociado.objects.filter(pk=self.asociado.pk).update(estado=False)

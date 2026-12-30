@@ -16,6 +16,13 @@
 
 <h2><strong>SEGURO ASOCIADOS ACTIVOS</strong></h2>
 <h4>Lista asociados que ingresan al Kempes</h4>
+{% if request.user.is_staff and sin_entrenador %}
+<div class="alert alert-warning">
+    <strong>Activos con Kempes sin entrenador (no van al seguro):</strong>
+    {% for a in sin_entrenador %}<a href="{% url 'admin:socio_asociado_change' a.pk %}">{{ a.persona|title }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.
+    Asignarles entrenador para que entren.
+</div>
+{% endif %}
 
     <div style="overflow-x:auto;">
     <table class = "table datatable table-light" >

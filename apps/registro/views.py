@@ -258,10 +258,20 @@ class SociosList(ExportarSociosMixin, ListView):
     model = Asociado
     queryset = Asociado.objects.filter(estado=True).select_related('persona', 'tipoAsociado', 'entrenador').prefetch_related('persona__emmacs')
     template_name = 'administrador/lista_asociados.html'
-    nombre_excel = 'socios-activos'
+    nombre_excel = 'asociados'
 
     def get_queryset(self):
         return super().get_queryset().order_by('persona__last_name', 'persona__first_name')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        cuenta = {'estado-acreditado': 0, 'estado-aprobado': 0, 'estado-pendiente': 0}
+        for a in context['object_list']:
+            cuenta[a.situacion[1]] = cuenta.get(a.situacion[1], 0) + 1
+        context['chips'] = [('estado-acreditado', 'Activos', cuenta['estado-acreditado']),
+                            ('estado-aprobado', 'EMMAC vencido', cuenta['estado-aprobado']),
+                            ('estado-pendiente', 'Carnet vencido (renovar o desactivar)', cuenta['estado-pendiente'])]
+        return context
 
 
 
@@ -674,12 +684,35 @@ class StaffOClaveMixin:
         raise Http404
 
 
+def autorizados_kempes():
+    """Asociados que van al Seguro y a Autorizados Kempes: situacion Activo (carnet y EMMAC vigentes),
+    tipo con acceso al Kempes (o Escuela) y con entrenador. Devuelve (autorizados, sin_entrenador):
+    los Activos con Kempes y "Sin Entrenador" quedan afuera y se listan aparte para que les asignen uno."""
+    base = (Asociado.objects.filter(estado=True)
+            .filter(Q(tipoAsociado__acceso_kempes=True) | Q(entrenador=1))
+            .select_related('persona', 'tipoAsociado', 'entrenador').prefetch_related('persona__emmacs')
+            .order_by('persona__last_name', 'persona__first_name'))
+    autorizados, sin_entrenador = [], []
+    for a in base:
+        if a.situacion[0] != 'Activo':
+            continue
+        (sin_entrenador if a.entrenador_id == 12 else autorizados).append(a)   # 12 es Sin Entrenador
+    return autorizados, sin_entrenador
+
+
 class SeguroListAsociados(StaffOClaveMixin, ListView):
-    """Los "Sin Entrenador" se sacan aca (antes, en la plantilla) para que el Nº sea correlativo."""
+    """Solo los autorizados al Kempes (ver autorizados_kempes); el No es correlativo."""
     model = Asociado
-    queryset = Asociado.objects.filter(estado=True).exclude(entrenador__nombre='Sin Entrenador').select_related('persona', 'tipoAsociado', 'entrenador').prefetch_related('persona__emmacs')
     template_name = 'seguro/lista_seguro_asociados.html'
-    ordering = ['persona',]
+
+    def get_queryset(self):
+        self.autorizados, self.sin_entrenador = autorizados_kempes()
+        return self.autorizados
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['sin_entrenador'] = self.sin_entrenador
+        return context
 
 
 class SeguroListEntrenadores(StaffOClaveMixin, ListView):
@@ -704,9 +737,10 @@ class SeguroListInscriptos(StaffOClaveMixin, ListView):
 
 class KempesList(ListView):
     model = Asociado
-    queryset = Asociado.objects.filter(estado=True).exclude(entrenador=12).select_related('persona', 'tipoAsociado', 'entrenador').prefetch_related('persona__emmacs')
     template_name = 'administrador/lista_kempes.html'
-    ordering = ['persona', ]
+
+    def get_queryset(self):
+        return autorizados_kempes()[0]
 
 class AgenciaList(StaffOClaveMixin, ListView):
     model = Asociado
