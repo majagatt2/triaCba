@@ -6,7 +6,9 @@ Hay dos QR distintos:
   "Mis inscripciones". No lleva nombre ni DNI; la firma impide inventar uno.
 - El de los stickers: /n/<numero>-<juego>-<pieza>/ (ej: /n/245-K7-B/). Es generico: solo dice el numero.
   "juego" es igual en todos los stickers de un mismo juego y distingue el 245 de esta carrera del 245 de la
-  anterior; "pieza" es B (bici), C (casco) o A (atleta), para el control de transicion.
+  anterior; "pieza" es B (bici), K (canasto) o C (casco), para el control de transicion (la A, atleta, ya no
+  se usa). Los genera stickers.py; cada tanda queda en ImpresionStickers con su "juego". Son reutilizables: al
+  acreditar, numero + juego quedan en la inscripcion y ese sticker ya no vale en otra carrera.
 
 Los emails salen al aprobar (y si Gmail falla, los reintenta la tarea de cada hora) y como recordatorio
 antes del evento, solo si el evento tiene cargado cuando es la acreditacion.
@@ -62,6 +64,22 @@ def leer_sticker(texto):
     """{'numero': 245, 'juego': 'K7', 'pieza': 'B'} o None."""
     m = RE_STICKER.search((texto or '').strip())
     return {'numero': int(m.group(1)), 'juego': m.group(2), 'pieza': m.group(3)} if m else None
+
+
+def error_sticker(sticker, evento):
+    """None si el sticker leido se puede entregar en este evento; si no, el texto del error."""
+    from apps.inscripcion.models import ImpresionStickers
+    imp = ImpresionStickers.objects.filter(juego=sticker['juego']).first()
+    if imp is None:
+        return 'Ese sticker no es de ninguna tanda del sistema. Usá otro o tipeá el número.'
+    if not imp.desde <= sticker['numero'] <= imp.hasta:
+        return 'Ese sticker no corresponde a la tanda. Usá otro o tipeá el número.'
+    usado = (Inscripcion.objects.filter(numero=sticker['numero'], juego_stickers=sticker['juego'])
+             .exclude(eventoRelacionado=evento).select_related('eventoRelacionado').first())
+    if usado:
+        e = usado.eventoRelacionado
+        return f'Ese sticker ya se entregó en otra carrera ({e.nombreEvento}, {e.fechaEvento:%d/%m/%Y}). Usá otro.'
+    return None
 
 
 def se_muestra(inscripcion):

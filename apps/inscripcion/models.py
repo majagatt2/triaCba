@@ -404,6 +404,40 @@ class Inscripcion(models.Model):
 
 
 
+class ImpresionStickers(models.Model):
+    """Una tanda de stickers con QR generada por el sistema (ver stickers.py). "juego" va en todos sus QR
+    (/n/245-K7-B/). No depende de la carrera: los sobrantes sirven para otra. Al acreditar, numero + juego quedan
+    en la inscripcion; la mesa rechaza un sticker ya entregado en otra carrera."""
+    LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    juego = models.CharField('Código', max_length=4, unique=True, editable=False)
+    desde = models.PositiveIntegerField('Desde el Nº')
+    hasta = models.PositiveIntegerField('Hasta el Nº')
+    uso = models.CharField('Para qué es', max_length=60, blank=True, default='',
+                           help_text='Opcional. Ej.: Niños, Sprint, Posta.')
+    color_fondo = models.CharField('Color de fondo', max_length=7, default='#FFED00')
+    color_letras = models.CharField('Color de las letras', max_length=7, default='#000000')
+    creada_en = models.DateTimeField('Generada el', default=timezone.now, editable=False)
+    creada_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name='+', verbose_name='Generada por')
+
+    class Meta:
+        ordering = ['-creada_en']
+        verbose_name = 'Impresión de stickers'
+        verbose_name_plural = 'Impresiones de stickers'
+
+    def __str__(self):
+        return f'{self.desde} a {self.hasta} ({self.juego})' + (f' - {self.uso}' if self.uso else '')
+
+    def save(self, *args, **kwargs):
+        if not self.juego:
+            import secrets
+            while True:
+                self.juego = ''.join(secrets.choice(self.LETRAS) for _ in range(2))
+                if not ImpresionStickers.objects.filter(juego=self.juego).exists():
+                    break
+        super().save(*args, **kwargs)
+
+
 class InscripcionCambio(models.Model):
     """Lo que se corrigio en la mesa de acreditacion: que, quien y cuando (ver correcciones.py)."""
     inscripcion = models.ForeignKey(Inscripcion, on_delete=models.CASCADE, related_name='cambios')

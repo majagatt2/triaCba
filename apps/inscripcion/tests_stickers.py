@@ -1,0 +1,47 @@
+import io
+
+from pypdf import PdfReader
+from django.urls import reverse
+
+from apps.inscripcion import stickers
+from apps.inscripcion.models import ImpresionStickers
+from apps.requisitos.tests import Base
+
+
+class StickersTests(Base):
+    def datos(self, **kw):
+        return {'desde': '1001', 'hasta': '1004', 'uso': 'Niños',
+                'color_fondo': '#ffed00', 'color_letras': '#000000', **kw}
+
+    def test_pdf(self):
+        contenido = stickers.pdf(1001, 1004, 'K7')
+        self.assertTrue(contenido.startswith(b'%PDF'))
+        self.assertEqual(len(PdfReader(io.BytesIO(contenido)).pages), 2)        # 4 juegos: 2 paginas
+
+    def test_solo_staff(self):
+        url = reverse('acreditacion_stickers')
+        self.client.force_login(self.persona('mesa', 'Vale'))
+        self.assertNotEqual(self.client.get(url).status_code, 200)
+        self.client.force_login(self.ale)
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_generar(self):
+        self.client.force_login(self.ale)
+        url = reverse('acreditacion_stickers')
+        r = self.client.post(url, self.datos())
+        imp = ImpresionStickers.objects.get()
+        self.assertRedirects(r, f'{url}?nueva={imp.pk}')
+        self.assertEqual((len(imp.juego), imp.creada_por), (2, self.ale))
+        r = self.client.get(reverse('acreditacion_stickers_pdf', args=[imp.pk]))
+        self.assertEqual(r['Content-Type'], 'application/pdf')
+        self.assertIn(f'{imp.juego}', r['Content-Disposition'])
+        otra = ImpresionStickers.objects.create(desde=1, hasta=2)
+        self.assertNotEqual(otra.juego, imp.juego)
+
+    def test_errores(self):
+        self.client.force_login(self.ale)
+        url = reverse('acreditacion_stickers')
+        self.assertContains(self.client.post(url, self.datos(hasta='900')), 'mayor o igual')
+        self.assertContains(self.client.post(url, self.datos(hasta='2000')), 'por tanda')
+        self.assertContains(self.client.post(url, self.datos(color_letras='#FFED00')), 'igual al fondo')
+        self.assertFalse(ImpresionStickers.objects.exists())

@@ -8,7 +8,7 @@ from django.test import override_settings
 from django.urls import reverse
 
 from apps.inscripcion import qr
-from apps.inscripcion.models import (EventoBici, EventoCategoria, EventoCosto, EventoDistancia, EventoFormasPago,
+from apps.inscripcion.models import (ImpresionStickers, EventoBici, EventoCategoria, EventoCosto, EventoDistancia, EventoFormasPago,
                                      EventoModalidade, Eventos, Inscripcion, ModalidadEventos)
 from apps.requisitos import servicio as srv
 from apps.requisitos.tests import Base, dias
@@ -31,6 +31,9 @@ class QrBase(Base):
         with self.captureOnCommitCallbacks(execute=True):
             srv.aprobar_todo(i, self.ale)
         i.refresh_from_db()
+
+    def impresion(self, juego='K7'):
+        return ImpresionStickers.objects.create(juego=juego, desde=1, hasta=500)
 
     def voluntario(self):
         v = self.persona('mesa', 'Vale')
@@ -135,7 +138,10 @@ class MesaTests(QrBase):
         self.client.force_login(self.voluntario())
         self.assertEqual(self.leer(qr.url_atleta(self.i)).json(), {'ir': f'{self.url}?id={self.i.pk}'})
         self.assertIn('no es de una inscripción', self.leer('https://otra.cosa/').json()['error'])
-        self.assertIn('sin entregar', self.leer('/n/245-K7-A/').json()['error'])
+        self.assertIn('ninguna tanda', self.leer('/n/245-K7-K/').json()['error'])
+        self.impresion()
+        self.assertIn('sin entregar', self.leer('/n/245-K7-K/').json()['error'])
+        self.assertIn('no corresponde', self.leer('/n/999-K7-K/').json()['error'])
         otro = Eventos.objects.create(año=2026, fechaEvento=dias(20), temporada='x', tipo=self.evento.tipo,
                                       nombreEvento='OTRA CARRERA', lugar='-', cupo=1, contenido='-')
         j = Inscripcion.objects.create(persona=self.atleta, eventoRelacionado=otro, formaPago='1', montoDebeAbonar=0,
@@ -157,7 +163,11 @@ class MesaTests(QrBase):
     def test_acreditar_con_el_sticker(self):
         self.aprobar()
         self.client.force_login(self.voluntario())
-        datos = {'inscripcion': self.i.pk, 'accion': 'acreditar', 'numero': '245', 'sticker': 'https://x/n/245-K7-A/'}
+        datos = {'inscripcion': self.i.pk, 'accion': 'acreditar', 'numero': '245', 'sticker': 'https://x/n/245-K7-K/'}
+        self.assertContains(self.client.post(self.url, datos, follow=True), 'ninguna tanda')
+        self.i.refresh_from_db()
+        self.assertFalse(self.i.acreditacion)
+        self.impresion()
         self.client.post(self.url, datos)
         self.i.refresh_from_db()
         self.assertEqual((self.i.numero, self.i.juego_stickers), (245, 'K7'))
@@ -165,6 +175,18 @@ class MesaTests(QrBase):
         self.client.post(self.url, {**datos, 'numero': '246'})                  # tipeo otro: el sticker no vale
         self.i.refresh_from_db()
         self.assertEqual((self.i.numero, self.i.juego_stickers), (246, ''))
+        otro = Eventos.objects.create(año=2026, fechaEvento=dias(-90), temporada='x', tipo=self.evento.tipo,
+                                      nombreEvento='CARRERA VIEJA', lugar='-', cupo=1, contenido='-')
+        Inscripcion.objects.create(persona=self.atleta, eventoRelacionado=otro, formaPago='1', montoDebeAbonar=0,
+                                   fechaPago=dias(-95), obra_social='-', numero=300, juego_stickers='K7')
+        r = self.client.post(self.url, {**datos, 'numero': '300', 'sticker': '/n/300-K7-K/'}, follow=True)
+        self.assertContains(r, 'CARRERA VIEJA')                                # ya entregado en otra carrera
+        self.i.refresh_from_db()
+        self.assertEqual(self.i.numero, 246)
+        self.impresion('M3')                                                    # tanda nueva que repite el 245
+        self.client.post(self.url, {**datos, 'sticker': '/n/245-M3-K/'})
+        self.assertIn('otra tanda', self.leer('/n/245-K7-B/').json()['error'])
+        self.assertEqual(self.leer('/n/245-M3-B/').json(), {'ir': f'{self.url}?id={self.i.pk}'})
 
 
 class CorregirTests(QrBase):

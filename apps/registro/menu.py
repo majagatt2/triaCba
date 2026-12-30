@@ -102,6 +102,7 @@ BLOQUES = (
             Pestania('Eventos', 'lista_eventos', paginas=('lista_inscriptos_admin',)),
             Pestania('Acreditación', 'acreditacion', es_admin, paginas=('acreditacion_evento',)),
             Pestania('Resultados', 'carreras', es_admin, paginas=('resultados_evento', 'resultados_revisar')),
+            Pestania('Stickers con QR', 'acreditacion_stickers', es_admin, paginas=('acreditacion_stickers_pdf',)),
         )),
         Entrada('Personas', 'bi-people-fill', 'm-verde', es_admin, paginas=('persona_ficha', 'persona_buscar'), pestanias=(
             Pestania('Asociados', 'lista_asociados', vistas=(

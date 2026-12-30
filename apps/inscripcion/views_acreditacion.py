@@ -285,9 +285,13 @@ def acreditacion_evento(request, pk):
                 _avisar(request, 'error', f'El Nº {numero} ya lo tiene {otro.persona.last_name}, '
                                         f'{otro.persona.first_name}. No se acreditó.')
                 return redirect(volver)
+            sticker = qr.leer_sticker(request.POST.get('sticker'))      # si el Nº se leyo del sticker
+            error = sticker and sticker['numero'] == numero and qr.error_sticker(sticker, insc.eventoRelacionado)
+            if error:
+                _avisar(request, 'error', f'No se acreditó. {error}')
+                return redirect(volver)
             insc.numero = numero or 0
             insc.numero_chip = chip or 0
-            sticker = qr.leer_sticker(request.POST.get('sticker'))      # si el Nº se leyo del sticker
             insc.juego_stickers = sticker['juego'] if sticker and sticker['numero'] == numero else ''
             insc.acreditacion = True
             insc.acreditado_en = timezone.now()
@@ -368,7 +372,13 @@ def acreditacion_leer_qr(request, pk):
     url = reverse('acreditacion_evento', args=[evento.pk])
     sticker = qr.leer_sticker(texto)
     if sticker:
+        error = qr.error_sticker(sticker, evento)
+        if error:
+            return JsonResponse({'error': error})
         i = Inscripcion.objects.filter(eventoRelacionado=evento, numero=sticker['numero'], acreditacion=True).first()
+        if i and i.juego_stickers not in ('', sticker['juego']):
+            return JsonResponse({'error': f'El Nº {sticker["numero"]} se entregó con otro juego de stickers: '
+                                          f'este es de otra tanda. Revisá los stickers del atleta.'})
         if i:
             return JsonResponse({'ir': f'{url}?id={i.pk}'})
         return JsonResponse({'error': f'Es el sticker del Nº {sticker["numero"]}, todavía sin entregar. Leé el QR del atleta.'})
