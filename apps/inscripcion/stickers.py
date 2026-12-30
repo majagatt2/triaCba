@@ -38,7 +38,10 @@ CANASTO_ANCHO = 240 * mm
 CASCO_X = 250 * mm                              # 10 mm de blanco entre canasto y casco (linea de corte)
 DESCENSO = 0.212                                # Arial: baseline = abajo de la caja - 0,212 x tamaño
 QR_LADO = 17 * mm
-QR_CASCO = 13 * mm
+QR_CASCO = 12 * mm
+CASCO_CORRER = 3 * mm                           # numero, CASCO y logo corridos a la izquierda para hacer lugar al QR
+QR_CASCO_MARGEN = 6 * mm                        # del QR del casco al borde derecho (corte)
+LOGO_BICI_SUBIR = 8 * mm                        # pedido de Ale (30/12): el logo de la bici, 8 mm mas arriba que en el modelo
 ALTO_LETRA = 3.2 * mm
 COLORES = {'Amarillo': '#FFED00', 'Rojo': '#E30613', 'Blanco': '#FFFFFF', 'Azul': '#1D4F9E', 'Negro': '#000000'}
 
@@ -69,11 +72,11 @@ def _matriz(texto):
     return [[bool(q.isDark(f, col)) for col in range(n)] for f in range(n)]
 
 
-def _qr(c, texto, letra, x, y, lado=QR_LADO):
+def _qr(c, texto, letra, x, y, lado=QR_LADO, borde=2 * mm):
     """QR negro sobre un cuadrado blanco, con la letra de la pieza abajo. (x, y) es la esquina inferior izquierda."""
     matriz = _matriz(texto)
     n = len(matriz)
-    borde, alto_letra = 2 * mm, 3.2 * mm
+    alto_letra = ALTO_LETRA
     c.saveState()
     c.setFillColor(white)
     c.rect(x, y, lado, lado + alto_letra, stroke=0, fill=1)
@@ -100,9 +103,9 @@ def _logo_en(c, logo, prop, x0, ancho, top_logo):
     c.drawImage(logo, x0, ALTO - top_logo - ancho * prop, ancho, ancho * prop, mask='auto')
 
 
-def _qr_centrado(c, texto, letra, cx, cy_top, lado):
+def _qr_centrado(c, texto, letra, cx, cy_top, lado, borde=2 * mm):
     """QR (con su letra) centrado en (cx, cy_top), cy_top medido desde arriba del pliego."""
-    _qr(c, texto, letra, cx - lado / 2, ALTO - cy_top - (lado + ALTO_LETRA) / 2, lado)
+    _qr(c, texto, letra, cx - lado / 2, ALTO - cy_top - (lado + ALTO_LETRA) / 2, lado, borde)
 
 
 def _bici(c, top, n, juego, base, logo, prop):
@@ -110,7 +113,7 @@ def _bici(c, top, n, juego, base, logo, prop):
     for cx in (220.6, 695.3):
         _texto(c, num, 130.3, cx, 122.7, top)
     _texto(c, 'BICI', 12, 458.5, 106.5, top)
-    _logo_en(c, logo, prop, 389.6, 132, top + 185.7)
+    _logo_en(c, logo, prop, 389.6, 132, top + 185.7 - LOGO_BICI_SUBIR)
     centro = top + 122.7 - 0.36 * 130.3            # mitad del alto de los numeros
     _qr_centrado(c, url(base, n, juego, 'B'), 'B', 75.7 / 2, centro, QR_LADO)
     _qr_centrado(c, url(base, n, juego, 'B'), 'B', (840.2 + ANCHO) / 2, centro, QR_LADO)
@@ -128,18 +131,18 @@ def _casco(c, top, n, juego, base, logo, prop):
     cy = ALTO - top - 89.6                          # centro vertical de lo girado
     for texto, tam, x_base in (('CASCO', 12, 742.8), (str(n), 54.2, 805.5)):
         c.saveState()
-        c.translate(x_base, cy)
+        c.translate(x_base - CASCO_CORRER, cy)
         c.rotate(90)
         c.setFont(FUENTE, tam)
         c.drawCentredString(0, 0, texto)
         c.restoreState()
     largo = 54.7
     c.saveState()
-    c.translate(851.65 + largo * prop / 2, cy)
+    c.translate(851.65 - CASCO_CORRER + largo * prop / 2, cy)
     c.rotate(90)
     c.drawImage(logo, -largo / 2, 0, largo, largo * prop, mask='auto')
     c.restoreState()
-    _qr_centrado(c, url(base, n, juego, 'C'), 'C', (860.7 + ANCHO) / 2, top + 89.6, QR_CASCO)
+    _qr_centrado(c, url(base, n, juego, 'C'), 'C', ANCHO - QR_CASCO_MARGEN - QR_CASCO / 2, top + 89.6, QR_CASCO, 1.5 * mm)
 
 
 def pdf(desde, hasta, juego, fondo='#FFED00', letras='#000000', base='https://portal.triatloncordoba.org'):
