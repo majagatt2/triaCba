@@ -1,0 +1,26 @@
+from django.conf import settings
+from django.db import migrations, models
+import django.db.models.deletion
+
+
+class Migration(migrations.Migration):
+
+    dependencies = [
+        migrations.swappable_dependency(settings.AUTH_USER_MODEL),
+        ('inscripcion', '0039_impresion_stickers'),
+    ]
+
+    operations = [
+        migrations.AddField(
+            model_name='impresionstickers',
+            name='impresa_en',
+            field=models.DateTimeField(blank=True, null=True, verbose_name='Impresa el'),
+        ),
+        migrations.AddField(
+            model_name='impresionstickers',
+            name='impresa_por',
+            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL,
+                                    related_name='+', to=settings.AUTH_USER_MODEL,
+                                    verbose_name='Marcada como impresa por'),
+        ),
+    ]

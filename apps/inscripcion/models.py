@@ -419,6 +419,9 @@ class ImpresionStickers(models.Model):
     creada_en = models.DateTimeField('Generada el', default=timezone.now, editable=False)
     creada_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                                    related_name='+', verbose_name='Generada por')
+    impresa_en = models.DateTimeField('Impresa el', null=True, blank=True)
+    impresa_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name='+', verbose_name='Marcada como impresa por')
 
     class Meta:
         ordering = ['-creada_en']
@@ -436,6 +439,10 @@ class ImpresionStickers(models.Model):
                 if not ImpresionStickers.objects.filter(juego=self.juego).exists():
                     break
         super().save(*args, **kwargs)
+
+    def entregados(self):
+        """Inscripciones que ya recibieron un sticker de esta tanda (si hay, no se puede eliminar)."""
+        return Inscripcion.objects.filter(juego_stickers=self.juego)
 
 
 class InscripcionCambio(models.Model):

@@ -8,7 +8,7 @@ from django.test import override_settings
 from django.urls import reverse
 
 from apps.inscripcion import stickers
-from apps.inscripcion.models import ImpresionStickers
+from apps.inscripcion.models import ImpresionStickers, Inscripcion
 from apps.requisitos.tests import Base
 
 
@@ -55,3 +55,28 @@ class StickersTests(Base):
         self.assertContains(self.client.post(url, self.datos(hasta='2000')), 'por tanda')
         self.assertContains(self.client.post(url, self.datos(color_letras='#FFED00')), 'igual al fondo')
         self.assertFalse(ImpresionStickers.objects.exists())
+
+    def test_impresa_y_eliminar(self):
+        self.client.force_login(self.ale)
+        self.client.post(reverse('acreditacion_stickers'), self.datos())
+        imp = ImpresionStickers.objects.get()
+        url = reverse('acreditacion_stickers_impresa', args=[imp.pk])
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.client.post(url)
+        imp.refresh_from_db()
+        self.assertEqual(imp.impresa_por, self.ale)
+        self.client.post(url)
+        imp.refresh_from_db()
+        self.assertIsNone(imp.impresa_en)
+        i = self.inscribir()
+        Inscripcion.objects.filter(pk=i.pk).update(numero=1001, juego_stickers=imp.juego)
+        r = self.client.post(reverse('acreditacion_stickers_eliminar', args=[imp.pk]), follow=True)
+        self.assertContains(r, 'No se puede eliminar')
+        self.assertTrue(ImpresionStickers.objects.exists())
+        Inscripcion.objects.filter(pk=i.pk).update(juego_stickers='')
+        ruta = Path(settings.PRIVADO_ROOT) / 'stickers' / f'stickers_{imp.desde}-{imp.hasta}_{imp.juego}.pdf'
+        self.assertTrue(ruta.exists())
+        r = self.client.post(reverse('acreditacion_stickers_eliminar', args=[imp.pk]), follow=True)
+        self.assertContains(r, 'eliminada')
+        self.assertFalse(ImpresionStickers.objects.exists())
+        self.assertFalse(ruta.exists())

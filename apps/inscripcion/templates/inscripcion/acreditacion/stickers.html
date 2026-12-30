@@ -10,6 +10,8 @@
       un sticker que ya se entregó en otra. Hasta {{ maximo }} números por tanda.</p>
   </div>
 
+  {% for m in messages %}<div class="acr-card"><span class="acr-tag {% if m.tags == 'error' %}pend{% else %}ok{% endif %}" style="white-space:normal">{{ m }}</span></div>{% endfor %}
+
   <form method="post" class="acr-card">{% csrf_token %}
     {% if form.non_field_errors %}<div class="acr-tag pend">{{ form.non_field_errors|join:" " }}</div>{% endif %}
     {% for campo in form %}
@@ -25,13 +27,19 @@
   <div class="acr-card">
     <h2 class="acr-titulo" style="font-size:1.2rem">Tandas</h2>
     <table class="table table-sm">
-      <tr><th>Números</th><th>Para qué es</th><th>Colores</th><th>Código</th><th>Generada</th><th></th></tr>
+      <tr><th>Números</th><th>Para qué es</th><th>Colores</th><th>Código</th><th>Generada</th><th>Impresa</th><th></th></tr>
       {% for imp in impresiones %}
       <tr{% if nueva == imp.pk|stringformat:"s" %} style="font-weight:bold"{% endif %}>
         <td>{{ imp.desde }} a {{ imp.hasta }}</td><td>{{ imp.uso }}</td>
         <td><span style="display:inline-block;padding:0 8px;border:1px solid #999;background:{{ imp.color_fondo }};color:{{ imp.color_letras }}">123</span></td>
         <td>{{ imp.juego }}</td><td>{{ imp.creada_en|date:"d/m/Y H:i" }}{% if imp.creada_por %} · {{ imp.creada_por.first_name|default:imp.creada_por.username }}{% endif %}</td>
-        <td><a href="{% url 'acreditacion_stickers_pdf' imp.pk %}" download>Descargar PDF</a></td>
+        <td>{% if imp.impresa_en %}✔ {{ imp.impresa_en|date:"d/m/Y" }}{% if imp.impresa_por %} · {{ imp.impresa_por.first_name|default:imp.impresa_por.username }}{% endif %}{% else %}No{% endif %}
+          <form method="post" action="{% url 'acreditacion_stickers_impresa' imp.pk %}" style="display:inline">{% csrf_token %}
+            <button class="btn btn-link btn-sm p-0">{% if imp.impresa_en %}Desmarcar{% else %}Marcar como impresa{% endif %}</button></form></td>
+        <td><a href="{% url 'acreditacion_stickers_pdf' imp.pk %}" download>Descargar PDF</a>
+          <form method="post" action="{% url 'acreditacion_stickers_eliminar' imp.pk %}" style="display:inline"
+                onsubmit="return confirm('¿Eliminar la tanda {{ imp.desde }} a {{ imp.hasta }} ({{ imp.juego }})?{% if imp.impresa_en %} Ya está impresa: sus stickers dejarán de valer en la mesa.{% endif %}')">{% csrf_token %}
+            · <button class="btn btn-link btn-sm p-0 text-danger">Eliminar</button></form></td>
       </tr>
       {% endfor %}
     </table>

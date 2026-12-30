@@ -4,12 +4,18 @@ Generador de stickers con QR (etapa 3 del QR, 30/12/2026). Solo el staff.
 - /inscripcion/acreditacion/stickers/             formulario (rango y colores) y tandas anteriores
 - /inscripcion/acreditacion/stickers/<id>/pdf/    descarga el PDF del pliego. Se arma una sola vez (al generar la
   tanda) y queda en PRIVADO_ROOT/stickers/, fuera de /media/ porque lleva el codigo secreto.
+- /inscripcion/acreditacion/stickers/<id>/impresa/ (POST) marca o desmarca la tanda como impresa
+- /inscripcion/acreditacion/stickers/<id>/eliminar/ (POST) borra la tanda y su PDF, solo si no se entrego ningun
+  sticker (la mesa necesita la tanda para validar los que estan en uso)
 """
 import re
 from pathlib import Path
 
 from django import forms
+from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
+from django.utils import timezone
+from django.views.decorators.http import require_POST
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.conf import settings
@@ -44,9 +50,13 @@ class ImpresionForm(forms.ModelForm):
         return datos
 
 
+def ruta_pdf(imp):
+    return Path(settings.PRIVADO_ROOT) / 'stickers' / f'stickers_{imp.desde}-{imp.hasta}_{imp.juego}.pdf'
+
+
 def archivo_pdf(imp):
     """Ruta del PDF de la tanda; lo arma si todavia no existe (tandas anteriores a este cambio)."""
-    ruta = Path(settings.PRIVADO_ROOT) / 'stickers' / f'stickers_{imp.desde}-{imp.hasta}_{imp.juego}.pdf'
+    ruta = ruta_pdf(imp)
     if not ruta.exists():
         ruta.parent.mkdir(parents=True, exist_ok=True)
         temporal = ruta.with_suffix('.tmp')
@@ -78,3 +88,29 @@ def stickers_inicio(request):
 def stickers_pdf(request, pk):
     ruta = archivo_pdf(get_object_or_404(ImpresionStickers, pk=pk))
     return FileResponse(open(ruta, 'rb'), as_attachment=True, filename=ruta.name, content_type='application/pdf')
+
+
+@staff_member_required
+@require_POST
+def stickers_impresa(request, pk):
+    imp = get_object_or_404(ImpresionStickers, pk=pk)
+    if imp.impresa_en:
+        imp.impresa_en, imp.impresa_por = None, None
+    else:
+        imp.impresa_en, imp.impresa_por = timezone.now(), request.user
+    imp.save(update_fields=['impresa_en', 'impresa_por'])
+    return redirect('acreditacion_stickers')
+
+
+@staff_member_required
+@require_POST
+def stickers_eliminar(request, pk):
+    imp = get_object_or_404(ImpresionStickers, pk=pk)
+    usados = imp.entregados().count()
+    if usados:
+        messages.error(request, f'No se puede eliminar {imp}: ya se entregaron {usados} stickers de esa tanda.')
+    else:
+        ruta_pdf(imp).unlink(missing_ok=True)
+        messages.success(request, f'Tanda {imp} eliminada.')
+        imp.delete()
+    return redirect('acreditacion_stickers')
