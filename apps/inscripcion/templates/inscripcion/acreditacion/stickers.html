@@ -14,10 +14,26 @@
 
   <form method="post" class="acr-card">{% csrf_token %}
     {% if form.non_field_errors %}<div class="acr-tag pend">{{ form.non_field_errors|join:" " }}</div>{% endif %}
-    {% for campo in form %}
-    <p><label for="{{ campo.id_for_label }}"><b>{{ campo.label }}</b></label><br>{{ campo }}
-      {% if campo.help_text %}<br><small>{{ campo.help_text }}</small>{% endif %}
-      {% if campo.errors %}<br><span class="acr-tag pend" style="white-space:normal">{{ campo.errors|join:" " }}</span>{% endif %}</p>
+    <style>
+      .stk-fila{display:grid;gap:12px 20px;margin-bottom:14px}
+      .stk-fila.tres{grid-template-columns:repeat(2,minmax(110px,160px)) minmax(180px,1fr)}
+      .stk-fila.dos{grid-template-columns:repeat(2,max-content)}
+      .stk-campo label{display:block;font-weight:700;margin-bottom:4px}
+      .stk-campo input[type=number],.stk-campo input[type=text]{width:100%}
+      .stk-campo input[type=color]{width:90px;height:38px;padding:2px;border:1px solid #ccc;border-radius:8px;cursor:pointer}
+      .stk-campo small{color:#666}
+      @media (max-width:600px){.stk-fila.tres{grid-template-columns:1fr 1fr}.stk-fila.tres .stk-campo:last-child{grid-column:1/-1}}
+    </style>
+    {% for fila in filas %}
+    <div class="stk-fila {% if fila|length == 3 %}tres{% else %}dos{% endif %}">
+      {% for campo in fila %}
+      <div class="stk-campo">
+        <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>{{ campo }}
+        {% if campo.help_text %}<small>{{ campo.help_text }}</small>{% endif %}
+        {% if campo.errors %}<div class="acr-tag pend" style="white-space:normal">{{ campo.errors|join:" " }}</div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
     {% endfor %}
     <datalist id="colores">{% for nombre, hex in colores.items %}<option value="{{ hex|lower }}">{{ nombre }}</option>{% endfor %}</datalist>
     <button type="submit" class="btn btn-primary" onclick="setTimeout(()=>{this.disabled=true;this.textContent='Generando… (unos segundos)'},0)">Generar</button>
@@ -37,9 +53,9 @@
           <form method="post" action="{% url 'acreditacion_stickers_impresa' imp.pk %}" style="display:inline">{% csrf_token %}
             <button class="btn btn-link btn-sm p-0">{% if imp.impresa_en %}Desmarcar{% else %}Marcar como impresa{% endif %}</button></form></td>
         <td><a href="{% url 'acreditacion_stickers_pdf' imp.pk %}" download>Descargar PDF</a>
-          <form method="post" action="{% url 'acreditacion_stickers_eliminar' imp.pk %}" style="display:inline"
-                onsubmit="return confirm('¿Eliminar la tanda {{ imp.desde }} a {{ imp.hasta }} ({{ imp.juego }})?{% if imp.impresa_en %} Ya está impresa: sus stickers dejarán de valer en la mesa.{% endif %}')">{% csrf_token %}
-            · <button class="btn btn-link btn-sm p-0 text-danger">Eliminar</button></form></td>
+          {% if not imp.impresa_en %}<form method="post" action="{% url 'acreditacion_stickers_eliminar' imp.pk %}" style="display:inline"
+                onsubmit="return confirm('¿Eliminar la tanda {{ imp.desde }} a {{ imp.hasta }} ({{ imp.juego }})?')">{% csrf_token %}
+            · <button class="btn btn-link btn-sm p-0 text-danger">Eliminar</button></form>{% endif %}</td>
       </tr>
       {% endfor %}
     </table>

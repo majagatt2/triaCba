@@ -5,8 +5,8 @@ Generador de stickers con QR (etapa 3 del QR, 30/12/2026). Solo el staff.
 - /inscripcion/acreditacion/stickers/<id>/pdf/    descarga el PDF del pliego. Se arma una sola vez (al generar la
   tanda) y queda en PRIVADO_ROOT/stickers/, fuera de /media/ porque lleva el codigo secreto.
 - /inscripcion/acreditacion/stickers/<id>/impresa/ (POST) marca o desmarca la tanda como impresa
-- /inscripcion/acreditacion/stickers/<id>/eliminar/ (POST) borra la tanda y su PDF, solo si no se entrego ningun
-  sticker (la mesa necesita la tanda para validar los que estan en uso)
+- /inscripcion/acreditacion/stickers/<id>/eliminar/ (POST) borra la tanda y su PDF, solo si no esta marcada como
+  impresa y no se entrego ningun sticker (la mesa necesita la tanda para validar los que estan en uso)
 """
 import re
 from pathlib import Path
@@ -79,7 +79,8 @@ def stickers_inicio(request):
     else:
         form = ImpresionForm()
     return render(request, 'inscripcion/acreditacion/stickers.html', {
-        'form': form, 'impresiones': ImpresionStickers.objects.select_related('creada_por')[:30],
+        'form': form, 'filas': [[form['desde'], form['hasta'], form['uso']], [form['color_fondo'], form['color_letras']]],
+        'impresiones': ImpresionStickers.objects.select_related('creada_por')[:30],
         'nueva': request.GET.get('nueva'), 'colores': stickers.COLORES, 'maximo': stickers.MAXIMO,
         'base_acreditacion': base_para(request.user)})
 
@@ -107,7 +108,9 @@ def stickers_impresa(request, pk):
 def stickers_eliminar(request, pk):
     imp = get_object_or_404(ImpresionStickers, pk=pk)
     usados = imp.entregados().count()
-    if usados:
+    if imp.impresa_en:
+        messages.error(request, f'No se puede eliminar {imp}: está marcada como impresa.')
+    elif usados:
         messages.error(request, f'No se puede eliminar {imp}: ya se entregaron {usados} stickers de esa tanda.')
     else:
         ruta_pdf(imp).unlink(missing_ok=True)
