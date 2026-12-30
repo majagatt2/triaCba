@@ -54,7 +54,8 @@ class CarnetTests(TestCase):
         self.assertContains(r, 'Carnet no válido', status_code=404)
 
     def test_emmac_vencido_carnet_inactivo(self):
-        Asociado.objects.filter(pk=self.asociado.pk).update(fecha_emision_emmac=date.today() - timedelta(days=400))
+        # el EMMAC vale por su registro propio (Emmac), creado al guardar el asociado
+        self.persona.emmacs.update(fecha_emision=date.today() - timedelta(days=400), vencimiento=date.today() - timedelta(days=35))
         url = self.url_qr()
         r = self.client.get('/asociado/carnet/')
         self.assertContains(r, 'Inactivo: EMMAC vencido')
